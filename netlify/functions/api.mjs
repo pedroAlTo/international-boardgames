@@ -6,7 +6,7 @@
 //   POST /api/admin                 → acciones de organizador (cabecera x-admin-pin)
 //   GET  /api/bgg/search?q=…        → búsqueda en BoardGameGeek (variable BGG_TOKEN)
 //   GET  /api/bgg/thing?id=…        → ficha de un juego en BoardGameGeek
-//   POST /api/me/nick | me/settings | me/stats-delete | me/delete | me/game-save | me/game-delete
+//   POST /api/me/nick | me/result | me/settings | me/stats-delete | me/delete | me/game-save | me/game-delete
 //                                   → cuenta del usuario (Netlify Identity, cookie nf_jwt)
 import { getDatabase } from "@netlify/database";
 import { getUser, admin as identityAdmin } from "@netlify/identity";
@@ -141,7 +141,7 @@ async function state(req, user, prof, adminMode) {
     q("SELECT * FROM places ORDER BY sort, name"),
     q("SELECT * FROM events ORDER BY date"),
     q("SELECT * FROM event_tables ORDER BY n"),
-    q("SELECT id, table_id, event_id, name, points, rating, guest, user_id, anon FROM players ORDER BY created_at"),
+    q("SELECT id, table_id, event_id, name, points, rating, pos, game_stars, guest, user_id, anon FROM players ORDER BY created_at"),
     q("SELECT * FROM requests ORDER BY created_at"),
     q("SELECT * FROM reviews ORDER BY created_at"),
     q("SELECT value FROM settings WHERE key = 'portal'"),
@@ -156,7 +156,7 @@ async function state(req, user, prof, adminMode) {
     // Resultados pasados de usuarios con estadísticas privadas: ocultos salvo para ellos y el admin.
     const hidden = !!p.user_id && !optedIn && !mine && !adminMode && evDate[p.event_id] < today;
     (byTable[p.table_id] ||= []).push({
-      id: p.id, name: p.anon || hidden ? "" : p.name, points: p.points, rating: p.rating, place: null,
+      id: p.id, name: p.anon || hidden ? "" : p.name, points: p.points, rating: p.rating, pos: p.pos, gameStars: mine ? p.game_stars : null, place: null,
       guest: p.guest, member: !!p.user_id, mine, anon: p.anon, private: hidden, inRank: optedIn && !p.anon,
       avatar: p.user_id && !hidden && U[p.user_id] ? U[p.user_id].avatar || "" : "",
     });
@@ -672,6 +672,30 @@ const ME = {
     await q("UPDATE users SET avatar = $2, updated_at = $3 WHERE id = $1", [user.id, v, Date.now()]);
     await dropImg(prof.avatar);
     return { avatar: v };
+  },
+  // Resultado propio en una noche ya jugada (o del mismo día): puntos, posición, valoración de la partida y del juego.
+  async result(b, user, prof) {
+    needProfile(prof);
+    return tx(async (x) => {
+      const p = (await x("SELECT p.*, e.date AS ev_date FROM players p JOIN events e ON e.id = p.event_id WHERE p.id = $1 FOR UPDATE OF p", [b.playerId]))[0];
+      if (!p || p.user_id !== user.id) throw new E("notfound", 404);
+      if (p.ev_date > todayWaw()) throw new E("notyet", 409);
+      const { c } = (await x("SELECT count(*)::int AS c FROM players WHERE table_id = $1", [p.table_id]))[0];
+      const pos = b.pos == null || b.pos === "" ? null : int(b.pos, 1, Math.max(c, 1), null);
+      const gs = rate(b.gameStars);
+      await x("UPDATE players SET points = $2, pos = $3, rating = $4, game_stars = $5 WHERE id = $1", [p.id, pts(b.points), pos, rate(b.stars), gs]);
+      const t = (await x("SELECT game_id FROM event_tables WHERE id = $1", [p.table_id]))[0];
+      if (t && t.game_id) {
+        // La valoración del juego también cuenta como reseña: una por usuario, noche y juego (se conserva el comentario).
+        const rv = (await x("SELECT id FROM reviews WHERE user_id = $1 AND event_id = $2 AND game_id = $3 ORDER BY created_at DESC LIMIT 1", [user.id, p.event_id, t.game_id]))[0];
+        if (rv && gs) await x("UPDATE reviews SET stars = $2 WHERE id = $1", [rv.id, gs]);
+        else if (rv && !gs) await x("DELETE FROM reviews WHERE id = $1 AND body = ''", [rv.id]);
+        else if (gs) await x("INSERT INTO reviews (id, event_id, game_id, author, stars, body, guest, user_id, created_at) VALUES ($1,$2,$3,$4,$5,'',false,$6,$7)",
+          [uid(), p.event_id, t.game_id, prof.nick, gs, user.id, Date.now()]);
+      }
+      await x("UPDATE events SET updated_at = $2 WHERE id = $1", [p.event_id, Date.now()]);
+      return { ok: true };
+    });
   },
   async "stats-delete"(b, user, prof) {
     needProfile(prof);
