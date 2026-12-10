@@ -1098,6 +1098,9 @@ if(d===1)return '<span class="pill warn">'+ic('clock','xs')+t('tomorrow')+'</spa
 if(d>1)return '<span class="pill warn">'+ic('clock','xs')+t('inD',{n:d})+'</span>';
 return '<span class="pill">'+t('agoD',{n:-d})+'</span>';}
 function px(u,w){u=u||'';if(!/^https:\/\/cf\.geekdo-images\.com\//.test(u)||/^(localhost|127\.)/.test(location.hostname))return u;return '/.netlify/images?url='+encodeURIComponent(u)+'&w='+(w||400)+'&q=80';}
+/* Si el Image CDN falla, se reintenta una vez con la URL original antes de dar la imagen por perdida */
+document.addEventListener('error',function(e){var el=e.target;if(!el||el.tagName!=='IMG')return;var src=el.getAttribute('src')||'',k=src.indexOf('/.netlify/images?url=');
+if(k<0||el.dataset.raw)return;var m=src.match(/[?&]url=([^&]+)/);if(!m)return;e.stopPropagation();el.dataset.raw='1';el.src=decodeURIComponent(m[1]);},true);
 function thumb(name,cls){var p=pair(name);return '<span class="thumb '+(cls||'s36')+'" style="background:linear-gradient(135deg,'+p[0]+','+p[1]+')">'+esc(mono(name))+'</span>';}
 function fld(label,inner,req){return '<label class="fld"><span>'+label+(req?' <b style="color:var(--At)">*</b>':'')+'</span>'+inner+'</label>';}
 function starRow(cls,val){var s='<span style="display:inline-flex">';
