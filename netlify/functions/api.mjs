@@ -10,6 +10,7 @@
 //                                   → cuenta del usuario (Netlify Identity, cookie nf_jwt)
 import { getDatabase } from "@netlify/database";
 import { getUser, admin as identityAdmin } from "@netlify/identity";
+import { getStore } from "@netlify/blobs";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
 let DB = null;
@@ -33,6 +34,55 @@ async function tx(fn) {
   } finally {
     c.release();
   }
+}
+
+// ───────────── imágenes (Netlify Blobs) ─────────────
+const AVATARS = ["cat-dice", "cthulhu", "dice-happy", "dragon", "ghost", "knight", "meeple-cool", "meeple-party", "owl-sleepy", "pawn-king", "pirate", "robot", "wizard"];
+const imgStore = () => globalThis.__IBG_BLOBS__ || getStore("images");
+const isImgUrl = (u) => /^\/api\/img\/[a-z]+\/[A-Za-z0-9_.-]+$/.test(String(u || ""));
+function sniff(buf) {
+  const b = new Uint8Array(buf.slice(0, 12));
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return ["image/jpeg", "jpg"];
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return ["image/png", "png"];
+  if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return ["image/webp", "webp"];
+  return null;
+}
+async function dropImg(url) { if (isImgUrl(url)) { try { await imgStore().delete(url.slice("/api/img/".length)); } catch {} } }
+async function serveImg(key) {
+  if (!/^[a-z]+\/[A-Za-z0-9_.-]+$/.test(key)) return new Response("not found", { status: 404 });
+  const r = await imgStore().getWithMetadata(key, { type: "arrayBuffer" });
+  if (!r || !r.data) return new Response("not found", { status: 404 });
+  return new Response(r.data, { headers: { "content-type": (r.metadata && r.metadata.type) || "image/jpeg", "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff" } });
+}
+// Sube una portada (admin o dueño del juego) o un avatar (usuario con cuenta). El cliente ya la redimensiona.
+async function upload(req, url, user, prof, admin) {
+  const kind = url.searchParams.get("kind"), id = url.searchParams.get("id");
+  const buf = await req.arrayBuffer();
+  if (!buf.byteLength || buf.byteLength > 1.5 * 1024 * 1024) throw new E("imgsize", 413);
+  const t = sniff(buf);
+  if (!t) throw new E("imgtype", 415);
+  if (kind === "cover") {
+    if (!okId(id)) throw new E("bad");
+    const g = (await q("SELECT id, owner_user_id, cover, image FROM games WHERE id = $1", [id]))[0];
+    if (!g) throw new E("notfound", 404);
+    if (!admin && !(user && g.owner_user_id === user.id)) throw new E("forbidden", 403);
+    const key = "covers/" + id + "-" + Date.now().toString(36) + "." + t[1];
+    await imgStore().set(key, buf, { metadata: { type: t[0] } });
+    const u = "/api/img/" + key;
+    await q("UPDATE games SET cover = $2, image = $2, updated_at = $3 WHERE id = $1", [id, u, Date.now()]);
+    await dropImg(g.cover); if (g.image !== g.cover) await dropImg(g.image);
+    return { url: u };
+  }
+  if (kind === "avatar") {
+    needProfile(prof);
+    const key = "avatars/" + user.id.replace(/[^A-Za-z0-9_-]/g, "") + "-" + Date.now().toString(36) + "." + t[1];
+    await imgStore().set(key, buf, { metadata: { type: t[0] } });
+    const u = "/api/img/" + key;
+    await q("UPDATE users SET avatar = $2, updated_at = $3 WHERE id = $1", [user.id, u, Date.now()]);
+    await dropImg(prof.avatar);
+    return { url: u };
+  }
+  throw new E("bad");
 }
 
 // ───────────── utilidades ─────────────
@@ -95,7 +145,7 @@ async function state(req, user, prof, adminMode) {
     q("SELECT * FROM requests ORDER BY created_at"),
     q("SELECT * FROM reviews ORDER BY created_at"),
     q("SELECT value FROM settings WHERE key = 'portal'"),
-    q("SELECT id, nick, in_ranking, created_at FROM users"),
+    q("SELECT id, nick, in_ranking, created_at, avatar FROM users"),
   ]);
   const U = {}; users.forEach((u) => (U[u.id] = u));
   const today = todayWaw(), evDate = {}; events.forEach((e) => (evDate[e.id] = e.date));
@@ -108,6 +158,7 @@ async function state(req, user, prof, adminMode) {
     (byTable[p.table_id] ||= []).push({
       id: p.id, name: p.anon || hidden ? "" : p.name, points: p.points, rating: p.rating, place: null,
       guest: p.guest, member: !!p.user_id, mine, anon: p.anon, private: hidden, inRank: optedIn && !p.anon,
+      avatar: p.user_id && !hidden && U[p.user_id] ? U[p.user_id].avatar || "" : "",
     });
   });
   const byEvent = {};
@@ -137,10 +188,11 @@ async function state(req, user, prof, adminMode) {
     reviews: reviews.map((r) => ({
       id: r.id, eventId: r.event_id, gameId: r.game_id, author: r.author, stars: r.stars, text: r.body,
       guest: r.guest, mine: !!(user && r.user_id === user.id), createdAt: Number(r.created_at),
+      avatar: r.user_id && U[r.user_id] && U[r.user_id].in_ranking ? U[r.user_id].avatar || "" : "",
     })),
     portal: settings[0] ? settings[0].value : null,
     me: user ? (prof
-      ? { id: user.id, email: user.email || "", nick: prof.nick, inRanking: prof.in_ranking, createdAt: Number(prof.created_at) }
+      ? { id: user.id, email: user.email || "", nick: prof.nick, inRanking: prof.in_ranking, createdAt: Number(prof.created_at), avatar: prof.avatar || "" }
       : { id: user.id, email: user.email || "", needsNick: true, suggested: str(user.userMetadata?.nick || user.name || "", 24) })
       : null,
     admin: adminMode,
@@ -292,7 +344,7 @@ function cleanGame(g = {}) {
   return {
     name, owner: str(g.owner, 30), min: mn, max: mx, teams: !!g.teams, slotsRaw: str(g.slotsRaw, 40),
     cx: numOrNull(g.cx, 0, 5), notes: str(g.notes, 600), bggId: g.bggId ? int(g.bggId, 1, 1e9, null) : null,
-    image: /^https:\/\//.test(img) ? img : "", year: g.year ? int(g.year, -5000, 3000, null) : null,
+    image: /^https:\/\//.test(img) || isImgUrl(img) ? img : "", year: g.year ? int(g.year, -5000, 3000, null) : null,
     ...cleanBgg(g),
   };
 }
@@ -301,7 +353,7 @@ function cleanBgg(g) {
   const poll = Array.isArray(g.poll) ? g.poll.slice(0, 20).map((p) => ({
     n: str(p.n, 4), best: int(p.best, 0, 1e7, 0), rec: int(p.rec, 0, 1e7, 0), not: int(p.not, 0, 1e7, 0) })) : null;
   return {
-    cover: /^https:\/\//.test(cover) ? cover : "", description: str(g.description, 2100),
+    cover: /^https:\/\//.test(cover) || isImgUrl(cover) ? cover : "", description: str(g.description, 2100),
     playMin: g.playMin ? int(g.playMin, 1, 10000, null) : null, playMax: g.playMax ? int(g.playMax, 1, 10000, null) : null,
     rating: numOrNull(g.rating, 0, 10), ratingVotes: g.ratingVotes ? int(g.ratingVotes, 0, 1e8, null) : null,
     poll: poll && poll.length ? poll : null, bggName: str(g.bggName, 120),
@@ -464,6 +516,7 @@ const ADMIN = {
   },
   async "game.delete"(b) {
     const ids = (Array.isArray(b.ids) ? b.ids : []).filter(okId);
+    // Las portadas subidas se conservan para poder deshacer; solo se borran al reemplazarlas.
     await q("DELETE FROM games WHERE id = ANY($1::text[])", [ids]);
     return { ok: true };
   },
@@ -599,12 +652,23 @@ const ME = {
     await q("UPDATE users SET in_ranking = $2, updated_at = $3 WHERE id = $1", [user.id, !!b.inRanking, Date.now()]);
     return { ok: true };
   },
+  async avatar(b, user, prof) {
+    needProfile(prof);
+    const v = b.preset ? (AVATARS.includes(b.preset) ? "/avatars/" + b.preset + ".svg" : null) : "";
+    if (v === null) throw new E("bad");
+    await q("UPDATE users SET avatar = $2, updated_at = $3 WHERE id = $1", [user.id, v, Date.now()]);
+    await dropImg(prof.avatar);
+    return { avatar: v };
+  },
   async "stats-delete"(b, user, prof) {
     needProfile(prof);
     await tx((x) => anonymizePast(x, user.id));
     return { ok: true };
   },
   async delete(b, user, prof) {
+    if (prof) await dropImg(prof.avatar);
+    const myCovers = await q("SELECT cover FROM games WHERE owner_user_id = $1 AND src <> 'excel'", [user.id]);
+    for (const g of myCovers) await dropImg(g.cover);
     await tx(async (x) => {
       await anonymizePast(x, user.id);
       await x("DELETE FROM players WHERE user_id = $1", [user.id]);            // plazas en eventos futuros
@@ -742,6 +806,7 @@ export default async (req) => {
         const user = await currentUser(req);
         return json(await state(req, user, await profile(user), isAdmin(req)));
       }
+      if (path.startsWith("img/")) return await serveImg(path.slice(4));
       if (path === "bgg/search") return json(await bggSearch(url.searchParams.get("q")));
       if (path === "bgg/thing") return json(await bggThing(url.searchParams.get("id")));
       return json({ error: "notfound" }, 404);
@@ -749,6 +814,7 @@ export default async (req) => {
     if (req.method !== "POST") return json({ error: "method" }, 405);
     if (!originOk(req)) return json({ error: "forbidden" }, 403);
     const user = await currentUser(req), prof = await profile(user);
+    if (path === "upload") return json(await upload(req, url, user, prof, isAdmin(req)));
     let b;
     try { b = await req.json(); } catch { return json({ error: "json" }, 400); }
     if (!b || typeof b !== "object") return json({ error: "json" }, 400);

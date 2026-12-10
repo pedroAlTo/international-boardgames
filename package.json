@@ -14,10 +14,12 @@
     "vendor": "esbuild scripts/identity-entry.js --bundle --format=esm --minify --target=es2019 --platform=browser --outfile=public/vendor/identity.js"
   },
   "dependencies": {
+    "@netlify/blobs": "^11.1.13",
     "@netlify/database": "^2.0.4",
     "@netlify/identity": "^2.0.1"
   },
   "devDependencies": {
+    "@netlify/database-dev": "^1.0.2",
     "esbuild": "^0.28.2"
   }
 }
