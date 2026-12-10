@@ -709,7 +709,7 @@ footer{border-top:1px solid var(--line)}
 .calrows{display:flex;flex-direction:column;gap:12px;min-width:0}
 .rib{position:relative;border-radius:18px;overflow:hidden}
 .ribhead{display:flex;align-items:center;gap:18px;width:100%;text-align:left;padding:14px 22px 14px 14px;color:#fff;position:relative;
-  background:linear-gradient(100deg,var(--c1),var(--c2));border-radius:18px;z-index:1;box-shadow:0 12px 28px -16px var(--c1)}
+  background:linear-gradient(100deg,var(--c1),var(--c2));border-radius:18px 0 0 18px;z-index:1;clip-path:polygon(0 0,100% 0,calc(100% - 11px) 50%,100% 100%,0 100%)}
 .ribhead::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,rgba(255,255,255,.28) 48%,transparent 66%);transform:translateX(-120%);transition:transform .9s cubic-bezier(.2,.8,.2,1);pointer-events:none}
 .ribhead:hover::after,.ribhead:focus-visible::after{transform:translateX(120%)}
 .hex{flex-shrink:0;width:66px;height:72px;display:grid;place-content:center;text-align:center;background:#fff;color:var(--c1);
@@ -723,12 +723,12 @@ footer{border-top:1px solid var(--line)}
 .ribmeta{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0}
 .ribtime{background:rgba(0,0,0,.45);border-radius:8px;padding:3px 10px;font-weight:700;font-variant-numeric:tabular-nums;font-size:14px}
 .ribseat{font-size:12px;color:rgba(255,255,255,.92)}
-.ribchev{flex-shrink:0;transition:transform .25s;margin-right:8px;transform:rotate(-90deg)}
+.ribchev{flex-shrink:0;transition:transform .25s;margin-right:6px;transform:rotate(-90deg)}
 .rib.open .ribchev{transform:none}
 .rib.mine .hex{box-shadow:none;outline:none}
 .rib.mine .ribt::before{content:"";width:8px;height:8px;border-radius:50%;background:#fff}
 .ribbody{background:var(--card);border:1px solid var(--line2);border-top:0;border-radius:0 0 18px 18px;padding:24px 18px 18px;margin-top:-14px}
-.rib.past .ribhead{filter:saturate(.8) brightness(.85)}
+.rib.past .ribhead{filter:saturate(.22) brightness(.72)}.rib.past .hex{color:#4a4d5c}
 #main:not(.still) .rib{animation:ribIn .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*70ms)}
 @keyframes ribIn{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:none}}
 /* Modo claro: cartel cálido de formas orgánicas */
@@ -737,7 +737,7 @@ body[data-mode="light"] .calrail::before{content:"";position:absolute;left:-18px
 body[data-mode="light"] .calrail::after{content:"";position:absolute;left:10px;top:200px;width:90px;height:110px;border-radius:45% 55% 40% 60%;background:#9fb8b5;opacity:.45;z-index:-1}
 body[data-mode="light"] .calmon{color:#6e3b24}
 body[data-mode="light"] .calyr{color:#8a5a43}
-body[data-mode="light"] .ribhead{background:#fff;color:#2b1d17;clip-path:none;border:1px solid rgba(110,59,36,.14);border-radius:18px;box-shadow:0 10px 26px -20px rgba(110,59,36,.5)}
+body[data-mode="light"] .ribhead{background:#fff;color:#2b1d17;clip-path:none;border-radius:18px;border:1px solid rgba(110,59,36,.14);border-radius:18px;box-shadow:0 10px 26px -20px rgba(110,59,36,.5)}
 body[data-mode="light"] .rib:nth-child(3n+1) .ribhead{background:linear-gradient(90deg,#fff 70%,#fde3dc)}
 body[data-mode="light"] .rib:nth-child(3n+2) .ribhead{background:linear-gradient(90deg,#fff 70%,#fde9d6)}
 body[data-mode="light"] .rib:nth-child(3n) .ribhead{background:linear-gradient(90deg,#fff 70%,#e3ecea)}
@@ -750,13 +750,20 @@ body[data-mode="light"] .ribtag{background:#fde3dc;color:#6e3b24}
 body[data-mode="light"] .ribs,body[data-mode="light"] .ribseat{color:#5c4a42}
 body[data-mode="light"] .ribtime{background:none;color:#6e3b24;padding:0 0 3px;border-radius:0;border-bottom:1px solid rgba(110,59,36,.35);min-width:90px;text-align:left}
 body[data-mode="light"] .rib.mine .ribt::before{background:#8f4527}
-body[data-mode="light"] .rib.past .ribhead{filter:saturate(.4);opacity:.8}
+body[data-mode="light"] .rib.past .ribhead{filter:saturate(.15);opacity:.72}
 body[data-mode="light"] .ribbody{border-color:rgba(110,59,36,.14)}
 @media(max-width:640px){
  .calm{grid-template-columns:44px 1fr;gap:10px}.calmon{font-size:34px}.calyr{font-size:11px}
  .ribhead{gap:10px;padding:10px 26px 10px 8px}.hex{width:50px;height:56px}.hex b{font-size:21px}.ribt{font-size:16px}.ribmeta .ribseat{display:none}.ribchev{display:none}
 }
 @media(prefers-reduced-motion:reduce){.rib{animation:none!important}.ribhead::after{display:none}}
+
+/* Próxima noche: el título va sobre una banderola de color que sale del borde de la tarjeta */
+.card.hero{--hp:clamp(22px,4vw,44px)}
+.card.hero h3.htitle{display:inline-block;max-width:calc(100% + var(--hp));margin-left:calc(-1 * var(--hp))!important;padding:.14em calc(.5em + 14px) .2em var(--hp);
+  background:linear-gradient(100deg,var(--btnA,var(--A)),var(--btnB,var(--B)));color:var(--onA,#fff);
+  clip-path:polygon(0 0,100% 0,calc(100% - 14px) 50%,100% 100%,0 100%);box-decoration-break:clone;-webkit-box-decoration-break:clone}
+@media(max-width:640px){.card.hero h3.htitle{padding-right:calc(.4em + 10px);clip-path:polygon(0 0,100% 0,calc(100% - 10px) 50%,100% 100%,0 100%)}}
 </style>
 </head>
 <body data-theme="classic">
