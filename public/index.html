@@ -1387,6 +1387,8 @@ DB.places.map(function(p){return '<option value="'+p.id+'"'+(UI.ev.place===p.id?
 (hero?'<h2 class="sublabel">'+t('next')+'</h2>'+eventCard(hero,true):'')+
 (hero&&rest.length?'<h2 class="sublabel" style="margin-top:44px">'+t('moreEv')+'</h2>':'')+
 (rest.length?evTimeline(rest):'')+
+(!rest.length&&hero&&UI.ev.when==='upcoming'&&!UI.ev.q?(function(){var pv=DB.events.filter(isPast).sort(function(a,b){return pD(b.date)-pD(a.date);}).slice(0,6);
+return pv.length?'<h2 class="sublabel" style="margin-top:44px">'+t('past')+'</h2>'+evTimeline(pv):'';})():'')+
 (!list.length?'<div class="empty reveal"><div class="ic">'+ic('cal','xl')+'</div><h3 class="t-lg t-mut">'+t('nothing')+'</h3>'+
 '<p class="t-sm t-dim" style="margin:6px 0 18px">'+(DB.events.length?t('noEv'):t('noEvAll'))+'</p>'+
 (isAdmin()?'<button class="btn btn-p" data-act="ev-new">'+ic('plus','s')+t('newEv')+'</button>':'')+'</div>':'');}
