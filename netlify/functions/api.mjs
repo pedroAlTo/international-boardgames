@@ -181,6 +181,13 @@ async function leave(b, admin, user) {
   return { ok: true, n: p.n };
 }
 
+// Juegos del host: los vinculados a su cuenta o, si no tiene, los que llevan su nombre como propietario.
+// Si el host no tiene ninguno, se ofrece todo el catálogo.
+async function hostGameIds(ev) {
+  const rows = await q("SELECT id FROM games WHERE ($1::text IS NOT NULL AND owner_user_id = $1) OR lower(trim(owner)) = $2", [ev.host_user_id || null, nrm(ev.organizer)]);
+  if (rows.length) return new Set(rows.map((r) => r.id));
+  return new Set((await q("SELECT id FROM games")).map((r) => r.id));
+}
 async function request(b, user, prof) {
   if (user && !prof) throw new E("neednick", 409);
   const name = prof ? prof.nick : str(b.name, 24), note = str(b.note, 300);
@@ -191,6 +198,7 @@ async function request(b, user, prof) {
   if (e.date < todayWaw()) throw new E("past");
   const g = (await q("SELECT id FROM games WHERE id = $1", [b.gameId]))[0];
   if (!g) throw new E("notfound", 404);
+  if (!(await hostGameIds(e)).has(g.id)) throw new E("nothost", 409);
   const inEvent = await q("SELECT 1 FROM event_tables WHERE event_id = $1 AND game_id = $2", [e.id, g.id]);
   if (inEvent.length) throw new E("inevent", 409);
   const dup = await q("SELECT 1 FROM requests WHERE event_id = $1 AND game_id = $2 AND name_key = $3 AND status = 'pending'", [e.id, g.id, nrm(name)]);
@@ -213,6 +221,46 @@ async function review(b, prof) {
   await q("INSERT INTO reviews (id, event_id, game_id, author, stars, body, guest, user_id, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
     [uid(), e.id, g.id, author || "Guest", stars, str(b.text, 500), !prof, prof ? prof.id : null, Date.now()]);
   return { ok: true };
+}
+
+// "Traigo el mío": cualquiera (invitado o con cuenta) trae un juego. Se crea (o reutiliza) en el catálogo con
+// nombre y propietario obligatorios, se monta una mesa nueva y, si quien lo trae no tiene plaza, se le sienta.
+async function bringOwn(b, user, prof) {
+  if (user && !prof) throw new E("neednick", 409);
+  const G = cleanGame(b.game || {});
+  if (nrm(G.owner).length < 2) throw new E("owner");
+  const player = prof ? prof.nick : str(b.name, 24);
+  if (nrm(player).length < 2) throw new E("name");
+  if (!prof && (await nickReserved(nrm(player), null))) throw new E("nickreserved", 409);
+  return tx(async (x) => {
+    const ev = (await x("SELECT * FROM events WHERE id = $1 FOR UPDATE", [b.eventId]))[0];
+    if (!ev) throw new E("notfound", 404);
+    if (ev.date < todayWaw()) throw new E("past");
+    const { c } = (await x("SELECT count(*)::int AS c FROM event_tables WHERE event_id = $1", [ev.id]))[0];
+    if (c >= 30) throw new E("limit", 429);
+    const ownerKey = nrm(G.owner), now = Date.now();
+    let g = (await x("SELECT * FROM games WHERE lower(name) = lower($1)", [G.name])).find((r) => nrm(r.owner) === ownerKey);
+    if (!g) {
+      const id = uid(), ownerUser = prof && nrm(prof.nick) === ownerKey ? prof.id : null;
+      await x(
+        `INSERT INTO games (id, name, owner, min_p, max_p, teams, slots_raw, cx, notes, src, sort, bgg_id, image, year, owner_user_id, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'brought',(SELECT coalesce(max(sort),0)+1 FROM games),$10,$11,$12,$13,$14,$14)`,
+        [id, G.name, G.owner, G.min, G.max, G.teams, G.min ? G.min + "-" + (G.max || G.min) + " Players" : "", G.cx, G.notes, G.bggId, G.image, G.year, ownerUser, now]);
+      g = (await x("SELECT * FROM games WHERE id = $1", [id]))[0];
+    }
+    if ((await x("SELECT 1 FROM event_tables WHERE event_id = $1 AND game_id = $2", [ev.id, g.id])).length) throw new E("inevent", 409);
+    const { n } = (await x("SELECT coalesce(max(n),0)+1 AS n FROM event_tables WHERE event_id = $1", [ev.id]))[0];
+    const tid = await insertTable(x, ev, { gameId: g.id, owner: g.owner, min: Math.min(g.min_p || 2, 12), max: Math.min(g.max_p || 4, 12), cx: g.cx, rules: g.owner }, n, false);
+    const seated = (await x(prof ? "SELECT 1 FROM players WHERE event_id = $1 AND user_id = $2" : "SELECT 1 FROM players WHERE event_id = $1 AND name_key = $2",
+      [ev.id, prof ? prof.id : nrm(player)])).length > 0;
+    let token = null, playerId = null;
+    if (!seated) {
+      playerId = uid(); token = prof ? null : randomBytes(18).toString("hex");
+      await x("INSERT INTO players (id, table_id, event_id, name, name_key, token_hash, guest, user_id, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+        [playerId, tid, ev.id, player, nrm(player), token ? sha(token) : null, !prof, prof ? prof.id : null, now]);
+    }
+    return { n, gameId: g.id, seated: !seated, playerId, token };
+  });
 }
 
 // ───────────── acciones de organizador ─────────────
@@ -260,6 +308,11 @@ async function insertTable(x, ev, tb, n, keep) {
   return id;
 }
 
+// Vincula el evento al usuario cuyo apodo coincide con el host y guarda su apodo exacto.
+async function linkHost(x, eventId, organizer) {
+  await x("UPDATE events SET host_user_id = NULL WHERE id = $1", [eventId]);
+  await x("UPDATE events SET host_user_id = u.id, organizer = u.nick FROM users u WHERE events.id = $1 AND u.nick_key = $2", [eventId, nrm(organizer)]);
+}
 const ADMIN = {
   async "event.create"(b) {
     const keep = !!b.keepIds, e = cleanEvent(b.event), now = Date.now();
@@ -277,6 +330,7 @@ const ADMIN = {
           [okId(r.id) ? r.id : uid(), id, r.gameId, str(r.name, 24), nrm(r.name), str(r.note, 300),
             ["pending", "approved", "declined"].includes(r.status) ? r.status : "pending", int(r.createdAt, 0, 9e15, now)]);
       }
+      await linkHost(x, id, e.organizer);
       return { id };
     });
   },
@@ -286,6 +340,7 @@ const ADMIN = {
       "UPDATE events SET date=$2, organizer=$3, place_id=$4, start_t=$5, end_t=$6, theme=$7, notes=$8, updated_at=$9 WHERE id=$1 RETURNING id",
       [b.id, e.date, e.organizer, e.placeId, e.start, e.end, e.theme, e.notes, Date.now()]);
     if (!r.length) throw new E("notfound", 404);
+    await linkHost(q, b.id, e.organizer);
     return { id: b.id };
   },
   async "event.delete"(b) { await q("DELETE FROM events WHERE id = $1", [b.id]); return { ok: true }; },
@@ -463,6 +518,8 @@ const ME = {
         const gs = await x("SELECT id, owner FROM games WHERE owner_user_id IS NULL");
         for (const g of gs) if (nrm(g.owner) === key) await x("UPDATE games SET owner_user_id = $1, owner = $2 WHERE id = $3", [user.id, nick, g.id]);
         await x("UPDATE requests SET user_id = $1 WHERE name_key = $2 AND user_id IS NULL", [user.id, key]);
+        const evs = await x("SELECT id, organizer FROM events WHERE host_user_id IS NULL");
+        for (const ev of evs) if (nrm(ev.organizer) === key) await x("UPDATE events SET host_user_id = $1, organizer = $2 WHERE id = $3", [user.id, nick, ev.id]);
         return { nick, created: true };
       }
       await x("UPDATE users SET nick = $2, nick_key = $3, updated_at = $4 WHERE id = $1", [user.id, nick, key, now]);
@@ -470,6 +527,7 @@ const ME = {
         await x("UPDATE players SET name = $2, name_key = $3 WHERE user_id = $1", [user.id, nick, key]);
       } catch (e) { if (e && e.code === "23505") throw new E("nickconflict", 409); throw e; }
       await x("UPDATE games SET owner = $2 WHERE owner_user_id = $1", [user.id, nick]);
+      await x("UPDATE events SET organizer = $2 WHERE host_user_id = $1", [user.id, nick]);
       await x("UPDATE reviews SET author = $2 WHERE user_id = $1", [user.id, nick]);
       await x("UPDATE requests SET name = $2, name_key = $3 WHERE user_id = $1", [user.id, nick, key]);
       return { nick, created: false };
@@ -510,6 +568,24 @@ const ME = {
     const r = await ADMIN["game.save"]({ game: { ...b.game, owner: prof.nick } });
     await q("UPDATE games SET owner_user_id = $2, owner = $3 WHERE id = $1", [r.id, user.id, prof.nick]);
     return r;
+  },
+  // Un usuario trae uno de sus juegos: mesa nueva con ese juego y, si aún no tiene plaza en el evento, se le sienta.
+  async bring(b, user, prof) {
+    needProfile(prof);
+    return tx(async (x) => {
+      const ev = (await x("SELECT * FROM events WHERE id = $1 FOR UPDATE", [b.eventId]))[0];
+      if (!ev) throw new E("notfound", 404);
+      if (ev.date < todayWaw()) throw new E("past");
+      const g = (await x("SELECT * FROM games WHERE id = $1", [b.gameId]))[0];
+      if (!g || g.owner_user_id !== user.id) throw new E("forbidden", 403);
+      if ((await x("SELECT 1 FROM event_tables WHERE event_id = $1 AND game_id = $2", [ev.id, g.id])).length) throw new E("inevent", 409);
+      const { n } = (await x("SELECT coalesce(max(n),0)+1 AS n FROM event_tables WHERE event_id = $1", [ev.id]))[0];
+      const tid = await insertTable(x, ev, { gameId: g.id, owner: prof.nick, min: Math.min(g.min_p || 2, 12), max: Math.min(g.max_p || 4, 12), cx: g.cx, rules: prof.nick }, n, false);
+      const seated = (await x("SELECT 1 FROM players WHERE event_id = $1 AND user_id = $2", [ev.id, user.id])).length > 0;
+      if (!seated) await x("INSERT INTO players (id, table_id, event_id, name, name_key, guest, user_id, created_at) VALUES ($1,$2,$3,$4,$5,false,$6,$7) ON CONFLICT DO NOTHING",
+        [uid(), tid, ev.id, prof.nick, nrm(prof.nick), user.id, Date.now()]);
+      return { n, seated: !seated };
+    });
   },
   async "game-delete"(b, user, prof) {
     needProfile(prof);
@@ -594,6 +670,7 @@ export default async (req) => {
       case "leave": return json(await leave(b, isAdmin(req), user));
       case "request": return json(await request(b, user, prof));
       case "review": return json(await review(b, prof));
+      case "bring": return json(await bringOwn(b, user, prof));
       case "admin/login":
         if (!String(env("ADMIN_PIN") || "").trim()) return json({ error: "nopin" }, 503);
         return pinOk(String(b.pin || "")) ? json({ ok: true }) : json({ error: "badpin" }, 401);
