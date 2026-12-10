@@ -698,6 +698,65 @@ footer{border-top:1px solid var(--line)}
 .stat b{font-family:var(--disp);font-size:24px;letter-spacing:-.02em;color:var(--ink)!important;filter:none!important}
 .stat span{font-size:12px}
 .cover .br .pill{color:#e6e8f5}
+
+/* ═══ Calendario de eventos ═══ */
+.cal{display:flex;flex-direction:column;gap:34px;margin-top:22px}
+.calm{display:grid;grid-template-columns:92px 1fr;gap:22px}
+.calrail{position:relative}
+.calstick{position:sticky;top:120px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.calmon{writing-mode:vertical-rl;transform:rotate(180deg);font-family:var(--disp);font-weight:800;font-stretch:78%;font-size:58px;line-height:.9;letter-spacing:-.02em;color:var(--ink)}
+.calyr{font-family:var(--disp);font-weight:600;font-size:15px;color:var(--dim)}
+.calrows{display:flex;flex-direction:column;gap:12px;min-width:0}
+.rib{position:relative;border-radius:18px;overflow:hidden}
+.ribhead{display:flex;align-items:center;gap:18px;width:100%;text-align:left;padding:14px 22px 14px 14px;color:#fff;position:relative;
+  background:linear-gradient(100deg,var(--c1),var(--c2));clip-path:polygon(0 0,100% 0,calc(100% - 18px) 50%,100% 100%,0 100%)}
+.ribhead::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,rgba(255,255,255,.28) 48%,transparent 66%);transform:translateX(-120%);transition:transform .9s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.ribhead:hover::after,.ribhead:focus-visible::after{transform:translateX(120%)}
+.hex{flex-shrink:0;width:66px;height:72px;display:grid;place-content:center;text-align:center;background:#fff;color:var(--c1);
+  clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.hex b{font-family:var(--disp);font-weight:800;font-size:28px;line-height:1;font-stretch:85%}
+.hex i{font-style:normal;font-size:11px;font-weight:700;color:#3a3f5c;text-transform:capitalize}
+.ribtxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.ribt{font-family:var(--disp);font-weight:700;font-size:20px;letter-spacing:-.01em;line-height:1.15;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ribtag{font-family:var(--body);font-size:11px;font-weight:600;background:rgba(255,255,255,.2);border-radius:999px;padding:1px 8px}
+.ribs{font-size:13px;color:rgba(255,255,255,.92);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ribmeta{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0}
+.ribtime{background:rgba(10,12,30,.55);border-radius:8px;padding:3px 10px;font-weight:700;font-variant-numeric:tabular-nums;font-size:14px}
+.ribseat{font-size:12px;color:rgba(255,255,255,.92)}
+.ribchev{flex-shrink:0;transition:transform .25s;margin-right:8px;transform:rotate(-90deg)}
+.rib.open .ribchev{transform:none}
+.rib.mine .hex{box-shadow:none;outline:none}
+.rib.mine .ribt::before{content:"";width:8px;height:8px;border-radius:50%;background:#fff}
+.ribbody{background:var(--card);border:1px solid var(--line2);border-top:0;border-radius:0 0 18px 18px;padding:16px 18px 18px;margin-top:-4px}
+.rib.past .ribhead{filter:saturate(.35) brightness(.8)}
+#main:not(.still) .rib{animation:ribIn .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*70ms)}
+@keyframes ribIn{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:none}}
+/* Modo claro: cartel cálido de formas orgánicas */
+body[data-mode="light"] .calm{position:relative}
+body[data-mode="light"] .calrail::before{content:"";position:absolute;left:-18px;top:30px;width:120px;height:120px;border-radius:58% 42% 55% 45%;background:#f4a39a;opacity:.45;z-index:-1}
+body[data-mode="light"] .calrail::after{content:"";position:absolute;left:10px;top:200px;width:90px;height:110px;border-radius:45% 55% 40% 60%;background:#9fb8b5;opacity:.45;z-index:-1}
+body[data-mode="light"] .calmon{color:#6e3b24}
+body[data-mode="light"] .calyr{color:#8a5a43}
+body[data-mode="light"] .ribhead{background:#fff;color:#2b1d17;clip-path:none;border:1px solid rgba(110,59,36,.14);border-radius:18px;box-shadow:0 10px 26px -20px rgba(110,59,36,.5)}
+body[data-mode="light"] .rib:nth-child(3n+1) .ribhead{background:linear-gradient(90deg,#fff 70%,#fde3dc)}
+body[data-mode="light"] .rib:nth-child(3n+2) .ribhead{background:linear-gradient(90deg,#fff 70%,#fde9d6)}
+body[data-mode="light"] .rib:nth-child(3n) .ribhead{background:linear-gradient(90deg,#fff 70%,#e3ecea)}
+body[data-mode="light"] .ribhead::after{background:linear-gradient(105deg,transparent 30%,rgba(244,163,154,.25) 48%,transparent 66%)}
+body[data-mode="light"] .hex{clip-path:none;background:none;width:64px;height:auto;color:#8f4527}
+body[data-mode="light"] .hex b{font-size:40px;font-weight:700;font-stretch:75%}
+body[data-mode="light"] .hex i{color:#6e3b24}
+body[data-mode="light"] .ribt{color:#2b1d17}
+body[data-mode="light"] .ribtag{background:#fde3dc;color:#6e3b24}
+body[data-mode="light"] .ribs,body[data-mode="light"] .ribseat{color:#5c4a42}
+body[data-mode="light"] .ribtime{background:none;color:#6e3b24;padding:0 0 3px;border-radius:0;border-bottom:1px solid rgba(110,59,36,.35);min-width:90px;text-align:left}
+body[data-mode="light"] .rib.mine .ribt::before{background:#8f4527}
+body[data-mode="light"] .rib.past .ribhead{filter:saturate(.4);opacity:.8}
+body[data-mode="light"] .ribbody{border-color:rgba(110,59,36,.14)}
+@media(max-width:640px){
+ .calm{grid-template-columns:44px 1fr;gap:10px}.calmon{font-size:34px}.calyr{font-size:11px}
+ .ribhead{gap:10px;padding:10px 26px 10px 8px}.hex{width:50px;height:56px}.hex b{font-size:21px}.ribt{font-size:16px}.ribmeta .ribseat{display:none}.ribchev{display:none}
+}
+@media(prefers-reduced-motion:reduce){.rib{animation:none!important}.ribhead::after{display:none}}
 </style>
 </head>
 <body data-theme="classic">
@@ -1274,6 +1333,40 @@ reqBlock(e)+
 
 (past&&rvN?'<div class="row t-xs t-dim" style="margin-top:12px">'+ic('msg','xs')+rvN+' · <button data-act="ev" data-id="'+e.id+'" style="color:var(--C);text-decoration:underline">'+t('rateG')+'</button></div>':'')+
 '</div></article>';}
+
+/* ── Calendario de eventos: meses en el lateral y una "cinta" por noche ── */
+var RIB=['#1d5bd6','#3a3ec2','#6a2db5','#97276f','#b3303a','#ad4f0e'];
+function evTimeline(list){var groups=[],cur=null;
+list.forEach(function(e){var d=pD(e.date,'12:00'),k=d.getFullYear()+'-'+d.getMonth();if(!cur||cur.k!==k){cur={k:k,d:d,ev:[]};groups.push(cur);}cur.ev.push(e);});
+var i=0;
+return '<div class="cal">'+groups.map(function(g){
+var mon=g.d.toLocaleDateString(loc(),{month:'long'});
+return '<section class="calm"><div class="calrail"><div class="calstick"><span class="calmon">'+esc(cap(mon))+'</span><span class="calyr">'+g.d.getFullYear()+'</span></div></div>'+
+'<div class="calrows">'+g.ev.map(function(e){return evRow(e,i++);}).join('')+'</div></section>';}).join('')+'</div>';}
+function evRow(e,i){var p=PL(e.placeId),past=isPast(e),d=pD(e.date,'12:00'),c1=RIB[i%RIB.length],c2=RIB[(i+1)%RIB.length];
+var taken=evTaken(e),tot=evSeats(e),mine=mineIn(e),open=UI.evOpen&&UI.evOpen[e.id],x=e.theme?TH(e.theme):null;
+var games=shownTables(e).map(function(tb){return gName(tb);}).filter(Boolean);
+return '<article class="rib'+(past?' past':'')+(open?' open':'')+(mine?' mine':'')+'" data-card="'+e.id+'" style="--c1:'+c1+';--c2:'+c2+';--i:'+i+'">'+
+'<button class="ribhead" data-act="ev-toggle" data-id="'+e.id+'" aria-expanded="'+(open?'true':'false')+'">'+
+'<span class="hex"><b>'+d.getDate()+'</b><i>'+esc(d.toLocaleDateString(loc(),{weekday:'short'}).replace('.',''))+'</i></span>'+
+'<span class="ribtxt"><span class="ribt">'+esc(p?p.name:'—')+(x?'<span class="ribtag">'+esc(thName(x.id))+'</span>':'')+'</span>'+
+'<span class="ribs">'+t('organizer')+': '+esc(e.organizer||'—')+(games.length?' — '+esc(games.slice(0,3).join(', '))+(games.length>3?' +'+(games.length-3):''):'')+'</span></span>'+
+'<span class="ribmeta"><span class="ribtime">'+esc(e.start||'')+'</span><span class="ribseat">'+(past?t('finished'):t('seatsOf',{a:taken,b:tot}))+'</span></span>'+
+'<span class="ribchev">'+ic('chevD','s')+'</span></button>'+
+(open?'<div class="ribbody">'+
+'<div class="row wrapf" style="gap:8px">'+whenChip(e)+tablesPill(e)+
+(p&&p.map?'<a href="'+esc(p.map)+'" target="_blank" rel="noopener" class="pill">'+ic('pin','xs')+t('map')+'</a>':'')+
+'<span class="pill">'+ic('clock','xs')+esc(e.start)+'–'+esc(e.end)+'</span><span class="grow"></span>'+
+(!past?'<button class="btn btn-p btn-sm" data-act="join" data-ev="'+e.id+'">'+ic('hand','s')+t('join')+'</button>':'')+
+'<button class="btn btn-g btn-sm" data-act="avail" data-ev="'+e.id+'">'+ic('dice','s')+t('avail')+'</button>'+
+(isAdmin()?'<button class="ib" data-act="ev-edit" data-id="'+e.id+'" title="'+t('editEv')+'">'+ic('pencil','s')+'</button>'+
+'<button class="ib" data-act="ev-dup" data-id="'+e.id+'" title="'+t('dupEv')+'">'+ic('copy','s')+'</button>'+
+(past?'<button class="ib ok" data-act="results" data-ev="'+e.id+'" title="'+t('recordRes')+'">'+ic('medal','s')+'</button>':'')+
+'<button class="ib dang" data-act="ev-del" data-id="'+e.id+'" title="'+t('delEv')+'">'+ic('trash','s')+'</button>':'')+'</div>'+
+(mine?'<div class="row" style="margin-top:12px;border-radius:12px;border:1px solid var(--Ab);background:var(--As);padding:8px 12px;font-size:13px">'+ic('okc','s')+'<span>'+t('already',{n:mine.tb.n})+'</span></div>':'')+
+(shownTables(e).length||!past?'<div style="display:flex;flex-direction:column;gap:8px;margin-top:14px">'+shownTables(e).map(function(tb){return tableRow(e,tb);}).join('')+freeTableRow(e)+'</div>':'<p class="t-sm t-mut" style="margin-top:14px">'+t('noPlayers')+'</p>')+
+reqBlock(e)+'</div>':'')+
+'</article>';}
 function eventsPage(){
 var list=evFiltered(),upcoming=DB.events.filter(function(e){return !isPast(e);}).sort(function(a,b){return pD(a.date)-pD(b.date);});
 var next=upcoming[0];
@@ -1293,7 +1386,7 @@ DB.places.map(function(p){return '<option value="'+p.id+'"'+(UI.ev.place===p.id?
 '<option value="dateD"'+(UI.ev.sort==='dateD'?' selected':'')+'>'+t('past')+' ↓</option></select></div>'+
 (hero?'<h2 class="sublabel">'+t('next')+'</h2>'+eventCard(hero,true):'')+
 (hero&&rest.length?'<h2 class="sublabel" style="margin-top:44px">'+t('moreEv')+'</h2>':'')+
-(rest.length?'<div class="evgrid'+(hero?' two':'')+'">'+rest.map(function(e){return eventCard(e,false);}).join('')+'</div>':'')+
+(rest.length?evTimeline(rest):'')+
 (!list.length?'<div class="empty reveal"><div class="ic">'+ic('cal','xl')+'</div><h3 class="t-lg t-mut">'+t('nothing')+'</h3>'+
 '<p class="t-sm t-dim" style="margin:6px 0 18px">'+(DB.events.length?t('noEv'):t('noEvAll'))+'</p>'+
 (isAdmin()?'<button class="btn btn-p" data-act="ev-new">'+ic('plus','s')+t('newEv')+'</button>':'')+'</div>':'');}
@@ -2058,6 +2151,7 @@ case 'sess-pop':(pop&&pop.name==='sess')?closePop():openPop('sess',$('#sessChip'
 case 'add-pop':(pop&&pop.name==='add')?closePop():openPop('add',$('#addBtn'),addPop());break;
 case 'views':(pop&&pop.name==='views')?closePop():openPop('views',el,viewsPop());break;
 case 'banner-x':UI.banner=false;renderMain();break;
+case 'ev-toggle':(function(id){UI.evOpen=UI.evOpen||{};UI.evOpen[id]=!UI.evOpen[id];UI.calSeen=1;renderMain();})(el.getAttribute('data-id'));break;
 case 'ev-when':UI.ev.when=el.getAttribute('data-v');renderMain();break;
 case 'gview':UI.gm.view=el.getAttribute('data-v');renderMain();break;
 case 'gclear':UI.gm.q='';UI.gm.owner='';UI.gm.pl='';UI.gm.cx='';UI.gm.mine=false;renderMain();break;
