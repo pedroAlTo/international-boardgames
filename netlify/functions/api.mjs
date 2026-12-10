@@ -1,7 +1,7 @@
 // International BoardGames · API (Netlify Functions + Netlify Database)
 // Rutas:
 //   GET  /api/state                 → todo el estado público
-//   POST /api/join | leave | request | review
+//   POST /api/join | leave | request | review | bring | propose
 //   POST /api/admin/login           → comprueba el PIN (variable ADMIN_PIN)
 //   POST /api/admin                 → acciones de organizador (cabecera x-admin-pin)
 //   GET  /api/bgg/search?q=…        → búsqueda en BoardGameGeek (variable BGG_TOKEN)
@@ -180,9 +180,10 @@ async function state(req, user, prof, adminMode) {
       createdAt: Number(g.created_at), updatedAt: Number(g.updated_at),
     })),
     places: places.map((p) => ({ id: p.id, name: p.name, address: p.address, city: p.city, map: p.map })),
-    events: events.map((e) => ({
+    events: events.filter((e) => e.status !== "pending" || adminMode || (user && e.proposer_user_id === user.id)).map((e) => ({
       id: e.id, date: e.date, organizer: e.organizer, placeId: e.place_id, start: e.start_t, end: e.end_t,
-      src: e.src, theme: e.theme, notes: e.notes, maxTables: e.max_tables, createdAt: Number(e.created_at), updatedAt: Number(e.updated_at),
+      src: e.src, theme: e.theme, notes: e.notes, maxTables: e.max_tables, status: e.status, proposer: e.status === "pending" ? e.proposer : "",
+      proposalNote: adminMode ? e.proposal_note : "", myProposal: !!(user && e.proposer_user_id === user.id), createdAt: Number(e.created_at), updatedAt: Number(e.updated_at),
       tables: byEvent[e.id] || [], requests: reqByEvent[e.id] || [],
     })),
     reviews: reviews.map((r) => ({
@@ -208,7 +209,7 @@ async function join(b, user, prof) {
   if (!prof && (await nickReserved(nrm(name), null))) throw new E("nickreserved", 409);
   return tx(async (x) => {
     const t = (await x(
-      "SELECT t.*, e.date FROM event_tables t JOIN events e ON e.id = t.event_id WHERE t.id = $1 AND t.event_id = $2 FOR UPDATE OF t",
+      "SELECT t.*, e.date FROM event_tables t JOIN events e ON e.id = t.event_id WHERE t.id = $1 AND t.event_id = $2 AND e.status = 'approved' FOR UPDATE OF t",
       [b.tableId, b.eventId]))[0];
     if (!t) throw new E("notfound", 404);
     if (t.date < todayWaw()) throw new E("past");
@@ -247,7 +248,7 @@ async function request(b, user, prof) {
   const name = prof ? prof.nick : str(b.name, 30), note = str(b.note, 300);
   if (nrm(name).length < 2) throw new E("name");
   if (!prof && (await nickReserved(nrm(name), null))) throw new E("nickreserved", 409);
-  const e = (await q("SELECT * FROM events WHERE id = $1", [b.eventId]))[0];
+  const e = (await q("SELECT * FROM events WHERE id = $1 AND status = 'approved'", [b.eventId]))[0];
   if (!e) throw new E("notfound", 404);
   if (e.date < todayWaw()) throw new E("past");
   const g = (await q("SELECT id FROM games WHERE id = $1", [b.gameId]))[0];
@@ -267,7 +268,7 @@ async function request(b, user, prof) {
 async function review(b, prof) {
   const stars = int(b.stars, 0, 5, 0);
   if (stars < 1) throw new E("stars");
-  const e = (await q("SELECT id FROM events WHERE id = $1", [b.eventId]))[0];
+  const e = (await q("SELECT id FROM events WHERE id = $1 AND status = 'approved'", [b.eventId]))[0];
   const g = (await q("SELECT id FROM games WHERE id = $1", [b.gameId]))[0];
   if (!e || !g) throw new E("notfound", 404);
   let author = prof ? prof.nick : str(b.author, 30);
@@ -275,6 +276,27 @@ async function review(b, prof) {
   await q("INSERT INTO reviews (id, event_id, game_id, author, stars, body, guest, user_id, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
     [uid(), e.id, g.id, author || "Guest", stars, str(b.text, 500), !prof, prof ? prof.id : null, Date.now()]);
   return { ok: true };
+}
+
+// Propuesta de noche (invitado o usuario): queda pendiente hasta que el admin la apruebe. Quien propone es el host.
+async function propose(b, user, prof) {
+  if (user && !prof) throw new E("neednick", 409);
+  const name = prof ? prof.nick : str(b.name, 30);
+  if (nrm(name).length < 2) throw new E("name");
+  if (!prof && (await nickReserved(nrm(name), null))) throw new E("nickreserved", 409);
+  const e = cleanEvent(Object.assign({}, b.event, { organizer: name, theme: "", src: "new" }));
+  if (e.date < todayWaw()) throw new E("past");
+  if (e.placeId && !(await q("SELECT 1 FROM places WHERE id = $1", [e.placeId])).length) e.placeId = "";
+  const { c } = (await q("SELECT count(*)::int AS c FROM events WHERE status = 'pending'"))[0];
+  if (c >= 30) throw new E("limit", 429);
+  const { m } = (await q("SELECT count(*)::int AS m FROM events WHERE status = 'pending' AND lower(proposer) = lower($1)", [name]))[0];
+  if (m >= 3) throw new E("limit", 429);
+  const id = uid(), now = Date.now();
+  await q(`INSERT INTO events (id, date, organizer, place_id, start_t, end_t, src, theme, notes, max_tables, status, proposer, proposer_user_id, proposal_note, created_at, updated_at)
+           VALUES ($1,$2,$3,$4,$5,$6,'new','',$7,$8,'pending',$9,$10,$11,$12,$12)`,
+    [id, e.date, name, e.placeId || null, e.start, e.end, e.notes, e.maxTables, name, prof ? prof.id : null, str(b.note, 300), now]);
+  await linkHost(q, id, name);
+  return { id };
 }
 
 // "Traigo el mío": cualquiera (invitado o con cuenta) trae un juego. Se crea (o reutiliza) en el catálogo con
@@ -287,7 +309,7 @@ async function bringOwn(b, user, prof) {
   if (nrm(player).length < 2) throw new E("name");
   if (!prof && (await nickReserved(nrm(player), null))) throw new E("nickreserved", 409);
   return tx(async (x) => {
-    const ev = (await x("SELECT * FROM events WHERE id = $1 FOR UPDATE", [b.eventId]))[0];
+    const ev = (await x("SELECT * FROM events WHERE id = $1 AND status = 'approved' FOR UPDATE", [b.eventId]))[0];
     if (!ev) throw new E("notfound", 404);
     if (ev.date < todayWaw()) throw new E("past");
     const ownerKey = nrm(G.owner), now = Date.now();
@@ -429,6 +451,12 @@ const ADMIN = {
     await linkHost(q, b.id, e.organizer);
     return { id: b.id };
   },
+  async "event.approve"(b) {
+    const r = await q("UPDATE events SET status = 'approved', updated_at = $2 WHERE id = $1 AND status = 'pending' RETURNING id", [b.id, Date.now()]);
+    if (!r.length) throw new E("notfound", 404);
+    return { ok: true };
+  },
+  async "event.decline"(b) { await q("DELETE FROM events WHERE id = $1 AND status = 'pending'", [b.id]); return { ok: true }; },
   async "event.delete"(b) { await q("DELETE FROM events WHERE id = $1", [b.id]); return { ok: true }; },
 
   async "table.save"(b) {
@@ -735,7 +763,7 @@ const ME = {
   async bring(b, user, prof) {
     needProfile(prof);
     return tx(async (x) => {
-      const ev = (await x("SELECT * FROM events WHERE id = $1 FOR UPDATE", [b.eventId]))[0];
+      const ev = (await x("SELECT * FROM events WHERE id = $1 AND status = 'approved' FOR UPDATE", [b.eventId]))[0];
       if (!ev) throw new E("notfound", 404);
       if (ev.date < todayWaw()) throw new E("past");
       const g = (await x("SELECT * FROM games WHERE id = $1", [b.gameId]))[0];
@@ -860,6 +888,7 @@ export default async (req) => {
       case "request": return json(await request(b, user, prof));
       case "review": return json(await review(b, prof));
       case "bring": return json(await bringOwn(b, user, prof));
+      case "propose": return json(await propose(b, user, prof));
       case "admin/login":
         if (!String(env("ADMIN_PIN") || "").trim()) return json({ error: "nopin" }, 503);
         return pinOk(String(b.pin || "")) ? json({ ok: true }) : json({ error: "badpin" }, 401);
