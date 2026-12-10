@@ -1,7 +1,7 @@
 // International BoardGames · API (Netlify Functions + Netlify Database)
 // Rutas:
 //   GET  /api/state                 → todo el estado público
-//   POST /api/join | leave | request | review | bring | propose
+//   POST /api/join | leave | request | review | bring | propose | unlock
 //   POST /api/admin/login           → comprueba el PIN (variable ADMIN_PIN)
 //   POST /api/admin                 → acciones de organizador (cabecera x-admin-pin)
 //   GET  /api/bgg/search?q=…        → búsqueda en BoardGameGeek (variable BGG_TOKEN)
@@ -11,7 +11,7 @@
 import { getDatabase } from "@netlify/database";
 import { getUser, admin as identityAdmin } from "@netlify/identity";
 import { getStore } from "@netlify/blobs";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual, scryptSync } from "node:crypto";
 
 let DB = null;
 function pool() {
@@ -134,6 +134,43 @@ async function nickReserved(key, userId) {
 }
 function needProfile(prof) { if (!prof) throw new E("needlogin", 401); return prof; }
 
+// ───────────── noches con contraseña ─────────────
+// La contraseña se guarda con scrypt (sal = id del evento). Quien la valida recibe un token derivado del hash
+// (cambia si cambia la contraseña) y lo manda en la cabecera x-ev-keys: "id.token,id.token".
+const passHash = (id, pass) => scryptSync(String(pass), "ibg:" + id, 32).toString("hex");
+const evTok = (e) => sha(e.id + ":" + e.pass_hash).slice(0, 32);
+function evKeys(req) {
+  const out = {};
+  String(req.headers.get("x-ev-keys") || "").split(",").slice(0, 50).forEach((kv) => {
+    const i = kv.lastIndexOf(".");
+    if (i > 0) out[kv.slice(0, i).trim()] = kv.slice(i + 1).trim();
+  });
+  return out;
+}
+function evOpen(e, ctx) {
+  if (!e.pass_hash || ctx.admin) return true;
+  if (ctx.user && (e.host_user_id === ctx.user.id || e.proposer_user_id === ctx.user.id || ctx.mineEv.has(e.id))) return true;
+  return ctx.keys[e.id] === evTok(e);
+}
+async function evGuard(req, user, eventId) {
+  const e = (await q("SELECT id, pass_hash, host_user_id, proposer_user_id FROM events WHERE id = $1", [eventId]))[0];
+  if (!e || !e.pass_hash) return;
+  const mine = user ? (await q("SELECT 1 FROM players WHERE event_id = $1 AND user_id = $2", [e.id, user.id])).length > 0 : false;
+  if (!evOpen(e, { admin: isAdmin(req), user, keys: evKeys(req), mineEv: new Set(mine ? [e.id] : []) })) throw new E("locked", 403);
+}
+async function unlock(b) {
+  const e = (await q("SELECT id, pass_hash FROM events WHERE id = $1 AND status = 'approved'", [b.eventId]))[0];
+  if (!e) throw new E("notfound", 404);
+  if (!e.pass_hash) return { token: "" };
+  const a = Buffer.from(passHash(e.id, String(b.password || "").slice(0, 100)), "hex"), c = Buffer.from(e.pass_hash, "hex");
+  if (a.length !== c.length || !timingSafeEqual(a, c)) throw new E("badpass", 403);
+  return { token: evTok(e) };
+}
+async function setPass(id, b) {
+  if (b.clearPass) await q("UPDATE events SET pass_hash = NULL WHERE id = $1", [id]);
+  else if (typeof b.password === "string" && b.password.trim()) await q("UPDATE events SET pass_hash = $2 WHERE id = $1", [id, passHash(id, b.password.trim().slice(0, 100))]);
+}
+
 // ───────────── lectura ─────────────
 async function state(req, user, prof, adminMode) {
   const [games, places, events, tables, players, requests, reviews, settings, users] = await Promise.all([
@@ -149,6 +186,8 @@ async function state(req, user, prof, adminMode) {
   ]);
   const U = {}; users.forEach((u) => (U[u.id] = u));
   const today = todayWaw(), evDate = {}; events.forEach((e) => (evDate[e.id] = e.date));
+  const ctx = { admin: adminMode, user, keys: evKeys(req), mineEv: new Set(players.filter((p) => user && p.user_id === user.id).map((p) => p.event_id)) };
+  const shut = new Set(events.filter((e) => !evOpen(e, ctx)).map((e) => e.id));
   const byTable = {};
   players.forEach((p) => {
     const mine = !!(user && p.user_id === user.id);
@@ -180,13 +219,16 @@ async function state(req, user, prof, adminMode) {
       createdAt: Number(g.created_at), updatedAt: Number(g.updated_at),
     })),
     places: places.map((p) => ({ id: p.id, name: p.name, address: p.address, city: p.city, map: p.map })),
-    events: events.filter((e) => e.status !== "pending" || adminMode || (user && e.proposer_user_id === user.id)).map((e) => ({
+    events: events.filter((e) => e.status !== "pending" || adminMode || (user && e.proposer_user_id === user.id)).map((e) => shut.has(e.id) ? {
+      id: e.id, title: e.title, locked: true, past: e.date < today, status: e.status, date: e.date < today ? "0001-01-01" : "9999-12-31",
+      organizer: "", placeId: null, start: "", end: "", src: "", theme: "", notes: "", maxTables: 0, tables: [], requests: [],
+    } : ({
       id: e.id, date: e.date, organizer: e.organizer, placeId: e.place_id, start: e.start_t, end: e.end_t,
-      src: e.src, theme: e.theme, notes: e.notes, maxTables: e.max_tables, status: e.status, proposer: e.status === "pending" ? e.proposer : "",
+      src: e.src, theme: e.theme, notes: e.notes, maxTables: e.max_tables, status: e.status, title: e.title, hasPass: !!e.pass_hash, proposer: e.status === "pending" ? e.proposer : "",
       proposalNote: adminMode ? e.proposal_note : "", myProposal: !!(user && e.proposer_user_id === user.id), createdAt: Number(e.created_at), updatedAt: Number(e.updated_at),
       tables: byEvent[e.id] || [], requests: reqByEvent[e.id] || [],
     })),
-    reviews: reviews.map((r) => ({
+    reviews: reviews.filter((r) => !shut.has(r.event_id)).map((r) => ({
       id: r.id, eventId: r.event_id, gameId: r.game_id, author: r.author, stars: r.stars, text: r.body,
       guest: r.guest, mine: !!(user && r.user_id === user.id), createdAt: Number(r.created_at),
       avatar: r.user_id && U[r.user_id] && U[r.user_id].in_ranking ? U[r.user_id].avatar || "" : "",
@@ -296,6 +338,8 @@ async function propose(b, user, prof) {
            VALUES ($1,$2,$3,$4,$5,$6,'new','',$7,$8,'pending',$9,$10,$11,$12,$12)`,
     [id, e.date, name, e.placeId || null, e.start, e.end, e.notes, e.maxTables, name, prof ? prof.id : null, str(b.note, 300), now]);
   await linkHost(q, id, name);
+  await q("UPDATE events SET title = $2 WHERE id = $1", [id, e.title]);
+  await setPass(id, b);
   return { id };
 }
 
@@ -353,7 +397,7 @@ function cleanEvent(e = {}) {
   return {
     date: e.date, organizer: str(e.organizer, 30) || "—", placeId: str(e.placeId, 40), start: tm(e.start, "18:00"),
     end: tm(e.end, "23:00"), theme: str(e.theme, 20), notes: str(e.notes, 600), src: e.src === "excel" ? "excel" : "new",
-    maxTables: int(e.maxTables, 1, 30, 6),
+    maxTables: int(e.maxTables, 1, 30, 6), title: str(e.title, 60),
   };
 }
 function cleanTable(t = {}, ev = {}) {
@@ -449,6 +493,8 @@ const ADMIN = {
             ["pending", "approved", "declined"].includes(r.status) ? r.status : "pending", int(r.createdAt, 0, 9e15, now)]);
       }
       await linkHost(x, id, e.organizer);
+      await x("UPDATE events SET title = $2 WHERE id = $1", [id, e.title]);
+      if (b.password) await x("UPDATE events SET pass_hash = $2 WHERE id = $1", [id, passHash(id, String(b.password).trim().slice(0, 100))]);
       return { id };
     });
   },
@@ -459,6 +505,8 @@ const ADMIN = {
       [b.id, e.date, e.organizer, e.placeId, e.start, e.end, e.theme, e.notes, Date.now(), e.maxTables]);
     if (!r.length) throw new E("notfound", 404);
     await linkHost(q, b.id, e.organizer);
+    await q("UPDATE events SET title = $2 WHERE id = $1", [b.id, e.title]);
+    await setPass(b.id, b);
     return { id: b.id };
   },
   async "event.approve"(b) {
@@ -903,7 +951,9 @@ export default async (req) => {
     let b;
     try { b = await req.json(); } catch { return json({ error: "json" }, 400); }
     if (!b || typeof b !== "object") return json({ error: "json" }, 400);
+    if (["join", "request", "review", "bring", "me/bring", "me/result"].includes(path) && b.eventId) await evGuard(req, user, b.eventId);
     switch (path) {
+      case "unlock": return json(await unlock(b));
       case "join": return json(await join(b, user, prof));
       case "leave": return json(await leave(b, isAdmin(req), user));
       case "request": return json(await request(b, user, prof));
