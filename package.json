@@ -4,13 +4,20 @@
   "private": true,
   "description": "Portal de noches de juegos de mesa en Wrocław · Netlify Functions + Netlify Database",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "netlify dev",
     "db:migrate": "netlify database migrations apply",
-    "db:status": "netlify database status"
+    "db:status": "netlify database status",
+    "vendor": "esbuild scripts/identity-entry.js --bundle --format=esm --minify --target=es2019 --platform=browser --outfile=public/vendor/identity.js"
   },
   "dependencies": {
-    "@netlify/database": "^2.0.4"
+    "@netlify/database": "^2.0.4",
+    "@netlify/identity": "^2.0.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

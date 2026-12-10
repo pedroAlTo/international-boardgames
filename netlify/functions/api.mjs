@@ -6,7 +6,10 @@
 //   POST /api/admin                 → acciones de organizador (cabecera x-admin-pin)
 //   GET  /api/bgg/search?q=…        → búsqueda en BoardGameGeek (variable BGG_TOKEN)
 //   GET  /api/bgg/thing?id=…        → ficha de un juego en BoardGameGeek
+//   POST /api/me/nick | me/settings | me/stats-delete | me/delete | me/game-save | me/game-delete
+//                                   → cuenta del usuario (Netlify Identity, cookie nf_jwt)
 import { getDatabase } from "@netlify/database";
+import { getUser, admin as identityAdmin } from "@netlify/identity";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
 let DB = null;
@@ -59,22 +62,54 @@ function pinOk(pin) {
 }
 const isAdmin = (req) => pinOk(req.headers.get("x-admin-pin") || "");
 
+// Usuario de Netlify Identity (cookie nf_jwt). Solo se consulta si hay cookie de sesión.
+async function currentUser(req) {
+  if (typeof globalThis.__IBG_TEST_USER__ === "function") return globalThis.__IBG_TEST_USER__(req);
+  if (!/(^|;\s*)nf_jwt=/.test(req.headers.get("cookie") || "")) return null;
+  try { return await getUser(); } catch { return null; }
+}
+// Protección CSRF: las peticiones con sesión deben venir de nuestro propio origen.
+function originOk(req) {
+  const o = req.headers.get("origin");
+  if (!o) return !/(^|;\s*)nf_jwt=/.test(req.headers.get("cookie") || "");
+  try { return new URL(o).origin === new URL(req.url).origin; } catch { return false; }
+}
+async function profile(user) {
+  if (!user) return null;
+  return (await q("SELECT * FROM users WHERE id = $1", [user.id]))[0] || null;
+}
+async function nickReserved(key, userId) {
+  const r = await q("SELECT id FROM users WHERE nick_key = $1", [key]);
+  return r.length > 0 && r[0].id !== userId;
+}
+function needProfile(prof) { if (!prof) throw new E("needlogin", 401); return prof; }
+
 // ───────────── lectura ─────────────
-async function state() {
-  const [games, places, events, tables, players, requests, reviews, settings] = await Promise.all([
+async function state(req, user, prof, adminMode) {
+  const [games, places, events, tables, players, requests, reviews, settings, users] = await Promise.all([
     q("SELECT * FROM games ORDER BY sort, created_at"),
     q("SELECT * FROM places ORDER BY sort, name"),
     q("SELECT * FROM events ORDER BY date"),
     q("SELECT * FROM event_tables ORDER BY n"),
-    q("SELECT id, table_id, name, points, rating, guest FROM players ORDER BY created_at"),
+    q("SELECT id, table_id, event_id, name, points, rating, guest, user_id, anon FROM players ORDER BY created_at"),
     q("SELECT * FROM requests ORDER BY created_at"),
     q("SELECT * FROM reviews ORDER BY created_at"),
     q("SELECT value FROM settings WHERE key = 'portal'"),
+    q("SELECT id, nick, in_ranking, created_at FROM users"),
   ]);
+  const U = {}; users.forEach((u) => (U[u.id] = u));
+  const today = todayWaw(), evDate = {}; events.forEach((e) => (evDate[e.id] = e.date));
   const byTable = {};
-  players.forEach((p) => (byTable[p.table_id] ||= []).push({
-    id: p.id, name: p.name, points: p.points, rating: p.rating, place: null, guest: p.guest,
-  }));
+  players.forEach((p) => {
+    const mine = !!(user && p.user_id === user.id);
+    const optedIn = p.user_id ? !!(U[p.user_id] && U[p.user_id].in_ranking) : !p.anon;
+    // Resultados pasados de usuarios con estadísticas privadas: ocultos salvo para ellos y el admin.
+    const hidden = !!p.user_id && !optedIn && !mine && !adminMode && evDate[p.event_id] < today;
+    (byTable[p.table_id] ||= []).push({
+      id: p.id, name: p.anon || hidden ? "" : p.name, points: p.points, rating: p.rating, place: null,
+      guest: p.guest, member: !!p.user_id, mine, anon: p.anon, private: hidden, inRank: optedIn && !p.anon,
+    });
+  });
   const byEvent = {};
   tables.forEach((t) => (byEvent[t.event_id] ||= []).push({
     id: t.id, n: t.n, gameId: t.game_id, owner: t.owner, min: t.min_p, max: t.max_p, cx: t.cx,
@@ -88,6 +123,7 @@ async function state() {
     games: games.map((g) => ({
       id: g.id, name: g.name, owner: g.owner, min: g.min_p, max: g.max_p, teams: g.teams, slotsRaw: g.slots_raw,
       cx: g.cx, notes: g.notes, src: g.src, bggId: g.bgg_id, image: g.image, year: g.year,
+      member: !!g.owner_user_id, mine: !!(user && g.owner_user_id === user.id),
       createdAt: Number(g.created_at), updatedAt: Number(g.updated_at),
     })),
     places: places.map((p) => ({ id: p.id, name: p.name, address: p.address, city: p.city, map: p.map })),
@@ -98,16 +134,24 @@ async function state() {
     })),
     reviews: reviews.map((r) => ({
       id: r.id, eventId: r.event_id, gameId: r.game_id, author: r.author, stars: r.stars, text: r.body,
-      guest: r.guest, createdAt: Number(r.created_at),
+      guest: r.guest, mine: !!(user && r.user_id === user.id), createdAt: Number(r.created_at),
     })),
     portal: settings[0] ? settings[0].value : null,
+    me: user ? (prof
+      ? { id: user.id, email: user.email || "", nick: prof.nick, inRanking: prof.in_ranking, createdAt: Number(prof.created_at) }
+      : { id: user.id, email: user.email || "", needsNick: true, suggested: str(user.userMetadata?.nick || user.name || "", 24) })
+      : null,
+    admin: adminMode,
+    members: adminMode ? users.map((u) => u.nick).sort() : undefined,
   };
 }
 
 // ───────────── acciones públicas ─────────────
-async function join(b) {
-  const name = str(b.name, 24);
+async function join(b, user, prof) {
+  if (user && !prof) throw new E("neednick", 409);
+  const name = prof ? prof.nick : str(b.name, 24);
   if (nrm(name).length < 2) throw new E("name");
+  if (!prof && (await nickReserved(nrm(name), null))) throw new E("nickreserved", 409);
   return tx(async (x) => {
     const t = (await x(
       "SELECT t.*, e.date FROM event_tables t JOIN events e ON e.id = t.event_id WHERE t.id = $1 AND t.event_id = $2 FOR UPDATE OF t",
@@ -122,23 +166,26 @@ async function join(b) {
     if (c >= t.max_p) throw new E("full", 409);
     const id = uid(), token = randomBytes(18).toString("hex");
     await x(
-      "INSERT INTO players (id, table_id, event_id, name, name_key, token_hash, guest, created_at) VALUES ($1,$2,$3,$4,$5,$6,true,$7)",
-      [id, t.id, b.eventId, name, nrm(name), sha(token), Date.now()]);
+      "INSERT INTO players (id, table_id, event_id, name, name_key, token_hash, guest, user_id, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+      [id, t.id, b.eventId, name, nrm(name), sha(token), !prof, prof ? prof.id : null, Date.now()]);
     return { playerId: id, token, n: t.n };
   });
 }
 
-async function leave(b, admin) {
+async function leave(b, admin, user) {
   const p = (await q("SELECT p.*, t.n FROM players p JOIN event_tables t ON t.id = p.table_id WHERE p.id = $1", [b.playerId]))[0];
   if (!p) throw new E("notfound", 404);
-  if (!admin && (!p.token_hash || p.token_hash !== sha(b.token || ""))) throw new E("forbidden", 403);
+  const owner = user && p.user_id === user.id;
+  if (!admin && !owner && (!p.token_hash || p.token_hash !== sha(b.token || ""))) throw new E("forbidden", 403);
   await q("DELETE FROM players WHERE id = $1", [p.id]);
   return { ok: true, n: p.n };
 }
 
-async function request(b) {
-  const name = str(b.name, 24), note = str(b.note, 300);
+async function request(b, user, prof) {
+  if (user && !prof) throw new E("neednick", 409);
+  const name = prof ? prof.nick : str(b.name, 24), note = str(b.note, 300);
   if (nrm(name).length < 2) throw new E("name");
+  if (!prof && (await nickReserved(nrm(name), null))) throw new E("nickreserved", 409);
   const e = (await q("SELECT * FROM events WHERE id = $1", [b.eventId]))[0];
   if (!e) throw new E("notfound", 404);
   if (e.date < todayWaw()) throw new E("past");
@@ -150,20 +197,21 @@ async function request(b) {
   if (dup.length) throw new E("reqdup", 409);
   const { c } = (await q("SELECT count(*)::int AS c FROM requests WHERE event_id = $1 AND status = 'pending'", [e.id]))[0];
   if (c >= 40) throw new E("limit", 429);
-  await q("INSERT INTO requests (id, event_id, game_id, name, name_key, note, status, created_at) VALUES ($1,$2,$3,$4,$5,$6,'pending',$7)",
-    [uid(), e.id, g.id, name, nrm(name), note, Date.now()]);
+  await q("INSERT INTO requests (id, event_id, game_id, name, name_key, note, status, user_id, created_at) VALUES ($1,$2,$3,$4,$5,$6,'pending',$7,$8)",
+    [uid(), e.id, g.id, name, nrm(name), note, prof ? prof.id : null, Date.now()]);
   return { ok: true };
 }
 
-async function review(b) {
+async function review(b, prof) {
   const stars = int(b.stars, 0, 5, 0);
   if (stars < 1) throw new E("stars");
   const e = (await q("SELECT id FROM events WHERE id = $1", [b.eventId]))[0];
   const g = (await q("SELECT id FROM games WHERE id = $1", [b.gameId]))[0];
   if (!e || !g) throw new E("notfound", 404);
-  const author = str(b.author, 24);
-  await q("INSERT INTO reviews (id, event_id, game_id, author, stars, body, guest, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
-    [uid(), e.id, g.id, author || "Guest", stars, str(b.text, 500), !author || author === "Guest", Date.now()]);
+  let author = prof ? prof.nick : str(b.author, 24);
+  if (!prof && author && (await nickReserved(nrm(author), null))) author = "";
+  await q("INSERT INTO reviews (id, event_id, game_id, author, stars, body, guest, user_id, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+    [uid(), e.id, g.id, author || "Guest", stars, str(b.text, 500), !prof, prof ? prof.id : null, Date.now()]);
   return { ok: true };
 }
 
@@ -296,6 +344,7 @@ const ADMIN = {
           [t.id, g.id, g.owner || t.owner, Math.min(g.min_p || t.min_p, 12), Math.min(g.max_p || t.max_p, 12), g.cx, g.owner || t.rules]);
       }
       await insertPlayer(x, ev.id, tid, { name: r.name }, false);
+      if (r.user_id) await x("UPDATE players SET user_id = $3, guest = false WHERE event_id = $1 AND name_key = $2 AND user_id IS NULL", [ev.id, r.name_key, r.user_id]);
       await x("UPDATE requests SET status = 'approved' WHERE id = $1", [r.id]);
       return { n, game: g.name, name: r.name };
     });
@@ -315,6 +364,8 @@ const ADMIN = {
          teams=EXCLUDED.teams, slots_raw=EXCLUDED.slots_raw, cx=EXCLUDED.cx, notes=EXCLUDED.notes, bgg_id=EXCLUDED.bgg_id,
          image=EXCLUDED.image, year=EXCLUDED.year, updated_at=EXCLUDED.updated_at`,
       [id, G.name, G.owner, G.min, G.max, G.teams, G.slotsRaw, G.cx, G.notes, G.bggId, G.image, G.year, now]);
+    // El propietario se vincula a la cuenta cuyo apodo coincida (o se desvincula si no hay ninguna).
+    await q("UPDATE games SET owner_user_id = (SELECT id FROM users WHERE nick_key = $2) WHERE id = $1", [id, nrm(G.owner)]);
     return { id };
   },
   async "game.restore"(b) {
@@ -361,10 +412,109 @@ const ADMIN = {
   },
   async "place.delete"(b) { await q("DELETE FROM places WHERE id = $1", [b.id]); return { ok: true }; },
 
+  async "users.list"() {
+    const rows = await q(`SELECT u.id, u.nick, u.in_ranking, u.created_at,
+      (SELECT count(*)::int FROM players p WHERE p.user_id = u.id) AS seats,
+      (SELECT count(*)::int FROM games g WHERE g.owner_user_id = u.id) AS games
+      FROM users u ORDER BY u.nick`);
+    return { users: rows.map((u) => ({ id: u.id, nick: u.nick, inRanking: u.in_ranking, createdAt: Number(u.created_at), seats: u.seats, games: u.games })) };
+  },
+  // Libera un apodo (p. ej. si alguien reservó el de otra persona): desvincula sus datos sin borrar la cuenta de Identity.
+  async "users.release"(b) {
+    await tx(async (x) => {
+      await x("UPDATE players SET user_id = NULL, guest = true WHERE user_id = $1", [b.id]);
+      await x("UPDATE games SET owner_user_id = NULL WHERE owner_user_id = $1", [b.id]);
+      await x("UPDATE reviews SET user_id = NULL, guest = true WHERE user_id = $1", [b.id]);
+      await x("UPDATE requests SET user_id = NULL WHERE user_id = $1", [b.id]);
+      await x("DELETE FROM users WHERE id = $1", [b.id]);
+    });
+    return { ok: true };
+  },
   async "portal.save"(b) {
     const raw = JSON.stringify(b.portal || {});
     if (raw.length > 30000) throw new E("toolarge", 413);
     await q("INSERT INTO settings (key, value) VALUES ('portal', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [raw]);
+    return { ok: true };
+  },
+};
+
+
+// ───────────── cuenta del usuario ─────────────
+// Anonimiza los resultados pasados: la fila queda como "anónima" para que las mesas y medallas sigan cuadrando.
+async function anonymizePast(x, userId) {
+  await x(
+    `UPDATE players p SET user_id = NULL, anon = true, guest = true, token_hash = NULL, name = '', name_key = 'anon:' || p.id
+     FROM events e WHERE e.id = p.event_id AND p.user_id = $1 AND e.date < $2`, [userId, todayWaw()]);
+  await x("UPDATE reviews SET user_id = NULL, author = 'Guest', guest = true WHERE user_id = $1", [userId]);
+}
+const ME = {
+  async nick(b, user, prof) {
+    const nick = str(b.nick, 20), key = nrm(nick);
+    if (key.length < 2 || !/^[\p{L}\p{N} ._-]+$/u.test(nick)) throw new E("nickbad");
+    if (await nickReserved(key, user.id)) throw new E("nicktaken", 409);
+    const now = Date.now();
+    return tx(async (x) => {
+      if (!prof) {
+        await x("INSERT INTO users (id, nick, nick_key, in_ranking, created_at, updated_at) VALUES ($1,$2,$3,false,$4,$4)", [user.id, nick, key, now]);
+        // Reclama lo que ya existía con ese apodo como invitado: mesas, valoraciones y juegos.
+        await x("UPDATE players SET user_id = $1, guest = false, name = $2 WHERE name_key = $3 AND user_id IS NULL AND NOT anon", [user.id, nick, key]);
+        const rv = await x("SELECT id, author FROM reviews WHERE user_id IS NULL AND guest = true");
+        for (const r of rv) if (nrm(r.author) === key) await x("UPDATE reviews SET user_id = $1, author = $2, guest = false WHERE id = $3", [user.id, nick, r.id]);
+        const gs = await x("SELECT id, owner FROM games WHERE owner_user_id IS NULL");
+        for (const g of gs) if (nrm(g.owner) === key) await x("UPDATE games SET owner_user_id = $1, owner = $2 WHERE id = $3", [user.id, nick, g.id]);
+        await x("UPDATE requests SET user_id = $1 WHERE name_key = $2 AND user_id IS NULL", [user.id, key]);
+        return { nick, created: true };
+      }
+      await x("UPDATE users SET nick = $2, nick_key = $3, updated_at = $4 WHERE id = $1", [user.id, nick, key, now]);
+      try {
+        await x("UPDATE players SET name = $2, name_key = $3 WHERE user_id = $1", [user.id, nick, key]);
+      } catch (e) { if (e && e.code === "23505") throw new E("nickconflict", 409); throw e; }
+      await x("UPDATE games SET owner = $2 WHERE owner_user_id = $1", [user.id, nick]);
+      await x("UPDATE reviews SET author = $2 WHERE user_id = $1", [user.id, nick]);
+      await x("UPDATE requests SET name = $2, name_key = $3 WHERE user_id = $1", [user.id, nick, key]);
+      return { nick, created: false };
+    });
+  },
+  async settings(b, user, prof) {
+    needProfile(prof);
+    await q("UPDATE users SET in_ranking = $2, updated_at = $3 WHERE id = $1", [user.id, !!b.inRanking, Date.now()]);
+    return { ok: true };
+  },
+  async "stats-delete"(b, user, prof) {
+    needProfile(prof);
+    await tx((x) => anonymizePast(x, user.id));
+    return { ok: true };
+  },
+  async delete(b, user, prof) {
+    await tx(async (x) => {
+      await anonymizePast(x, user.id);
+      await x("DELETE FROM players WHERE user_id = $1", [user.id]);            // plazas en eventos futuros
+      await x("DELETE FROM requests WHERE user_id = $1 AND status = 'pending'", [user.id]);
+      await x("UPDATE requests SET user_id = NULL WHERE user_id = $1", [user.id]);
+      // Los juegos que añadió se van con él/ella; los del Excel del grupo se quedan, sin dueño vinculado.
+      await x("DELETE FROM games WHERE owner_user_id = $1 AND src <> 'excel'", [user.id]);
+      await x("UPDATE games SET owner_user_id = NULL WHERE owner_user_id = $1", [user.id]);
+      await x("DELETE FROM users WHERE id = $1", [user.id]);
+    });
+    let identityDeleted = true;
+    try { if (!globalThis.__IBG_TEST_USER__) await identityAdmin.deleteUser(user.id); } catch (e) { identityDeleted = false; console.error("identity delete", e); }
+    return { ok: true, identityDeleted };
+  },
+  async "game-save"(b, user, prof) {
+    needProfile(prof);
+    const id = okId(b.game?.id) ? b.game.id : null;
+    if (id) {
+      const g = (await q("SELECT owner_user_id FROM games WHERE id = $1", [id]))[0];
+      if (g && g.owner_user_id !== user.id) throw new E("forbidden", 403);
+    }
+    const r = await ADMIN["game.save"]({ game: { ...b.game, owner: prof.nick } });
+    await q("UPDATE games SET owner_user_id = $2, owner = $3 WHERE id = $1", [r.id, user.id, prof.nick]);
+    return r;
+  },
+  async "game-delete"(b, user, prof) {
+    needProfile(prof);
+    const r = await q("DELETE FROM games WHERE id = $1 AND owner_user_id = $2 RETURNING id", [b.id, user.id]);
+    if (!r.length) throw new E("forbidden", 403);
     return { ok: true };
   },
 };
@@ -425,20 +575,25 @@ export default async (req) => {
   const path = url.pathname.replace(/^\/api\/?/, "").replace(/\/$/, "");
   try {
     if (req.method === "GET") {
-      if (path === "state") return json(await state());
+      if (path === "state") {
+        const user = await currentUser(req);
+        return json(await state(req, user, await profile(user), isAdmin(req)));
+      }
       if (path === "bgg/search") return json(await bggSearch(url.searchParams.get("q")));
       if (path === "bgg/thing") return json(await bggThing(url.searchParams.get("id")));
       return json({ error: "notfound" }, 404);
     }
     if (req.method !== "POST") return json({ error: "method" }, 405);
+    if (!originOk(req)) return json({ error: "forbidden" }, 403);
+    const user = await currentUser(req), prof = await profile(user);
     let b;
     try { b = await req.json(); } catch { return json({ error: "json" }, 400); }
     if (!b || typeof b !== "object") return json({ error: "json" }, 400);
     switch (path) {
-      case "join": return json(await join(b));
-      case "leave": return json(await leave(b, isAdmin(req)));
-      case "request": return json(await request(b));
-      case "review": return json(await review(b));
+      case "join": return json(await join(b, user, prof));
+      case "leave": return json(await leave(b, isAdmin(req), user));
+      case "request": return json(await request(b, user, prof));
+      case "review": return json(await review(b, prof));
       case "admin/login":
         if (!String(env("ADMIN_PIN") || "").trim()) return json({ error: "nopin" }, 503);
         return pinOk(String(b.pin || "")) ? json({ ok: true }) : json({ error: "badpin" }, 401);
@@ -448,6 +603,12 @@ export default async (req) => {
         if (!fn) return json({ error: "action" }, 400);
         return json(await fn(b));
       }
+    }
+    if (path.startsWith("me/")) {
+      if (!user) return json({ error: "needlogin" }, 401);
+      const fn = ME[path.slice(3)];
+      if (!fn) return json({ error: "notfound" }, 404);
+      return json(await fn(b, user, prof));
     }
     return json({ error: "notfound" }, 404);
   } catch (e) {

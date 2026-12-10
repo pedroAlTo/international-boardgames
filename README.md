@@ -6,7 +6,7 @@ Portal para organizar noches de juegos de mesa: eventos, mesas, plazas, peticion
 - **API:** `netlify/functions/api.mjs` (Netlify Functions, ruta `/api/*`).
 - **Base de datos:** Netlify Database (Postgres gestionado). El esquema y los datos del Excel del grupo están en `netlify/database/migrations/`.
 
-Todo el mundo ve los mismos datos. Para apuntarse no hace falta cuenta, solo un apodo.
+Todo el mundo ve los mismos datos. Para apuntarse no hace falta cuenta, solo un apodo. Con una cuenta (email o Google) cada persona reserva su apodo, añade sus juegos y guarda sus estadísticas, privadas salvo que decida salir en el ranking.
 
 ## 📁 Estructura
 
@@ -14,8 +14,9 @@ Todo el mundo ve los mismos datos. Para apuntarse no hace falta cuenta, solo un 
 |---|---|
 | `public/index.html` | La aplicación |
 | `public/assets/` | Logos de eventos (p. ej. `bi-logo.svg`) |
+| `public/vendor/identity.js` | `@netlify/identity` empaquetado para el navegador (`npm run vendor` lo regenera) |
 | `netlify/functions/api.mjs` | API: datos, unirse/salir, peticiones, admin y BoardGameGeek |
-| `netlify/database/migrations/` | Esquema + datos del Excel (29 juegos, 4 lugares, 3 noches de mayo 2024) |
+| `netlify/database/migrations/` | Esquema, datos iniciales, cuentas y limpieza del catálogo |
 | `netlify.toml` | Configuración de Netlify |
 | `package.json` | Dependencia `@netlify/database` |
 
@@ -29,6 +30,31 @@ Todo el mundo ve los mismos datos. Para apuntarse no hace falta cuenta, solo un 
 4. Comparte la URL. La gente entra, pulsa **UNIRME**, escribe su apodo y elige mesa.
 
 > Netlify Database solo está disponible en planes con créditos y consume créditos mientras está activa. Revisa tu plan en Netlify antes de publicar.
+
+## 👤 Cuentas de usuario (Netlify Identity)
+
+Actívalo una vez en Netlify:
+
+1. **Project configuration → Identity → Enable Identity.**
+2. **Registration preferences → Open** (cualquiera puede registrarse). Si prefieres solo invitados, elige *Invite only* e invita desde la misma pantalla.
+3. **External providers → Add provider → Google** (las credenciales por defecto de Netlify sirven para empezar).
+4. Deja activada la **confirmación por email**: al registrarse con email, la persona recibe un enlace y vuelve al portal con la sesión iniciada. Las plantillas de email se pueden personalizar en *Identity → Emails*.
+
+Qué puede hacer cada uno:
+
+| | Invitado | Con cuenta | Admin (PIN) |
+|---|---|---|---|
+| Apuntarse / salirse de una mesa | ✅ (desde su dispositivo) | ✅ (desde cualquiera) | ✅ cualquiera |
+| Apodo reservado | — | ✅ | — |
+| Añadir / editar juegos | — | Solo los suyos | Todos, y asignar dueño |
+| Estadísticas | Públicas en el ranking | Privadas salvo que active el ranking | Ve todo para anotar resultados |
+| Borrar estadísticas / cuenta | Pidiéndolo al admin | ✅ desde «Mi cuenta» | Puede liberar apodos |
+
+- **Apodo reservado:** al elegir apodo, las partidas, valoraciones y juegos que ya existían con ese nombre como invitado se vinculan a la cuenta. Si alguien reserva el apodo de otra persona, el admin puede liberarlo en **Ajustes → Usuarios registrados**.
+- **Dueño de un juego:** como admin, escribe en *Propietario* el apodo de un usuario registrado y el juego queda vinculado a su cuenta, así podrá editarlo.
+- **Borrar estadísticas:** los resultados pasados se **anonimizan** (quedan como «Anónimo»), así las mesas y medallas de los demás no cambian.
+- **Eliminar cuenta:** anonimiza los resultados, libera las plazas futuras, borra los juegos que añadió y elimina el usuario de Netlify Identity.
+- **Privacidad:** la nota está en el pie de página y al registrarse. En la base de datos no se guardan emails, solo el id de Identity y el apodo.
 
 ## 🔑 Modo organizador
 
@@ -50,6 +76,10 @@ Las condiciones de BGG piden citar la fuente: el formulario ya muestra "Datos: B
 - Si ese evento es en 3 días o menos, el portal entero cambia al tema (modo automático). El admin puede forzarlo en **Portal y temas → Manual**.
 - Colores: Dark Green `#08312A` y Accent Green `#00E47C` (tokens en `THEMES` y en el bloque CSS `body[data-theme="bi"]` de `index.html`).
 - **Logo:** sube tu archivo a `public/assets/bi-logo.svg`. Aparece en el banner, en la tarjeta del evento y en su ficha. Si usas PNG, cambia la propiedad `logo` del tema `bi` en `index.html`. Mientras no haya archivo, simplemente no se muestra.
+
+## 🗂️ Catálogo
+
+La migración `20261210203000_catalog_cleanup.sql` deja el catálogo inicial así: los juegos de otros dueños siguen en el catálogo sin propietario; Betrayal, Karnak + expansiones y los que no tenían dueño (salvo Skull) pasan a Pedro, y se corrigen los nombres mal escritos.
 
 ## 💻 Desarrollo local
 
@@ -73,3 +103,4 @@ No edites una migración que ya esté desplegada: crea una nueva en `netlify/dat
 - Al apuntarte, tu dispositivo recibe un token privado. Solo con ese token (o siendo admin) puedes salirte de una mesa.
 - Las operaciones de unirse son atómicas: dos personas no pueden ocupar la última plaza a la vez.
 - Las acciones de admin exigen el PIN en cada petición.
+- Las peticiones con sesión iniciada solo se aceptan desde el propio dominio (protección CSRF).
