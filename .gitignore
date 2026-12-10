@@ -1,0 +1,18 @@
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Editores
+.vscode/
+.idea/
+*.local
+
+# Node
+node_modules/
+
+# Netlify (local)
+.netlify/
+
+# Entorno y secretos
+.env
+.env.*

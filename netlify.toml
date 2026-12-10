@@ -1,0 +1,23 @@
+# International BoardGames · Netlify
+# - public/                       → página estática (index.html)
+# - netlify/functions/api.mjs     → API en /api/*
+# - netlify/database/migrations/  → esquema y datos, se aplican solos en cada deploy
+[build]
+  publish = "public"
+  command = "echo 'Sin build: sitio estático + Functions + Netlify Database'"
+
+[functions]
+  node_bundler = "esbuild"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "SAMEORIGIN"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"

@@ -1,0 +1,16 @@
+{
+  "name": "international-boardgames",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Portal de noches de juegos de mesa en Wrocław · Netlify Functions + Netlify Database",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "netlify dev",
+    "db:migrate": "netlify database migrations apply",
+    "db:status": "netlify database status"
+  },
+  "dependencies": {
+    "@netlify/database": "^2.0.4"
+  }
+}
