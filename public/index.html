@@ -1101,6 +1101,7 @@ function px(u,w){u=u||'';if(!/^https:\/\/cf\.geekdo-images\.com\//.test(u)||/^(l
 /* Si el Image CDN falla, se reintenta una vez con la URL original antes de dar la imagen por perdida */
 document.addEventListener('error',function(e){var el=e.target;if(!el||el.tagName!=='IMG')return;var src=el.getAttribute('src')||'',k=src.indexOf('/.netlify/images?url=');
 if(k<0||el.dataset.raw)return;var m=src.match(/[?&]url=([^&]+)/);if(!m)return;e.stopPropagation();el.dataset.raw='1';el.src=decodeURIComponent(m[1]);},true);
+function gDesc(g){var m=g&&g.descI18n||{};return m[LANG]||g.description||'';}
 function thumb(name,cls){var p=pair(name);return '<span class="thumb '+(cls||'s36')+'" style="background:linear-gradient(135deg,'+p[0]+','+p[1]+')">'+esc(mono(name))+'</span>';}
 function fld(label,inner,req){return '<label class="fld"><span>'+label+(req?' <b style="color:var(--At)">*</b>':'')+'</span>'+inner+'</label>';}
 function starRow(cls,val){var s='<span style="display:inline-flex">';
@@ -1631,7 +1632,7 @@ return '<div class="dhead"><span class="pill" style="color:#c4b5fd;border-color:
 '<div class="statgrid" style="margin-top:12px">'+tiles+'</div>'+
 (g.min==null?'<div class="panel rowt" style="margin-top:12px;border-color:rgba(251,191,36,.3);background:rgba(251,191,36,.06);color:#fcd34d"><span>'+ic('alert','s')+'</span><span class="t-xs">'+t('needsDataD')+'</span></div>':'')+
 (g.poll?'<div class="panel" style="margin-top:12px"><h4>'+t('pollT')+'</h4>'+pollBar(g.poll)+'</div>':'')+
-(g.description?'<div class="panel" style="margin-top:12px"><h4>'+t('desc')+'</h4><p class="gdesc clamp" id="gdesc">'+esc(g.description)+'</p>'+
+(gDesc(g)?'<div class="panel" style="margin-top:12px"><h4>'+t('desc')+'</h4><p class="gdesc clamp" id="gdesc">'+esc(gDesc(g))+'</p>'+
 '<button class="t-xs" data-act="desc-more" style="color:var(--C);margin-top:6px">'+t('more')+'</button><p class="t-xs t-dim" style="margin-top:8px">'+t('bggCredit')+'</p></div>':'')+
 (g.notes?'<div class="panel" style="margin-top:12px"><h4>'+t('notes')+'</h4><p class="t-sm t-mut">'+esc(g.notes)+'</p></div>':'')+
 '<div style="margin-top:16px"><h4 class="mono up t-xs t-dim" style="margin-bottom:8px">'+t('inEvN',{n:evs.length})+'</h4>'+
@@ -1877,7 +1878,7 @@ return '<button type="button" class="avopt'+(me.avatar===u?' on':'')+'" data-act
 (me.avatar?'<button type="button" class="btn btn-g btn-sm" data-act="avatar-set" data-av="">'+ic('x','xs')+t('removeAvatar')+'</button>':'')+'</div>';}
 /* ═══ Vista previa de juego (hover) ═══ */
 var GT={timer:0,id:null};
-function gtipHtml(g){var d=String(g.description||g.notes||'').replace(/\s+/g,' ').trim();if(d.length>230)d=d.slice(0,225).replace(/\s+\S*$/,'')+'…';
+function gtipHtml(g){var d=String(gDesc(g)||g.notes||'').replace(/\s+/g,' ').trim();if(d.length>230)d=d.slice(0,225).replace(/\s+\S*$/,'')+'…';
 return '<div class="gt-h">'+(g.cover||g.image?'<img src="'+esc(px(g.image||g.cover,240))+'" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'">':thumb(g.name,'s40'))+
 '<div class="grow"><b class="t-sm" style="display:block">'+esc(g.name)+(g.year?' <span class="t-dim" style="font-weight:400">('+g.year+')</span>':'')+'</b>'+
 '<div class="row wrapf t-xs t-mut" style="gap:4px 10px;margin-top:4px"><span class="row">'+ic('users','xs')+pLabel(g)+'</span>'+

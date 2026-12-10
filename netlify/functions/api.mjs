@@ -175,7 +175,7 @@ async function state(req, user, prof, adminMode) {
       id: g.id, name: g.name, owner: g.owner, min: g.min_p, max: g.max_p, teams: g.teams, slotsRaw: g.slots_raw,
       cx: g.cx, notes: g.notes, src: g.src, bggId: g.bgg_id, image: g.image, year: g.year,
       member: !!g.owner_user_id, mine: !!(user && g.owner_user_id === user.id),
-      cover: g.cover, description: g.description, playMin: g.play_min, playMax: g.play_max, rating: g.rating,
+      cover: g.cover, description: g.description, descI18n: g.desc_i18n || {}, playMin: g.play_min, playMax: g.play_max, rating: g.rating,
       ratingVotes: g.rating_votes, poll: g.poll, bggName: g.bgg_name,
       createdAt: Number(g.created_at), updatedAt: Number(g.updated_at),
     })),
@@ -359,7 +359,7 @@ function cleanBgg(g) {
 }
 // Guarda en un juego los campos de BGG (si vienen) sin tocar lo demás.
 async function saveBgg(x, id, B, bggId) {
-  await x(`UPDATE games SET cover=$2, description=$3, play_min=$4, play_max=$5, rating=$6, rating_votes=$7, poll=$8::jsonb,
+  await x(`UPDATE games SET desc_i18n = CASE WHEN description IS DISTINCT FROM $3 THEN '{}'::jsonb ELSE desc_i18n END, cover=$2, description=$3, play_min=$4, play_max=$5, rating=$6, rating_votes=$7, poll=$8::jsonb,
            bgg_name=$9, bgg_at=$10 WHERE id=$1`,
     [id, B.cover, B.description, B.playMin, B.playMax, B.rating, B.ratingVotes, B.poll ? JSON.stringify(B.poll) : null, B.bggName,
       bggId ? Date.now() : null]);
@@ -580,7 +580,7 @@ const ADMIN = {
     for (const d of done) {
       const t = d.bggId && things[d.bggId];
       if (!t) { await q("UPDATE games SET bgg_at = $2 WHERE id = $1", [d.id, -Date.now()]); d.matched = null; continue; }
-      await q(`UPDATE games SET bgg_id=$2, image=COALESCE(NULLIF($3,''), image), cover=$4, description=CASE WHEN $17 OR description = '' THEN $5 ELSE description END, play_min=$6, play_max=$7,
+      await q(`UPDATE games SET bgg_id=$2, image=COALESCE(NULLIF($3,''), image), cover=$4, description=CASE WHEN $17 OR description = '' THEN $5 ELSE description END, desc_i18n=CASE WHEN $17 THEN '{}'::jsonb ELSE desc_i18n END, play_min=$6, play_max=$7,
                rating=$8, rating_votes=$9, poll=$10::jsonb, bgg_name=$11, year=$12, bgg_at=$13,
                min_p=COALESCE($14, min_p), max_p=COALESCE($15, max_p), cx=COALESCE($16, cx), updated_at=$13 WHERE id=$1`,
         [d.id, t.id, t.thumbnail, t.image, t.description, t.playMin || t.playtime, t.playMax || t.playtime, t.rating, t.votes,
@@ -591,7 +591,7 @@ const ADMIN = {
     return { done, remaining: force ? null : c };
   },
   async "bgg.unlink"(b) {
-    await q("UPDATE games SET bgg_id=NULL, cover='', description='', play_min=NULL, play_max=NULL, rating=NULL, rating_votes=NULL, poll=NULL, bgg_name='', bgg_at=NULL WHERE id=$1", [b.id]);
+    await q("UPDATE games SET bgg_id=NULL, cover='', description='', play_min=NULL, play_max=NULL, rating=NULL, rating_votes=NULL, poll=NULL, bgg_name='', bgg_at=NULL, desc_i18n='{}'::jsonb WHERE id=$1", [b.id]);
     return { ok: true };
   },
   async "users.list"() {
