@@ -52,7 +52,8 @@ const pts = (v) => (v === "" || v == null ? null : int(v, 0, 999, null));
 const rate = (v) => (v == null || v === "" || +v < 1 ? null : int(v, 1, 5, null));
 
 function pinOk(pin) {
-  const real = env("ADMIN_PIN");
+  const real = String(env("ADMIN_PIN") || "").trim();
+  pin = String(pin || "").trim();
   if (!real || !pin) return false;
   return timingSafeEqual(Buffer.from(sha(real)), Buffer.from(sha(pin)));
 }
@@ -438,7 +439,9 @@ export default async (req) => {
       case "leave": return json(await leave(b, isAdmin(req)));
       case "request": return json(await request(b));
       case "review": return json(await review(b));
-      case "admin/login": return pinOk(String(b.pin || "")) ? json({ ok: true }) : json({ error: "badpin" }, 401);
+      case "admin/login":
+        if (!String(env("ADMIN_PIN") || "").trim()) return json({ error: "nopin" }, 503);
+        return pinOk(String(b.pin || "")) ? json({ ok: true }) : json({ error: "badpin" }, 401);
       case "admin": {
         if (!isAdmin(req)) return json({ error: "forbidden" }, 401);
         const fn = ADMIN[b.action];
