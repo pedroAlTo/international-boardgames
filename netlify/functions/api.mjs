@@ -580,11 +580,11 @@ const ADMIN = {
     for (const d of done) {
       const t = d.bggId && things[d.bggId];
       if (!t) { await q("UPDATE games SET bgg_at = $2 WHERE id = $1", [d.id, -Date.now()]); d.matched = null; continue; }
-      await q(`UPDATE games SET bgg_id=$2, image=COALESCE(NULLIF($3,''), image), cover=$4, description=$5, play_min=$6, play_max=$7,
+      await q(`UPDATE games SET bgg_id=$2, image=COALESCE(NULLIF($3,''), image), cover=$4, description=CASE WHEN $17 OR description = '' THEN $5 ELSE description END, play_min=$6, play_max=$7,
                rating=$8, rating_votes=$9, poll=$10::jsonb, bgg_name=$11, year=$12, bgg_at=$13,
                min_p=COALESCE($14, min_p), max_p=COALESCE($15, max_p), cx=COALESCE($16, cx), updated_at=$13 WHERE id=$1`,
         [d.id, t.id, t.thumbnail, t.image, t.description, t.playMin || t.playtime, t.playMax || t.playtime, t.rating, t.votes,
-          t.poll ? JSON.stringify(t.poll) : null, t.name, t.year, Date.now(), t.min, t.max, t.weight]);
+          t.poll ? JSON.stringify(t.poll) : null, t.name, t.year, Date.now(), t.min, t.max, t.weight, force]);
       d.matched = t.name; d.year = t.year;
     }
     const { c } = (await q("SELECT count(*)::int AS c FROM games WHERE bgg_at IS NULL"))[0];

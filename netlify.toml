@@ -21,3 +21,7 @@
   for = "/index.html"
   [headers.values]
     Cache-Control = "public, max-age=0, must-revalidate"
+
+# Portadas de BoardGameGeek redimensionadas y cacheadas por el Image CDN de Netlify (/.netlify/images)
+[images]
+  remote_images = ["https://cf\\.geekdo-images\\.com/.*"]

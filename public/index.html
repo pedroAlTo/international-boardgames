@@ -1097,6 +1097,7 @@ if(d===0)return '<span class="pill lime pulse">'+ic('bolt','xs')+t('today')+'</s
 if(d===1)return '<span class="pill warn">'+ic('clock','xs')+t('tomorrow')+'</span>';
 if(d>1)return '<span class="pill warn">'+ic('clock','xs')+t('inD',{n:d})+'</span>';
 return '<span class="pill">'+t('agoD',{n:-d})+'</span>';}
+function px(u,w){u=u||'';if(!/^https:\/\/cf\.geekdo-images\.com\//.test(u)||/^(localhost|127\.)/.test(location.hostname))return u;return '/.netlify/images?url='+encodeURIComponent(u)+'&w='+(w||400)+'&q=80';}
 function thumb(name,cls){var p=pair(name);return '<span class="thumb '+(cls||'s36')+'" style="background:linear-gradient(135deg,'+p[0]+','+p[1]+')">'+esc(mono(name))+'</span>';}
 function fld(label,inner,req){return '<label class="fld"><span>'+label+(req?' <b style="color:var(--At)">*</b>':'')+'</span>'+inner+'</label>';}
 function starRow(cls,val){var s='<span style="display:inline-flex">';
@@ -1306,7 +1307,7 @@ return l;}
 function gameCard(g){
 var p=pair(g.name),ck=!!UI.gm.sel[g.id],plays=gPlays(g.id),rt=gRating(g.id),drag=UI.gm.sort==='sortMine'&&isAdmin();
 return '<article class="card lift reveal'+(ck?' sel':'')+'" data-gcard="'+g.id+'"'+(drag?' draggable="true" data-drag="'+g.id+'"':'')+' style="overflow:hidden">'+
-'<div class="cover" style="background:linear-gradient(135deg,'+p[0]+','+p[1]+')"><span class="mono">'+esc(mono(g.name))+'</span>'+(g.image?'<img class="bg" src="'+esc(g.image)+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">':'')+'<span class="scan"></span>'+
+'<div class="cover" style="background:linear-gradient(135deg,'+p[0]+','+p[1]+')"><span class="mono">'+esc(mono(g.name))+'</span>'+(g.image?'<img class="bg" src="'+esc(px(g.image,520))+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">':'')+'<span class="scan"></span>'+
 (isAdmin()?'<button class="selbox tl'+(ck?' ck':'')+'" data-act="gsel" data-id="'+g.id+'" aria-label="'+t('selectAll')+'">'+ic('check','xs')+'</button>':'')+
 (drag?'<span class="bl" title="'+t('drag')+'">'+ic('grip','s')+'</span>':'')+
 (isAdmin()||g.mine?'<span class="tr"><button class="ib sm hoveronly" data-act="g-edit" data-id="'+g.id+'" title="'+t('edit')+'">'+ic('pencil','xs')+'</button></span>':'')+
@@ -1522,7 +1523,7 @@ fld(t('minP'),'<input id="gMin" type="number" min="1" max="12" class="in" value=
 fld(t('maxP'),'<input id="gMax" type="number" min="1" max="12" class="in" value="'+(g&&g.max!=null?g.max:4)+'">')+'</div>'+
 '<label class="row t-sm t-mut" style="cursor:pointer"><input type="checkbox" id="gTeams"'+(g&&g.teams?' checked':'')+'>'+t('isTeams')+'</label>'+
 (g&&(isAdmin()||g.mine)?'<div class="row"><button type="button" class="btn btn-g btn-sm" data-act="cover-upload" data-id="'+g.id+'">'+ic('download','xs')+t('coverUpload')+'</button><span class="t-xs t-dim">'+t('coverS')+'</span></div>':'<p class="t-xs t-dim">'+t('coverNew')+'</p>')+
-fld(t('image'),'<div class="row"><span id="gImgPrev">'+(g&&g.image?'<img src="'+esc(g.image)+'" alt="" referrerpolicy="no-referrer" style="width:40px;height:40px;border-radius:8px;object-fit:cover">':'')+'</span><input id="gImage" class="in" value="'+esc(g?g.image:'')+'" placeholder="https://cf.geekdo-images.com/…"></div>')+
+fld(t('image'),'<div class="row"><span id="gImgPrev">'+(g&&g.image?'<img src="'+esc(px(g.image,240))+'" alt="" referrerpolicy="no-referrer" style="width:40px;height:40px;border-radius:8px;object-fit:cover">':'')+'</span><input id="gImage" class="in" value="'+esc(g?g.image:'')+'" placeholder="https://cf.geekdo-images.com/…"></div>')+
 fld(t('desc'),'<textarea id="gDesc" rows="4" class="in">'+esc(g?g.description||'':'')+'</textarea>')+
 fld(t('notes'),'<textarea id="gNotes" rows="2" class="in">'+esc(g?g.notes:'')+'</textarea>')+
 '<div class="mfoot" style="justify-content:space-between">'+(g&&(isAdmin()||g.mine)?'<button type="button" class="btn btn-d" data-act="g-del" data-id="'+g.id+'">'+ic('trash','s')+t('del')+'</button>':'<span></span>')+
@@ -1620,7 +1621,7 @@ return '<div class="dhead"><span class="pill" style="color:#c4b5fd;border-color:
 '<span class="grow"></span><button class="ib" data-act="drawer-close">'+ic('x','s')+'</button></div>'+
 '<div style="height:140px;position:relative;flex-shrink:0;background:linear-gradient(135deg,'+c[0]+','+c[1]+')">'+
 '<span class="mono" style="position:absolute;inset:0;display:grid;place-items:center;font-size:56px;color:rgba(255,255,255,.26);letter-spacing:.2em">'+esc(mono(g.name))+'</span>'+
-(g.cover||g.image?'<img src="'+esc(g.cover||g.image)+'" alt="" referrerpolicy="no-referrer" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">':'')+
+(g.cover||g.image?'<img src="'+esc(px(g.cover||g.image,1000))+'" alt="" referrerpolicy="no-referrer" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">':'')+
 '</div>'+
 '<div class="dbody slim"><div class="row wrapf"><h2 class="t-lg grow dtitle">'+esc(g.name)+(g.year?' <span class="t-sm t-dim">('+g.year+')</span>':'')+'</h2>'+
 (g.bggId?'<a class="btn btn-g btn-sm" href="https://boardgamegeek.com/boardgame/'+(+g.bggId)+'" target="_blank" rel="noopener">'+ic('ext','xs')+t('bggOpen')+'</a>':'')+'</div>'+
@@ -1820,7 +1821,7 @@ return '<div class="pollrow'+(p===top?' top':'')+'" title="'+esc(p.n)+': '+t('po
 '<span class="pn mono">'+esc(p.n)+'</span><span class="pbar"><i class="pb" style="width:'+(p.b*100)+'%"></i><i class="pr" style="width:'+(p.r*100)+'%"></i><i class="px" style="width:'+(p.x*100)+'%"></i></span>'+
 '<span class="pv mono">'+Math.round(good*100)+'%</span></div>';}).join('')+
 (compact?'':'<div class="pleg t-xs"><span><i class="pb"></i>'+t('pollBest')+'</span><span><i class="pr"></i>'+t('pollRec')+'</span><span><i class="px"></i>'+t('pollNot')+'</span></div>')+'</div>';}
-function bggPreview(g){return '<div class="bggprev">'+(g.thumbnail||g.image?'<img src="'+esc(g.thumbnail||g.image)+'" alt="" referrerpolicy="no-referrer">':'')+
+function bggPreview(g){return '<div class="bggprev">'+(g.thumbnail||g.image?'<img src="'+esc(px(g.thumbnail||g.image,240))+'" alt="" referrerpolicy="no-referrer">':'')+
 '<div class="grow"><b class="t-sm">'+esc(g.name)+(g.year?' <span class="t-dim">('+g.year+')</span>':'')+'</b>'+
 '<div class="row wrapf t-xs t-mut" style="margin-top:4px;gap:6px 12px"><span class="row">'+ic('users','xs')+(g.min||'?')+'–'+(g.max||'?')+'</span>'+
 '<span class="row">'+ic('clock','xs')+playTime(g.playMin||g.playtime,g.playMax||g.playtime)+'</span>'+
@@ -1832,7 +1833,7 @@ return mHead('globe',t('syncT'),t('syncS'),'#22d3ee')+'<div class="mbody">'+
 (c.error?'<p class="t-sm" style="color:#fda4af">'+esc(c.error)+'</p>':'')+
 (res.length?'<div><p class="t-xs t-dim" style="margin-bottom:8px">'+(c.running?'':t('syncDone'))+'</p><div class="slim" style="max-height:46vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px">'+
 res.map(function(r){var g=G(r.id);return '<div class="row" style="padding:8px 10px;border:1px solid var(--line);border-radius:10px">'+
-(g&&g.image?'<img src="'+esc(g.image)+'" alt="" referrerpolicy="no-referrer" style="width:32px;height:32px;border-radius:6px;object-fit:cover">':thumb(r.name,'s32'))+
+(g&&g.image?'<img src="'+esc(px(g.image,240))+'" alt="" referrerpolicy="no-referrer" style="width:32px;height:32px;border-radius:6px;object-fit:cover">':thumb(r.name,'s32'))+
 '<span class="grow"><b class="t-sm trunc" style="display:block;font-weight:500">'+esc(r.name)+'</b><i class="t-xs trunc" style="display:block;font-style:normal;color:'+(r.matched?'var(--mut)':'#fda4af')+'">→ '+(r.matched?esc(r.matched)+(r.year?' ('+r.year+')':''):t('syncNone'))+'</i></span>'+
 (r.bggId?'<a class="btn btn-g btn-sm" href="https://boardgamegeek.com/boardgame/'+(+r.bggId)+'" target="_blank" rel="noopener">'+ic('ext','xs')+'</a>':'')+
 (r.matched?'<button class="btn btn-g btn-sm" data-act="bgg-unlink" data-id="'+r.id+'">'+t('unlink')+'</button>':'')+
@@ -1874,7 +1875,7 @@ return '<button type="button" class="avopt'+(me.avatar===u?' on':'')+'" data-act
 /* ═══ Vista previa de juego (hover) ═══ */
 var GT={timer:0,id:null};
 function gtipHtml(g){var d=String(g.description||g.notes||'').replace(/\s+/g,' ').trim();if(d.length>230)d=d.slice(0,225).replace(/\s+\S*$/,'')+'…';
-return '<div class="gt-h">'+(g.cover||g.image?'<img src="'+esc(g.image||g.cover)+'" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'">':thumb(g.name,'s40'))+
+return '<div class="gt-h">'+(g.cover||g.image?'<img src="'+esc(px(g.image||g.cover,240))+'" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'">':thumb(g.name,'s40'))+
 '<div class="grow"><b class="t-sm" style="display:block">'+esc(g.name)+(g.year?' <span class="t-dim" style="font-weight:400">('+g.year+')</span>':'')+'</b>'+
 '<div class="row wrapf t-xs t-mut" style="gap:4px 10px;margin-top:4px"><span class="row">'+ic('users','xs')+pLabel(g)+'</span>'+
 (g.playMin||g.playMax?'<span class="row">'+ic('clock','xs')+playTime(g.playMin,g.playMax)+'</span>':'')+
@@ -1977,7 +1978,7 @@ if($('#gName')&&!$('#gName').value.trim())setv('#gName',g.name);setv('#gMin',g.m
 setv('#gImage',g.thumbnail||g.image);setv('#gBgg',g.id);setv('#gYear',g.year);
 setv('#gCover',g.image||g.thumbnail);setv('#gPlayMin',g.playMin||g.playtime);setv('#gPlayMax',g.playMax||g.playtime);setv('#gRating',g.rating);setv('#gVotes',g.votes);
 setv('#gBggName',g.name);var gp=$('#gPoll');if(gp)gp.value=g.poll?JSON.stringify(g.poll):'';var gd=$('#gDesc');if(gd&&g.description)gd.value=g.description;
-var pv=$('#gImgPrev');if(pv&&(g.thumbnail||g.image))pv.innerHTML='<img src="'+esc(g.thumbnail||g.image)+'" alt="" referrerpolicy="no-referrer" style="width:40px;height:40px;border-radius:8px;object-fit:cover">';
+var pv=$('#gImgPrev');if(pv&&(g.thumbnail||g.image))pv.innerHTML='<img src="'+esc(px(g.thumbnail||g.image,240))+'" alt="" referrerpolicy="no-referrer" style="width:40px;height:40px;border-radius:8px;object-fit:cover">';
 if(box)box.innerHTML=bggPreview(g);
 }).catch(function(e){if(box)box.innerHTML='<p class="t-xs" style="color:#fcd34d">'+esc(errMsg(e))+'</p>';});}
 function download(name,text,mime){
