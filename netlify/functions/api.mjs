@@ -124,6 +124,8 @@ async function state(req, user, prof, adminMode) {
       id: g.id, name: g.name, owner: g.owner, min: g.min_p, max: g.max_p, teams: g.teams, slotsRaw: g.slots_raw,
       cx: g.cx, notes: g.notes, src: g.src, bggId: g.bgg_id, image: g.image, year: g.year,
       member: !!g.owner_user_id, mine: !!(user && g.owner_user_id === user.id),
+      cover: g.cover, description: g.description, playMin: g.play_min, playMax: g.play_max, rating: g.rating,
+      ratingVotes: g.rating_votes, poll: g.poll, bggName: g.bgg_name,
       createdAt: Number(g.created_at), updatedAt: Number(g.updated_at),
     })),
     places: places.map((p) => ({ id: p.id, name: p.name, address: p.address, city: p.city, map: p.map })),
@@ -149,7 +151,7 @@ async function state(req, user, prof, adminMode) {
 // ───────────── acciones públicas ─────────────
 async function join(b, user, prof) {
   if (user && !prof) throw new E("neednick", 409);
-  const name = prof ? prof.nick : str(b.name, 24);
+  const name = prof ? prof.nick : str(b.name, 30);
   if (nrm(name).length < 2) throw new E("name");
   if (!prof && (await nickReserved(nrm(name), null))) throw new E("nickreserved", 409);
   return tx(async (x) => {
@@ -190,7 +192,7 @@ async function hostGameIds(ev) {
 }
 async function request(b, user, prof) {
   if (user && !prof) throw new E("neednick", 409);
-  const name = prof ? prof.nick : str(b.name, 24), note = str(b.note, 300);
+  const name = prof ? prof.nick : str(b.name, 30), note = str(b.note, 300);
   if (nrm(name).length < 2) throw new E("name");
   if (!prof && (await nickReserved(nrm(name), null))) throw new E("nickreserved", 409);
   const e = (await q("SELECT * FROM events WHERE id = $1", [b.eventId]))[0];
@@ -216,7 +218,7 @@ async function review(b, prof) {
   const e = (await q("SELECT id FROM events WHERE id = $1", [b.eventId]))[0];
   const g = (await q("SELECT id FROM games WHERE id = $1", [b.gameId]))[0];
   if (!e || !g) throw new E("notfound", 404);
-  let author = prof ? prof.nick : str(b.author, 24);
+  let author = prof ? prof.nick : str(b.author, 30);
   if (!prof && author && (await nickReserved(nrm(author), null))) author = "";
   await q("INSERT INTO reviews (id, event_id, game_id, author, stars, body, guest, user_id, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
     [uid(), e.id, g.id, author || "Guest", stars, str(b.text, 500), !prof, prof ? prof.id : null, Date.now()]);
@@ -229,7 +231,7 @@ async function bringOwn(b, user, prof) {
   if (user && !prof) throw new E("neednick", 409);
   const G = cleanGame(b.game || {});
   if (nrm(G.owner).length < 2) throw new E("owner");
-  const player = prof ? prof.nick : str(b.name, 24);
+  const player = prof ? prof.nick : str(b.name, 30);
   if (nrm(player).length < 2) throw new E("name");
   if (!prof && (await nickReserved(nrm(player), null))) throw new E("nickreserved", 409);
   return tx(async (x) => {
@@ -246,6 +248,7 @@ async function bringOwn(b, user, prof) {
         `INSERT INTO games (id, name, owner, min_p, max_p, teams, slots_raw, cx, notes, src, sort, bgg_id, image, year, owner_user_id, created_at, updated_at)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'brought',(SELECT coalesce(max(sort),0)+1 FROM games),$10,$11,$12,$13,$14,$14)`,
         [id, G.name, G.owner, G.min, G.max, G.teams, G.min ? G.min + "-" + (G.max || G.min) + " Players" : "", G.cx, G.notes, G.bggId, G.image, G.year, ownerUser, now]);
+      await saveBgg(x, id, G, G.bggId);
       g = (await x("SELECT * FROM games WHERE id = $1", [id]))[0];
     }
     if ((await x("SELECT 1 FROM event_tables WHERE event_id = $1 AND game_id = $2", [ev.id, g.id])).length) throw new E("inevent", 409);
@@ -267,7 +270,7 @@ async function bringOwn(b, user, prof) {
 function cleanEvent(e = {}) {
   if (!DATE.test(String(e.date || ""))) throw new E("date");
   return {
-    date: e.date, organizer: str(e.organizer, 24) || "—", placeId: str(e.placeId, 40), start: tm(e.start, "18:00"),
+    date: e.date, organizer: str(e.organizer, 30) || "—", placeId: str(e.placeId, 40), start: tm(e.start, "18:00"),
     end: tm(e.end, "23:00"), theme: str(e.theme, 20), notes: str(e.notes, 600), src: e.src === "excel" ? "excel" : "new",
   };
 }
@@ -290,10 +293,29 @@ function cleanGame(g = {}) {
     name, owner: str(g.owner, 30), min: mn, max: mx, teams: !!g.teams, slotsRaw: str(g.slotsRaw, 40),
     cx: numOrNull(g.cx, 0, 5), notes: str(g.notes, 600), bggId: g.bggId ? int(g.bggId, 1, 1e9, null) : null,
     image: /^https:\/\//.test(img) ? img : "", year: g.year ? int(g.year, -5000, 3000, null) : null,
+    ...cleanBgg(g),
   };
 }
+function cleanBgg(g) {
+  const cover = str(g.cover, 400);
+  const poll = Array.isArray(g.poll) ? g.poll.slice(0, 20).map((p) => ({
+    n: str(p.n, 4), best: int(p.best, 0, 1e7, 0), rec: int(p.rec, 0, 1e7, 0), not: int(p.not, 0, 1e7, 0) })) : null;
+  return {
+    cover: /^https:\/\//.test(cover) ? cover : "", description: str(g.description, 2100),
+    playMin: g.playMin ? int(g.playMin, 1, 10000, null) : null, playMax: g.playMax ? int(g.playMax, 1, 10000, null) : null,
+    rating: numOrNull(g.rating, 0, 10), ratingVotes: g.ratingVotes ? int(g.ratingVotes, 0, 1e8, null) : null,
+    poll: poll && poll.length ? poll : null, bggName: str(g.bggName, 120),
+  };
+}
+// Guarda en un juego los campos de BGG (si vienen) sin tocar lo demás.
+async function saveBgg(x, id, B, bggId) {
+  await x(`UPDATE games SET cover=$2, description=$3, play_min=$4, play_max=$5, rating=$6, rating_votes=$7, poll=$8::jsonb,
+           bgg_name=$9, bgg_at=$10 WHERE id=$1`,
+    [id, B.cover, B.description, B.playMin, B.playMax, B.rating, B.ratingVotes, B.poll ? JSON.stringify(B.poll) : null, B.bggName,
+      bggId ? Date.now() : null]);
+}
 async function insertPlayer(x, eventId, tableId, p, keep) {
-  const name = str(p.name, 24);
+  const name = str(p.name, 30);
   if (!nrm(name)) return;
   await x(
     "INSERT INTO players (id, table_id, event_id, name, name_key, points, rating, guest, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,true,$8) ON CONFLICT DO NOTHING",
@@ -327,7 +349,7 @@ const ADMIN = {
       if (keep && Array.isArray(b.requests)) for (const r of b.requests.slice(0, 40)) {
         if (!okId(r.gameId)) continue;
         await x("INSERT INTO requests (id, event_id, game_id, name, name_key, note, status, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING",
-          [okId(r.id) ? r.id : uid(), id, r.gameId, str(r.name, 24), nrm(r.name), str(r.note, 300),
+          [okId(r.id) ? r.id : uid(), id, r.gameId, str(r.name, 30), nrm(r.name), str(r.note, 300),
             ["pending", "approved", "declined"].includes(r.status) ? r.status : "pending", int(r.createdAt, 0, 9e15, now)]);
       }
       await linkHost(x, id, e.organizer);
@@ -421,6 +443,7 @@ const ADMIN = {
       [id, G.name, G.owner, G.min, G.max, G.teams, G.slotsRaw, G.cx, G.notes, G.bggId, G.image, G.year, now]);
     // El propietario se vincula a la cuenta cuyo apodo coincida (o se desvincula si no hay ninguna).
     await q("UPDATE games SET owner_user_id = (SELECT id FROM users WHERE nick_key = $2) WHERE id = $1", [id, nrm(G.owner)]);
+    await saveBgg(q, id, G, G.bggId);
     return { id };
   },
   async "game.restore"(b) {
@@ -434,6 +457,7 @@ const ADMIN = {
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) ON CONFLICT (id) DO NOTHING`,
           [g.id, G.name, G.owner, G.min, G.max, G.teams, G.slotsRaw, G.cx, G.notes, g.src === "excel" ? "excel" : "manual",
             int(g.sort, -1e6, 1e6, 0), G.bggId, G.image, G.year, int(g.createdAt, 0, 9e15, Date.now()), Date.now()]);
+        await saveBgg(x, g.id, G, G.bggId);
       }
     });
     return { ok: true };
@@ -467,6 +491,43 @@ const ADMIN = {
   },
   async "place.delete"(b) { await q("DELETE FROM places WHERE id = $1", [b.id]); return { ok: true }; },
 
+  // Sincroniza con BGG los juegos sin datos (lotes pequeños; el cliente lo llama en bucle hasta que remaining = 0).
+  // Busca por nombre (primero exacto), elige la mejor coincidencia y trae los detalles en una sola consulta.
+  async "bgg.sync"(b) {
+    const limit = int(b.limit, 1, 8, 4), force = !!b.force;
+    const todo = await q(`SELECT id, name, bgg_id FROM games WHERE ${force ? "true" : "bgg_at IS NULL"} AND id <> ALL($1::text[]) ORDER BY sort LIMIT $2`,
+      [Array.isArray(b.skip) ? b.skip.filter(okId) : [], limit]);
+    const done = [];
+    for (const g of todo) {
+      let bggId = g.bgg_id;
+      if (!bggId) {
+        const qn = g.name.replace(/\s*\+\s*(expansi[oó]n(es)?|expansions?)\s*$/i, "").trim();
+        let r = await bggSearch(qn, true);
+        if (!r.items.length) r = await bggSearch(qn, false);
+        const best = r.items.find((i) => i.type === "boardgame") || r.items[0];
+        bggId = best ? best.id : null;
+      }
+      done.push({ id: g.id, name: g.name, bggId });
+    }
+    const ids = done.filter((d) => d.bggId).map((d) => d.bggId);
+    const things = ids.length ? await bggThings(ids) : {};
+    for (const d of done) {
+      const t = d.bggId && things[d.bggId];
+      if (!t) { await q("UPDATE games SET bgg_at = $2 WHERE id = $1", [d.id, -Date.now()]); d.matched = null; continue; }
+      await q(`UPDATE games SET bgg_id=$2, image=COALESCE(NULLIF($3,''), image), cover=$4, description=$5, play_min=$6, play_max=$7,
+               rating=$8, rating_votes=$9, poll=$10::jsonb, bgg_name=$11, year=$12, bgg_at=$13,
+               min_p=COALESCE($14, min_p), max_p=COALESCE($15, max_p), cx=COALESCE($16, cx), updated_at=$13 WHERE id=$1`,
+        [d.id, t.id, t.thumbnail, t.image, t.description, t.playMin || t.playtime, t.playMax || t.playtime, t.rating, t.votes,
+          t.poll ? JSON.stringify(t.poll) : null, t.name, t.year, Date.now(), t.min, t.max, t.weight]);
+      d.matched = t.name; d.year = t.year;
+    }
+    const { c } = (await q("SELECT count(*)::int AS c FROM games WHERE bgg_at IS NULL"))[0];
+    return { done, remaining: force ? null : c };
+  },
+  async "bgg.unlink"(b) {
+    await q("UPDATE games SET bgg_id=NULL, cover='', description='', play_min=NULL, play_max=NULL, rating=NULL, rating_votes=NULL, poll=NULL, bgg_name='', bgg_at=NULL WHERE id=$1", [b.id]);
+    return { ok: true };
+  },
   async "users.list"() {
     const rows = await q(`SELECT u.id, u.nick, u.in_ranking, u.created_at,
       (SELECT count(*)::int FROM players p WHERE p.user_id = u.id) AS seats,
@@ -504,7 +565,7 @@ async function anonymizePast(x, userId) {
 }
 const ME = {
   async nick(b, user, prof) {
-    const nick = str(b.nick, 20), key = nrm(nick);
+    const nick = str(b.nick, 30), key = nrm(nick);
     if (key.length < 2 || !/^[\p{L}\p{N} ._-]+$/u.test(nick)) throw new E("nickbad");
     if (await nickReserved(key, user.id)) throw new E("nicktaken", 409);
     const now = Date.now();
@@ -611,10 +672,16 @@ async function bggFetch(path) {
   if (!r.ok) throw new E("bgg", 502);
   return r.text();
 }
-async function bggSearch(qs) {
+async function bggThings(ids) {
+  const xml = await bggFetch("thing?stats=1&id=" + ids.slice(0, 20).join(","));
+  const out = {};
+  for (const m of xml.matchAll(/<item\b([^>]*)>([\s\S]*?)<\/item>/g)) { const id = +attr(m[1], "id"); if (id) out[id] = parseThing(id, m[2]); }
+  return out;
+}
+async function bggSearch(qs, exact) {
   const query = str(qs, 80);
   if (query.length < 2) return { items: [] };
-  const xml = await bggFetch("search?type=boardgame,boardgameexpansion&query=" + encodeURIComponent(query));
+  const xml = await bggFetch("search?type=boardgame,boardgameexpansion" + (exact ? "&exact=1" : "") + "&query=" + encodeURIComponent(query));
   const items = [];
   for (const m of xml.matchAll(/<item\b([^>]*)>([\s\S]*?)<\/item>/g)) {
     const name = m[2].match(/<name\b[^>]*>/), year = m[2].match(/<yearpublished\b[^>]*>/);
@@ -635,12 +702,32 @@ async function bggThing(id) {
   const body = item[1];
   const one = (tag) => { const m = body.match(new RegExp("<" + tag + "\\b[^>]*>")); return m ? attr(m[0], "value") : null; };
   const txt = (tag) => { const m = body.match(new RegExp("<" + tag + ">([\\s\\S]*?)</" + tag + ">")); return m ? xmlDecode(m[1]).trim() : ""; };
+  return parseThing(n, item[1]);
+}
+// Convierte un <item> de la API XML2 en los datos que usa el portal.
+function parseThing(n, body) {
+  const one = (tag) => { const m = body.match(new RegExp("<" + tag + "\\b[^>]*>")); return m ? attr(m[0], "value") : null; };
+  const txt = (tag) => { const m = body.match(new RegExp("<" + tag + ">([\\s\\S]*?)</" + tag + ">")); return m ? xmlDecode(m[1]).trim() : ""; };
   const primary = body.match(/<name\b[^>]*type="primary"[^>]*>/);
-  const weight = one("averageweight");
+  const weight = one("averageweight"), avg = one("average"), votes = one("usersrated");
+  // Encuesta de número de jugadores recomendado
+  const poll = [];
+  const pm = body.match(/<poll\b[^>]*name="suggested_numplayers"[^>]*>([\s\S]*?)<\/poll>/);
+  if (pm) for (const r of pm[1].matchAll(/<results\b([^>]*)>([\s\S]*?)<\/results>/g)) {
+    const np = attr(r[1], "numplayers"), v = {};
+    for (const x of r[2].matchAll(/<result\b([^>]*)\/?>/g)) v[attr(x[1], "value")] = +attr(x[1], "numvotes") || 0;
+    const best = v["Best"] || 0, rec = v["Recommended"] || 0, not = v["Not Recommended"] || 0;
+    if (np) poll.push({ n: np, best, rec, not });
+  }
+  const desc = txt("description").replace(/<[^>]+>/g, "").replace(/\r/g, "").replace(/\n{3,}/g, "\n\n").trim();
   return {
     id: n, name: primary ? attr(primary[0], "value") : "", year: +one("yearpublished") || null,
-    min: +one("minplayers") || null, max: +one("maxplayers") || null, playtime: +one("playingtime") || null,
+    min: +one("minplayers") || null, max: +one("maxplayers") || null,
+    playtime: +one("playingtime") || null, playMin: +one("minplaytime") || null, playMax: +one("maxplaytime") || null,
     weight: weight && +weight > 0 ? Math.round(+weight * 100) / 100 : null,
+    rating: avg && +avg > 0 ? Math.round(+avg * 100) / 100 : null, votes: +votes || 0,
+    poll: poll.some((p) => p.best + p.rec + p.not > 0) ? poll : null,
+    description: desc.length > 2000 ? desc.slice(0, 1990).replace(/\s+\S*$/, "") + "…" : desc,
     thumbnail: txt("thumbnail"), image: txt("image"), url: "https://boardgamegeek.com/boardgame/" + n,
   };
 }

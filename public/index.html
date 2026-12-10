@@ -21,7 +21,7 @@
   --aur1:rgba(139,92,246,.45); --aur2:rgba(34,211,238,.30); --aur3:rgba(232,121,249,.26);
   --bg:#08060f; --grid:rgba(139,92,246,.06);
   --s0:#0e0a1c; --s1:#151027; --s2:#1c1533; --s3:#251c42;
-  --ink:#f4f1ff; --mut:#a89fc7; --dim:#6f6791;
+  --ink:#f4f1ff; --mut:#b3abd1; --dim:#8f87b3;
   --ok:#34d399; --warn:#fbbf24; --bad:#fb7185; --info:#38bdf8; --lime:#a3e635;
   --line:rgba(255,255,255,.10); --line2:rgba(167,139,250,.16);
   --nav-h:64px;--pip:rgba(255,255,255,.14);
@@ -95,7 +95,7 @@ body[data-theme="scifi"] #scan{opacity:1}
 .lang{padding:3px 7px;border-radius:6px;font-family:var(--disp);font-size:11px;font-weight:600;color:var(--dim);transition:.15s}
 .lang:hover{color:var(--mut)}
 .lang.on{color:var(--ink);background:var(--As)}
-.thchip{display:none;align-items:center;gap:6px;padding:6px 10px;border-radius:9px;border:1px solid var(--Ab);background:var(--As);color:var(--A);font-family:var(--disp);font-size:11.5px;font-weight:600}
+.thchip{display:none;align-items:center;gap:6px;padding:6px 10px;border-radius:9px;border:1px solid var(--Ab);background:var(--As);color:var(--At);font-family:var(--disp);font-size:11.5px;font-weight:600}
 .sess{display:flex;align-items:center;gap:6px;padding:4px 8px 4px 4px;border:1px solid var(--line);border-radius:9px;transition:.15s}
 .sess:hover{border-color:rgba(255,255,255,.28)}
 .sess .who{display:none;text-align:left;line-height:1.15}
@@ -171,8 +171,8 @@ textarea.in{resize:vertical;min-height:56px;font-family:var(--body)}
 .tgl.on{background:linear-gradient(90deg,var(--A),var(--B));border-color:transparent}
 .tgl.on::after{left:20px;background:#fff}
 input[type=checkbox]{accent-color:var(--lime);width:15px;height:15px;cursor:pointer}
-input[type=range]{accent-color:var(--A);width:100%}
-.avatar{width:26px;height:26px;border-radius:999px;display:grid;place-items:center;font-family:var(--disp);font-size:11px;font-weight:700;color:#08060f;border:2px solid #120d24;flex-shrink:0}
+input[type=range]{accent-color:var(--At);width:100%}
+.avatar{width:26px;height:26px;border-radius:999px;display:grid;place-items:center;font-family:var(--disp);font-size:11px;font-weight:700;color:#fff;border:2px solid #120d24;flex-shrink:0}
 .avatar.xs{width:20px;height:20px;font-size:9px;border-width:1px}
 .avatar.sm{width:23px;height:23px;font-size:10px}
 .avatar.lg{width:60px;height:60px;font-size:24px;border-width:3px}
@@ -279,12 +279,12 @@ table.dt tr.rl:hover{background:var(--As)}
 @media(min-width:560px){.f2{grid-template-columns:1fr 1fr}}
 .opt{display:flex;gap:11px;align-items:center;padding:11px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.02);transition:.15s;width:100%;text-align:left}
 .opt:hover{border-color:var(--Ab);background:var(--As)}
-.opt.on{border-color:var(--A);background:var(--As);box-shadow:0 0 0 1px var(--A)}
+.opt.on{border-color:var(--At);background:var(--As);box-shadow:0 0 0 1px var(--A)}
 .opt.off{opacity:.45;cursor:not-allowed}
 .opt.off:hover{border-color:var(--line);background:rgba(255,255,255,.02)}
 .tcard{border:1px solid var(--line);border-radius:13px;padding:10px;transition:.18s;background:rgba(255,255,255,.02);text-align:left;width:100%}
 .tcard:hover{transform:translateY(-2px);border-color:var(--Ab)}
-.tcard.on{border-color:var(--A);box-shadow:0 0 0 1px var(--A)}
+.tcard.on{border-color:var(--At);box-shadow:0 0 0 1px var(--A)}
 .tgrid{display:grid;gap:8px;grid-template-columns:repeat(2,1fr)}
 @media(min-width:560px){.tgrid{grid-template-columns:repeat(3,1fr)}}
 @media(min-width:760px){.tgrid{grid-template-columns:repeat(4,1fr)}}
@@ -327,7 +327,7 @@ footer{position:relative;z-index:10;border-top:1px solid var(--line);padding:22p
 @keyframes pl{50%{box-shadow:0 0 14px rgba(163,230,53,.5)}}
 .hide{display:none!important}
 /* ═══ Tema de evento: Boehringer Ingelheim (colores corporativos; el logo lo añade el organizador en /assets) ═══ */
-body[data-theme="bi"]{--s0:#06261f;--s1:#0a3229;--s2:#0d3d33;--s3:#124a3e;--mut:#a7cfc2;--dim:#6f9a8c;--line2:rgba(0,228,124,.16)}
+body[data-theme="bi"]{--s0:#06261f;--s1:#0a3229;--s2:#0d3d33;--s3:#124a3e;--mut:#b6dccf;--dim:#93bcae;--line2:rgba(0,228,124,.16)}
 body[data-theme="bi"] .card{background:linear-gradient(160deg,#0d3d33,#08312a);border-color:rgba(0,228,124,.14)}
 body[data-theme="bi"] .glass,body[data-theme="bi"] #mcard,body[data-theme="bi"] .popcard,body[data-theme="bi"] .toast,body[data-theme="bi"] .bulkcard{background:rgba(8,49,42,.94)}
 body[data-theme="bi"] .mhead{background:rgba(8,49,42,.98)}
@@ -348,7 +348,7 @@ body{transition:background-color .5s}
 /* ═══ Estilo ═══ */
 .htitle{background:linear-gradient(100deg,var(--ink) 35%,var(--A) 78%,var(--B));-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.01em}
 .card::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.045),transparent 38%)}
-.btn-p{background:linear-gradient(120deg,var(--A),var(--B),var(--A));background-size:200% 100%;background-position:0 0;transition:background-position .45s,filter .16s,transform .16s}
+.btn-p{background:linear-gradient(120deg,var(--btnA,var(--A)),var(--btnB,var(--B)),var(--btnA,var(--A)));background-size:200% 100%;background-position:0 0;transition:background-position .45s,filter .16s,transform .16s}
 .btn-p:hover{background-position:100% 0;filter:none}
 .tab.on{background:linear-gradient(180deg,var(--As),transparent)}
 .tbl{transition:border-color .2s,background-color .2s}
@@ -361,7 +361,7 @@ body{transition:background-color .5s}
 .seat{transition:background .3s}
 
 /* ═══ Modo claro ═══ */
-body[data-mode="light"]{color-scheme:light;--s0:#ffffff;--s1:#f6f4fb;--s2:#eeeaf7;--s3:#e2dcf1;--ink:#1d1730;--mut:#575073;--dim:#857e9e;
+body[data-mode="light"]{color-scheme:light;--s0:#ffffff;--s1:#f6f4fb;--s2:#eeeaf7;--s3:#e2dcf1;--ink:#1d1730;--mut:#4d466a;--dim:#655e80;
   --line:rgba(29,23,48,.11);--line2:rgba(91,63,180,.16);--pip:rgba(29,23,48,.14)}
 body[data-mode="light"] .aur{mix-blend-mode:multiply;opacity:.5}
 body[data-mode="light"] .grain{opacity:.025}
@@ -395,7 +395,7 @@ body[data-mode="light"] [style*="color:#c4b5fd"]{color:#6d28d9!important}
 body[data-mode="light"] [style*="color:#6ee7b7"],body[data-mode="light"] [style*="color:#bef264"]{color:#047857!important}
 body[data-mode="light"] .stat b{filter:saturate(1.3) brightness(.72)}
 body[data-mode="light"] .reqbox{background:rgba(251,191,36,.08)}
-body[data-mode="light"][data-theme="bi"]{--line2:rgba(8,120,80,.18);--mut:#3f5d54;--dim:#6b8a80}
+body[data-mode="light"][data-theme="bi"]{--line2:rgba(8,120,80,.18);--mut:#35524a;--dim:#4f6c63}
 body[data-mode="light"][data-theme="bi"] .card{background:linear-gradient(160deg,#ffffff,#f3faf7);border-color:rgba(8,49,42,.12)}
 body[data-mode="light"][data-theme="bi"] .glass,body[data-mode="light"][data-theme="bi"] #nav{background:rgba(255,255,255,.86)}
 body[data-mode="light"][data-theme="bi"] .mhead,body[data-mode="light"][data-theme="bi"] #mcard,body[data-mode="light"][data-theme="bi"] #dinner,
@@ -404,6 +404,115 @@ body[data-mode="light"][data-theme="bi"] .in,body[data-mode="light"][data-theme=
 body[data-mode="light"][data-theme="bi"] .langs,body[data-mode="light"][data-theme="bi"] .mini{background-color:#fff}
 body[data-mode="light"][data-theme="bi"] select.in option{background:#fff}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* ═════════════════ REDISEÑO "CALMADO" · más aire, menos brillo, contraste AA ═════════════════ */
+:root{--card:#17161f;--card2:#1b1a24;--glassbg:rgba(23,22,31,.94);--inbg:#121119;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px -16px rgba(0,0,0,.6)}
+body{font-size:15px;line-height:1.6}
+body[data-mode="light"]{--card:#ffffff;--card2:#fbfafd;--glassbg:rgba(255,255,255,.96);--inbg:#ffffff;--shadow:0 1px 2px rgba(28,26,38,.05),0 8px 24px -18px rgba(28,26,38,.22);
+  --line:rgba(28,26,38,.1);--line2:rgba(28,26,38,.14)}
+body[data-theme="bi"]{--card:#0d3a31;--card2:#0f4036;--glassbg:rgba(9,47,40,.95);--inbg:#082c25}
+body[data-mode="light"][data-theme="bi"]{--card:#ffffff;--card2:#f7fbf9;--glassbg:rgba(255,255,255,.96);--inbg:#ffffff}
+/* fondo tranquilo: sin cuadrícula ni grano, auroras muy suaves y partículas discretas */
+.gridlines,.grain{display:none}
+.aur{opacity:.32;filter:blur(110px)}
+body[data-mode="light"] .aur{opacity:.22}
+#fx{opacity:.45}
+body[data-mode="light"] #fx{opacity:.3}
+/* márgenes y ritmo */
+.wrap{max-width:1240px;padding:0 20px}
+@media(min-width:640px){.wrap{padding:0 32px}}
+@media(min-width:1024px){.wrap{padding:0 48px}}
+.sect{padding:36px 0 120px}
+.evhead{margin-bottom:22px;gap:16px}
+.htitle{font-size:clamp(24px,3vw,32px);background:none;-webkit-background-clip:initial;background-clip:initial;color:var(--ink);-webkit-text-fill-color:currentColor}
+.evhead p{line-height:1.6}
+.toolbar{padding:14px;gap:10px;margin-bottom:28px}
+.evgrid{gap:24px;margin-top:24px}
+.ggrid{gap:20px;margin-top:24px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.pgrid{gap:20px}
+.rkgrid{gap:20px}
+/* navegación */
+#nav{background:var(--glassbg);border-bottom:1px solid var(--line)}
+body[data-mode="light"] #nav{background:var(--glassbg)}
+.navbar{gap:12px;padding:12px 0}
+@media(min-width:1024px){.navbar{height:72px}}
+.brandmark{box-shadow:none}
+.tab{padding:8px 14px;border-radius:10px}
+.tab.on{background:var(--As)}
+.tab.on::after{background:var(--btnA,var(--A))}
+.thchip{background:transparent;border-color:var(--line2)}
+/* superficies */
+.glass{background:var(--glassbg);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:16px}
+body[data-mode="light"] .glass,body[data-mode="light"][data-theme="bi"] .glass{background:var(--glassbg)}
+.card,body[data-mode="light"] .card,body[data-theme="bi"] .card,body[data-mode="light"][data-theme="bi"] .card{background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:18px}
+.card::before{display:none}
+.card:hover{border-color:var(--line2);box-shadow:var(--shadow)}
+.card.lift:hover{transform:translateY(-2px)}
+.evbody{padding:24px}
+@media(min-width:768px){.evbody{padding:28px}}
+.evtop{gap:20px}
+.tbl,body[data-mode="light"] .tbl{background:var(--card2);border:1px solid var(--line);padding:14px 16px;gap:12px 16px;border-radius:14px}
+.tbl.mine,body[data-mode="light"] .tbl.mine{background:var(--As);border-color:var(--Ab)}
+.felt{background-image:none}
+.datebox{border-radius:14px;padding:10px 0;background:var(--card2)}
+.datebox::after{opacity:.9;height:3px;background:var(--btnA,var(--A))}
+.banner{padding:20px 24px;margin-bottom:28px;gap:20px}
+.panel{padding:16px;border-radius:14px;background:var(--card2)}
+.in,.flt,.seg,.langs,.mini,body[data-mode="light"] .in,body[data-mode="light"] .flt{background-color:var(--inbg)}
+.in{padding:10px 14px}
+.flt{padding:10px 28px 10px 12px}
+/* botones: color sólido, sin barridos ni halos */
+.btn{padding:10px 16px;border-radius:10px}
+.btn-sm{padding:6px 11px}
+.btn-lg{padding:13px 26px}
+.btn-p{background:var(--btnA,var(--A));background-size:auto;box-shadow:none;transition:filter .15s,transform .15s}
+.btn-p:hover{filter:brightness(1.08)}
+body[data-mode="light"] .btn-p:hover{filter:brightness(.92)}
+/* portadas de juegos: tonos apagados, sin rayas */
+.cover{height:116px}
+.cover .scan{display:none}
+.cover .mono{color:rgba(255,255,255,.8);font-size:32px}
+.datebox .wd,.datebox .yy{color:var(--mut)}
+.cover img.bg{opacity:1}
+.cover:has(img.bg) .mono{display:none}
+.gbody{padding:16px 18px}
+.thumb{box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+/* modales y paneles laterales */
+.mhead{padding:20px 24px}
+.mbody{padding:24px;gap:18px}
+.dbody{padding:24px}
+.dhead,.dfoot{padding:14px 20px}
+#mcard,body[data-mode="light"] #mcard,body[data-theme="bi"] #mcard{background:var(--glassbg)}
+.mhead,body[data-mode="light"] .mhead,body[data-theme="bi"] .mhead{background:var(--glassbg)}
+#dinner,body[data-mode="light"] #dinner,body[data-theme="bi"] #dinner{background:var(--glassbg)}
+.popcard,.toast,.bulkcard,body[data-mode="light"] .popcard,body[data-mode="light"] .toast,body[data-theme="bi"] .popcard,body[data-theme="bi"] .toast{background:var(--glassbg)}
+footer{padding:32px 0}
+.pill{padding:3px 10px}
+/* complejidad sobre portada: fondo sólido oscuro */
+.cover .br .pill{background:rgba(10,10,16,.78)!important}
+body[data-mode="light"] .cover .br .pill{filter:none}
+/* menos movimiento */
+.floaty{animation:none}
+.pulse{animation:none;box-shadow:none}
+
+/* BGG: vista previa y recomendación por nº de jugadores */
+.bggprev{display:flex;gap:12px;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card2)}
+.bggprev img{width:64px;height:64px;border-radius:10px;object-fit:cover;flex-shrink:0}
+.poll{display:flex;flex-direction:column;gap:5px;margin-top:8px}
+.pollrow{display:flex;align-items:center;gap:10px}
+.pollrow .pn{width:26px;text-align:right;font-size:12px;color:var(--mut)}
+.pollrow .pv{width:38px;font-size:11px;color:var(--dim)}
+.pollrow.top .pn,.pollrow.top .pv{color:var(--ink);font-weight:700}
+.pbar{flex:1;display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--line)}
+.pbar i,.pleg i{display:block;height:100%}
+.pb{background:#16a34a}.pr{background:#86c99a}.px{background:#c2566b}
+body[data-mode="light"] .pr{background:#9bd4ad}
+.poll.compact .pbar{height:6px}.poll.compact .pollrow .pn{width:20px;font-size:10px}.poll.compact .pollrow .pv{width:30px;font-size:10px}
+.pleg{display:flex;gap:14px;margin-top:6px;color:var(--mut)}
+.pleg span{display:inline-flex;align-items:center;gap:6px}
+.pleg i{width:10px;height:10px;border-radius:3px}
+.gdesc{white-space:pre-line;font-size:14px;line-height:1.65;color:var(--mut)}
+.gdesc.clamp{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
 </style>
 </head>
 <body data-theme="classic">
@@ -464,8 +573,8 @@ function fDate(f){return pD(f,'12:00').toLocaleDateString(loc(),{day:'numeric',m
 function fLong(f){return pD(f,'12:00').toLocaleDateString(loc(),{weekday:'long',day:'numeric',month:'long',year:'numeric'});}
 function fMD(md){var p=md.split('-');return new Date(2000,+p[0]-1,+p[1]).toLocaleDateString(loc(),{day:'numeric',month:'short'});}
 function hexA(h,a){var n=parseInt(h.slice(1),16);return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+a+')';}
-var CH=['#8b5cf6','#e879f9','#22d3ee','#a3e635','#fbbf24','#34d399','#fb7185','#38bdf8'];
-var PAIRS=[['#8b5cf6','#e879f9'],['#e879f9','#fb7185'],['#22d3ee','#38bdf8'],['#38bdf8','#8b5cf6'],['#a3e635','#22d3ee'],['#fbbf24','#fb7185'],['#34d399','#22d3ee'],['#fb7185','#fbbf24']];
+var CH=['#6246d1','#a03594','#0e6f87','#45701c','#a1501a','#0f6e57','#b0304f','#2f58c4'];
+var PAIRS=[['#5a45c4','#7a4cb8'],['#93357f','#a8405f'],['#13687f','#2b5aa8'],['#3d6620','#17705f'],['#985019','#a3404a'],['#1b6a52','#1f6284'],['#933049','#985020'],['#3a4ca8','#5e3fa6']];
 function pair(s){return PAIRS[hash(s)%PAIRS.length];}
 function mono(s){var stop=['the','of','de','la','el','y'];var w=String(s).split(/[\s:+]+/).filter(function(x){return x&&stop.indexOf(x.toLowerCase())<0;});return ((w[0]?w[0][0]:'?')+(w[1]?w[1][0]:'')).toUpperCase();}
 function avc(n){return CH[hash(nrm(n))%CH.length];}
@@ -480,8 +589,8 @@ portalT:'Portal y temas',branding:'Marca',portalName:'Nombre del portal',welcome
 thClassic:'Clásico',thXmas:'Navidad',thHall:'Halloween',thEaster:'Pascua',thNYE:'Nochevieja',thSummer:'Verano',thAutumn:'Otoño',thSpring:'Primavera',thHorror:'Terror',thAdv:'Aventura',thScifi:'Sci-Fi',bnXmas:'¡Temporada de Navidad!',bnHall:'Llega la noche de sustos…',bnEaster:'¡Felices Pascuas!',bnNYE:'¡Cuenta atrás para Nochevieja!',bnSummer:'¡Noches de verano!',bnAutumn:'Otoño: mesas acogedoras.',bnSpring:'¡Llega la primavera!',bnHorror:'Entra si te atreves…',bnAdv:'¡Empieza la aventura!',bnScifi:'Sistemas en línea. Bienvenido.',
 setT:'Ajustes',access:'Acceso de admin',pin:'PIN de admin',pinSave:'Guardar PIN',pinSaved:'PIN actualizado.',adminLogin:'Entrar como admin',adminOn:'Modo admin activado.',adminOnly:'Solo el admin puede hacer esto.',wrongPin:'PIN incorrecto.',fb:'Base de datos · Firebase',fbS:'Pega el firebaseConfig de tu proyecto y activa Firestore. Sin conectar, todo se guarda en este navegador.',fbOn:'Conectado',fbOff:'Modo local',fbConnect:'Conectar',fbSync:'Sincronizar',fbOut:'Desconectar',fbOk:'Firebase conectado y sincronizado.',fbFail:'No se pudo conectar. Seguimos en local.',fbBad:'JSON no válido.',fbPull:'Datos traídos de la nube.',fbPush:'Datos enviados a la nube.',deploy:'Publicar el portal',dep1:'1 · Sube este archivo como index.html a tu repositorio',dep2:'2 · GitHub → Settings → Pages, o arrástralo a Netlify Drop',dep3:'3 · Comparte el enlace: la gente entra y pulsa UNIRME',data:'Datos',reset:'Restablecer datos',resetT:'¿Restablecer?',resetS:'Volverás a los datos del Excel (juegos, lugares y las tres noches de mayo de 2024) más las próximas sesiones. Podrás deshacer unos segundos.',resetDone:'Datos restablecidos del Excel.',exported:'Archivo descargado con eventos, mesas, juegos y ranking.',exportCsv:'CSV descargado (Excel no disponible sin conexión).',acc:'Cuenta (opcional)',accS:'Únete sin cuenta: solo tu apodo. Con cuenta guardas tu historial entre dispositivos.',pass:'Contraseña',login:'Entrar',register:'Crear cuenta',google:'Continuar con Google',googleOff:'Google se activa al conectar Firebase.',wrongLogin:'Apodo o contraseña incorrectos.',nickTaken:'Ese apodo ya existe.',nickShort:'Apodo de 2 a 20 caracteres.',passShort:'Mínimo 4 caracteres.',
 thBI:'Boehringer Ingelheim',bnBI:'¡Noche de juegos BI! Trae a tus compis.',loading:'Cargando datos…',offline:'No hay conexión con el servidor.',offlineS:'Comprueba tu conexión. Reintentamos automáticamente.',retry:'Reintentar',errGeneric:'Algo ha fallado. Inténtalo de nuevo.',errPast:'Este evento ya ha terminado.',errForbidden:'No tienes permiso para esto.',noToken:'Te apuntaste desde otro dispositivo: sal desde ahí o pide al organizador que te quite.',youHere:'Estás en esta mesa',pinEnv:'El PIN se configura en Netlify → Project configuration → Environment variables → ADMIN_PIN.',reqDup:'Ya habías pedido ese juego.',inEvent:'Ese juego ya está en el evento.',dbT:'Base de datos · Netlify Database',dbOn:'En línea',dbOff:'Sin conexión',dbS:'Todos ven los mismos datos y los cambios se guardan al momento en el servidor.',guestStats:'Escribe tu apodo para ver aquí tus estadísticas.',
-bggT:'Buscar en BoardGameGeek',bggPh:'Nombre del juego en BGG…',bggBtn:'Buscar',bggNone:'Sin resultados en BGG.',bggToken:'La búsqueda en BGG no está configurada: falta la variable BGG_TOKEN en Netlify.',bggBusy:'BGG está saturado; prueba en unos segundos.',bggErr:'No se pudo consultar BGG.',bggFill:'Datos rellenados desde BoardGameGeek.',bggOpen:'Ver en BGG',bggCredit:'Datos: BoardGameGeek',bggPick:'Elige un resultado para rellenar la ficha',image:'Imagen (URL)',pass6:'Mínimo 6 caracteres.',onlyMine:'Solo mis juegos',hostGames:'Juegos de {x}',hostGamesS:'Los juegos que trae el host. Pide uno y el host montará la mesa.',noHostGames:'El host no tiene juegos en el catálogo: se muestran todos.',bringT:'Traer uno de mis juegos',bringS:'Se añade una mesa nueva con tu juego y, si aún no tienes plaza, te sienta en ella. No aparece en el listado del host.',bring:'Lo traigo',bringOk:'Mesa {n} creada con tu juego.',bringLogin:'Inicia sesión para traer tus propios juegos.',noMyGames:'No tienes juegos para traer. Añádelos en la pestaña Juegos.',notHost:'Solo se pueden pedir juegos del host.',hostHint:'Elige un usuario registrado (sus juegos serán los disponibles) o escribe un nombre.',bringOwn:'Traigo el mío',bringMine:'O uno de los que ya tienes en el catálogo:',appearance:'Apariencia',mDark:'Oscuro',mLight:'Claro',mSystem:'Sistema',noPinSrv:'El servidor no tiene ADMIN_PIN configurado. Añádelo en Netlify y vuelve a desplegar (Deploys → Trigger deploy).',
-signInUp:'Entrar / Registrarse',email:'Email',forgot:'¿Has olvidado la contraseña?',sendReset:'Enviar enlace',resetSent:'Si el email está registrado, te hemos enviado un enlace para cambiar la contraseña.',newPass:'Nueva contraseña',newPassT:'Elige una contraseña nueva',passChanged:'Contraseña actualizada.',confirmSent:'Te hemos enviado un email para confirmar la cuenta. Ábrelo y volverás aquí con la sesión iniciada.',accountOk:'¡Listo! Has iniciado sesión.',authErr:'No se pudo iniciar sesión. Revisa el email y la contraseña.',authOff:'Las cuentas no están disponibles ahora mismo. Puedes seguir como invitado.',myAccount:'Mi cuenta',logout:'Cerrar sesión',loggedOut:'Sesión cerrada.',orEmail:'o con tu email',pickNick:'Elige tu apodo',pickNickS:'Será tu nombre en las mesas y quedará reservado: nadie más podrá usarlo. Si ya jugabas con ese apodo como invitado, tus partidas, valoraciones y juegos se vincularán a tu cuenta.',nickBad:'Usa de 2 a 20 letras, números, espacios, puntos o guiones.',nickReserved:'Ese apodo pertenece a una cuenta registrada. Inicia sesión o elige otro.',needNick:'Antes tienes que elegir tu apodo.',nickConflict:'Ese apodo coincide con el de otro jugador en alguno de tus eventos.',needLogin:'Inicia sesión para hacer esto.',inRankL:'Aparecer en el ranking del grupo',inRankS:'Desactivado: tus resultados pasados solo los ves tú (y el organizador, para anotar las mesas).',delStats:'Borrar mis estadísticas',delStatsS:'Tus resultados pasados quedarán como «Anónimo», así las mesas y medallas de los demás no cambian. Tus valoraciones pasan a «Guest». No se puede deshacer.',delStatsDone:'Estadísticas borradas.',delAcc:'Eliminar mi cuenta',delAccS:'Se anonimizan tus resultados, se liberan tus plazas en eventos futuros, se borran los juegos que añadiste y se elimina tu cuenta (email y contraseña) y tu apodo. No se puede deshacer.',delAccDone:'Cuenta eliminada. ¡Gracias por jugar!',anon:'Anónimo',privatePlayer:'Jugador privado',privT:'Privacidad',privAccept:'He leído la nota de privacidad',privReq:'Para crear la cuenta, marca que has leído la nota de privacidad.',regUsers:'Usuarios registrados',release:'Liberar apodo',releaseDone:'Apodo liberado.',noUsers:'Aún no hay usuarios registrados.',guestCta:'Crea una cuenta para reservar tu apodo, añadir tus juegos y guardar tus estadísticas (privadas, si quieres).',statsPrivate:'Privadas',statsPublic:'En el ranking',seatsN:'{n} plazas',gamesN:'{n} juegos',confirmAct:'Sí, continuar',priv1:'<b>Qué guardamos.</b> Tu apodo, las mesas a las que te apuntas, tus puntos, valoraciones y comentarios, y los juegos que añadas. Si creas una cuenta, tu email y tu contraseña los gestiona Netlify Identity: nosotros nunca vemos la contraseña.',priv2:'<b>Para qué.</b> Solo para organizar las noches de juegos y calcular las estadísticas. No hay publicidad ni se venden o ceden datos; los únicos proveedores son los técnicos que alojan el portal (Netlify).',priv3:'<b>Quién lo ve.</b> Los apodos de las mesas de próximos eventos son visibles para todos. Si tienes cuenta, tus resultados pasados solo aparecen en el ranking si tú lo activas; si no, son privados (solo tú y el organizador). Los emails nunca se muestran.',priv4:'<b>Tus opciones.</b> Desde «Mi cuenta» puedes salir del ranking, borrar tus estadísticas (se anonimizan) o eliminar tu cuenta por completo.',priv5:'<b>Sin cuenta.</b> Puedes apuntarte solo con un apodo. Esos datos se guardan como invitado y pueden aparecer en el ranking; pide al organizador que los borre cuando quieras.',priv6:'<b>Dónde y cuánto tiempo.</b> Los datos se alojan en la infraestructura de Netlify y se conservan mientras exista el portal o hasta que los borres. En este dispositivo guardamos tu idioma y tu apodo de invitado.',priv7:'<b>Contacto.</b> Para cualquier duda o petición sobre tus datos, habla con el organizador del grupo.'},
+bggT:'Buscar en BoardGameGeek',bggPh:'Nombre del juego en BGG…',bggBtn:'Buscar',bggNone:'Sin resultados en BGG.',bggToken:'La búsqueda en BGG no está configurada: falta la variable BGG_TOKEN en Netlify.',bggBusy:'BGG está saturado; prueba en unos segundos.',bggErr:'No se pudo consultar BGG.',bggFill:'Datos rellenados desde BoardGameGeek.',bggOpen:'Ver en BGG',bggCredit:'Datos: BoardGameGeek',bggPick:'Elige un resultado para rellenar la ficha',image:'Imagen (URL)',pass6:'Mínimo 6 caracteres.',onlyMine:'Solo mis juegos',hostGames:'Juegos de {x}',hostGamesS:'Los juegos que trae el host. Pide uno y el host montará la mesa.',noHostGames:'El host no tiene juegos en el catálogo: se muestran todos.',bringT:'Traer uno de mis juegos',bringS:'Se añade una mesa nueva con tu juego y, si aún no tienes plaza, te sienta en ella. No aparece en el listado del host.',bring:'Lo traigo',bringOk:'Mesa {n} creada con tu juego.',bringLogin:'Inicia sesión para traer tus propios juegos.',noMyGames:'No tienes juegos para traer. Añádelos en la pestaña Juegos.',notHost:'Solo se pueden pedir juegos del host.',hostHint:'Elige un usuario registrado (sus juegos serán los disponibles) o escribe un nombre.',bringOwn:'Traigo el mío',bringMine:'O uno de los que ya tienes en el catálogo:',appearance:'Apariencia',mDark:'Oscuro',mLight:'Claro',mSystem:'Sistema',desc:'Descripción',playTime:'Duración',bggRating:'Valoración BGG',votes:'{n} votos',pollT:'Recomendación según nº de jugadores (votos BGG)',pollBest:'Mejor',pollRec:'Recomendado',pollNot:'No recomendado',more:'Ver más',less:'Ver menos',syncT:'Sincronizar con BGG',syncS:'Busca cada juego en BoardGameGeek y rellena portada, descripción, jugadores, duración, valoración, complejidad y recomendación. Revisa los emparejamientos al terminar.',syncStart:'Sincronizar pendientes',syncRun:'Sincronizando… {a} de {b}',syncDone:'Hecho. Revisa los emparejamientos (corrige los que no cuadren editando el juego):',syncNone:'Sin coincidencia en BGG',unlink:'Desvincular',resync:'Volver a sincronizar todo',syncWait:'BGG pide calma: esperando unos segundos…',noPinSrv:'El servidor no tiene ADMIN_PIN configurado. Añádelo en Netlify y vuelve a desplegar (Deploys → Trigger deploy).',
+signInUp:'Entrar / Registrarse',email:'Email',forgot:'¿Has olvidado la contraseña?',sendReset:'Enviar enlace',resetSent:'Si el email está registrado, te hemos enviado un enlace para cambiar la contraseña.',newPass:'Nueva contraseña',newPassT:'Elige una contraseña nueva',passChanged:'Contraseña actualizada.',confirmSent:'Te hemos enviado un email para confirmar la cuenta. Ábrelo y volverás aquí con la sesión iniciada.',accountOk:'¡Listo! Has iniciado sesión.',authErr:'No se pudo iniciar sesión. Revisa el email y la contraseña.',authOff:'Las cuentas no están disponibles ahora mismo. Puedes seguir como invitado.',myAccount:'Mi cuenta',logout:'Cerrar sesión',loggedOut:'Sesión cerrada.',orEmail:'o con tu email',pickNick:'Elige tu apodo',pickNickS:'Será tu nombre en las mesas y quedará reservado: nadie más podrá usarlo. Si ya jugabas con ese apodo como invitado, tus partidas, valoraciones y juegos se vincularán a tu cuenta.',nickBad:'Usa de 2 a 30 letras, números, espacios, puntos o guiones.',nickReserved:'Ese apodo pertenece a una cuenta registrada. Inicia sesión o elige otro.',needNick:'Antes tienes que elegir tu apodo.',nickConflict:'Ese apodo coincide con el de otro jugador en alguno de tus eventos.',needLogin:'Inicia sesión para hacer esto.',inRankL:'Aparecer en el ranking del grupo',inRankS:'Desactivado: tus resultados pasados solo los ves tú (y el organizador, para anotar las mesas).',delStats:'Borrar mis estadísticas',delStatsS:'Tus resultados pasados quedarán como «Anónimo», así las mesas y medallas de los demás no cambian. Tus valoraciones pasan a «Guest». No se puede deshacer.',delStatsDone:'Estadísticas borradas.',delAcc:'Eliminar mi cuenta',delAccS:'Se anonimizan tus resultados, se liberan tus plazas en eventos futuros, se borran los juegos que añadiste y se elimina tu cuenta (email y contraseña) y tu apodo. No se puede deshacer.',delAccDone:'Cuenta eliminada. ¡Gracias por jugar!',anon:'Anónimo',privatePlayer:'Jugador privado',privT:'Privacidad',privAccept:'He leído la nota de privacidad',privReq:'Para crear la cuenta, marca que has leído la nota de privacidad.',regUsers:'Usuarios registrados',release:'Liberar apodo',releaseDone:'Apodo liberado.',noUsers:'Aún no hay usuarios registrados.',guestCta:'Crea una cuenta para reservar tu apodo, añadir tus juegos y guardar tus estadísticas (privadas, si quieres).',statsPrivate:'Privadas',statsPublic:'En el ranking',seatsN:'{n} plazas',gamesN:'{n} juegos',confirmAct:'Sí, continuar',priv1:'<b>Qué guardamos.</b> Tu apodo, las mesas a las que te apuntas, tus puntos, valoraciones y comentarios, y los juegos que añadas. Si creas una cuenta, tu email y tu contraseña los gestiona Netlify Identity: nosotros nunca vemos la contraseña.',priv2:'<b>Para qué.</b> Solo para organizar las noches de juegos y calcular las estadísticas. No hay publicidad ni se venden o ceden datos; los únicos proveedores son los técnicos que alojan el portal (Netlify).',priv3:'<b>Quién lo ve.</b> Los apodos de las mesas de próximos eventos son visibles para todos. Si tienes cuenta, tus resultados pasados solo aparecen en el ranking si tú lo activas; si no, son privados (solo tú y el organizador). Los emails nunca se muestran.',priv4:'<b>Tus opciones.</b> Desde «Mi cuenta» puedes salir del ranking, borrar tus estadísticas (se anonimizan) o eliminar tu cuenta por completo.',priv5:'<b>Sin cuenta.</b> Puedes apuntarte solo con un apodo. Esos datos se guardan como invitado y pueden aparecer en el ranking; pide al organizador que los borre cuando quieras.',priv6:'<b>Dónde y cuánto tiempo.</b> Los datos se alojan en la infraestructura de Netlify y se conservan mientras exista el portal o hasta que los borres. En este dispositivo guardamos tu idioma y tu apodo de invitado.',priv7:'<b>Contacto.</b> Para cualquier duda o petición sobre tus datos, habla con el organizador del grupo.'},
 en:{brand:'International BoardGames',tagline:'Wrocław · table nights',events:'Events',games:'Games',places:'Places',ranking:'Ranking',add:'Add',export:'Export',settings:'Settings',portal:'Portal & themes',theme:'Theme',admin:'Admin',guest:'Guest',member:'Member',signIn:'Sign in',signOut:'Sign out',nick:'Name or nickname',nickPh:'e.g. Fedora',nickSaved:'Nickname saved.',save:'Save',cancel:'Cancel',close:'Close',del:'Delete',edit:'Edit',undo:'Undo',restored:'Restored.',saved:'Changes saved.',search:'Search',all:'All',owner:'Owner',players:'Players',complexity:'Complexity',notes:'Notes',seats:'Seats',full:'Full',pending:'Pending',date:'Date',plays:'Plays',confirm:'Confirm',copied:'Copied.',invite:'Copy invite',inviteMsg:'Game night: {url} — open it and press JOIN.',privacy:'Emails and phones are never shown: nicknames only.',hi:'Hi, {x}!',language:'Language',
 eventsS:'Tables, games and seats for the next night. Join with your name and pick a table.',upcoming:'Upcoming',past:'Past',today:'Today!',tomorrow:'Tomorrow',inD:'In {n} days',agoD:'{n} days ago',next:'Next night',noEv:'No matching events.',noEvAll:'No events yet. Create the first one.',join:'JOIN',joinT:'Join the event',joinS:'Just your name or nickname and a table.',pickTable:'Pick a table',table:'Table {n}',openTable:'Open table · pick a game',noFree:'No seats left',joined:'You are in, {x}! Table {n}.',leave:'Leave table',nameReq:'Enter your name or nickname.',tableReq:'Pick a table.',already:'You are already at table {n}.',seatsOf:'{a}/{b} seats',organizer:'Host',venue:'Venue',map:'Map',tables:'Tables',addTable:'Add table',delTable:'Remove table',editEv:'Edit event',newEv:'New event',dupEv:'Duplicate (+7 days)',delEv:'Delete event',evDeleted:'Event deleted.',evSaved:'Event saved.',dupDone:'Event duplicated for {d}.',tableSaved:'Table updated.',removed:'{x} left table {n}.',requests:'Requests',request:'Request game',reqT:'Request a game',reqS:'Pick an available game that is not in this event yet. The host will approve it and set the table.',reqNote:'Note for the host (optional)',reqSent:'Request sent. The host will review it.',approve:'Approve',decline:'Decline',newTable:'New table',emptyT:'Table {n} (free)',approvedMsg:'Table {n} · {g} ready for {x}.',declinedMsg:'Request declined.',avail:'Available games',availS:'The group catalogue. Games not in this event can be requested.',needsData:'Needs data',results:'Results',recordRes:'Record results',resT:'Table results',resS:'Points and rating per player. Medals are computed automatically.',points:'Points',rating:'Rating',saveRes:'Save results',resSaved:'Results saved. Ranking updated.',rules:'Rules owner',noPlayers:'Nobody signed up yet.',rateG:'Rate the games',rateS:'Anyone can rate and comment, even without an account. Guests appear as Guest.',yourRate:'Your rating',commentPh:'What did you think? (optional)',send:'Send',rateOk:'Thanks for your rating!',needStars:'Pick 1 to 5 stars.',noComments:'No comments yet.',finished:'Finished',seatsLeft:'{n} free',teams:'2 teams',anyPlayers:'4+ players',startTime:'Start',endTime:'End',evTheme:'Event theme',noTheme:'— No theme —',
 gamesS:'The group catalogue: who brings it, players and complexity. With an account you can add your own.',addG:'Add game',editG:'Edit game',gName:'Game name',minP:'Min players',maxP:'Max players',isTeams:'Played in teams',cxF:'Complexity (1–5)',ownerF:'Owner: all',playersF:'Players: all',cxF2:'Complexity: all',cxL:'Light (<2)',cxM:'Medium (2–3)',cxH:'High (>3)',sortMine:'My order',sortAZ:'Name A–Z',sortZA:'Name Z–A',sortCx:'Complexity ↑',sortCxD:'Complexity ↓',sortPlayed:'Most played',sortNew:'Recently added',views:'Views',viewsT:'Saved views',noViews:'No views yet.',viewName:'View name…',viewSaved:'View “{x}” saved.',viewApplied:'View “{x}” applied.',viewDel:'View deleted.',selectAll:'Select all',grid:'Cards',list:'Table',showing:'{a} of {b}',nothing:'Nothing here',noMatch:'No games match the filters.',clearF:'Clear filters',selected:'{n} selected',bulkOwner:'Change owner',gDeleted:'{n} games deleted.',gAdded:'“{x}” added to the catalogue.',drag:'Drag to reorder',played:'{n} plays',inEvN:'In {n} events',needsDataD:'Player count or complexity missing. Fill it in (or search BoardGameGeek) to assign it to tables.',source:'Source',fromExcel:'Group Excel',manual:'Added manually',
@@ -491,8 +600,8 @@ portalT:'Portal & themes',branding:'Branding',portalName:'Portal name',welcome:'
 thClassic:'Classic',thXmas:'Christmas',thHall:'Halloween',thEaster:'Easter',thNYE:"New Year's Eve",thSummer:'Summer',thAutumn:'Autumn',thSpring:'Spring',thHorror:'Horror',thAdv:'Adventure',thScifi:'Sci-Fi',bnXmas:'Christmas season is on!',bnHall:'Spooky night is coming…',bnEaster:'Happy Easter!',bnNYE:'New Year countdown!',bnSummer:'Summer game nights!',bnAutumn:'Autumn: cosy tables.',bnSpring:'Spring is here!',bnHorror:'Enter if you dare…',bnAdv:'The adventure begins!',bnScifi:'Systems online. Welcome aboard.',
 setT:'Settings',access:'Admin access',pin:'Admin PIN',pinSave:'Save PIN',pinSaved:'PIN updated.',adminLogin:'Enter as admin',adminOn:'Admin mode enabled.',adminOnly:'Only the admin can do this.',wrongPin:'Wrong PIN.',fb:'Database · Firebase',fbS:'Paste your project firebaseConfig and enable Firestore. Without it everything is stored in this browser.',fbOn:'Connected',fbOff:'Local mode',fbConnect:'Connect',fbSync:'Sync',fbOut:'Disconnect',fbOk:'Firebase connected and synced.',fbFail:'Could not connect. Staying local.',fbBad:'Invalid JSON.',fbPull:'Data pulled from the cloud.',fbPush:'Data pushed to the cloud.',deploy:'Publish the portal',dep1:'1 · Upload this file as index.html to your repository',dep2:'2 · GitHub → Settings → Pages, or drag it to Netlify Drop',dep3:'3 · Share the link: people open it and press JOIN',data:'Data',reset:'Reset data',resetT:'Reset?',resetS:'You will return to the Excel data (games, places and the three May 2024 nights) plus the upcoming sessions. Undo available for a few seconds.',resetDone:'Data restored from the Excel.',exported:'File downloaded with events, tables, games and ranking.',exportCsv:'CSV downloaded (Excel unavailable offline).',acc:'Account (optional)',accS:'Join without an account: just your nickname. An account keeps your history across devices.',pass:'Password',login:'Sign in',register:'Create account',google:'Continue with Google',googleOff:'Google works once Firebase is connected.',wrongLogin:'Wrong nickname or password.',nickTaken:'That nickname exists.',nickShort:'Nickname must be 2–20 characters.',passShort:'At least 4 characters.',
 thBI:'Boehringer Ingelheim',bnBI:'BI game night! Bring your teammates.',loading:'Loading data…',offline:'Cannot reach the server.',offlineS:'Check your connection. We retry automatically.',retry:'Retry',errGeneric:'Something went wrong. Please try again.',errPast:'This event is already over.',errForbidden:'You are not allowed to do this.',noToken:'You joined from another device: leave from there or ask the host to remove you.',youHere:'You are at this table',pinEnv:'The PIN is set in Netlify → Project configuration → Environment variables → ADMIN_PIN.',reqDup:'You already requested that game.',inEvent:'That game is already in the event.',dbT:'Database · Netlify Database',dbOn:'Online',dbOff:'Offline',dbS:'Everyone sees the same data and changes are saved on the server instantly.',guestStats:'Enter your nickname to see your stats here.',
-bggT:'Search BoardGameGeek',bggPh:'Game name on BGG…',bggBtn:'Search',bggNone:'No results on BGG.',bggToken:'BGG search is not configured: the BGG_TOKEN variable is missing in Netlify.',bggBusy:'BGG is busy; try again in a few seconds.',bggErr:'Could not reach BGG.',bggFill:'Filled in from BoardGameGeek.',bggOpen:'View on BGG',bggCredit:'Data: BoardGameGeek',bggPick:'Pick a result to fill in the game',image:'Image (URL)',pass6:'At least 6 characters.',onlyMine:'Only my games',hostGames:'{x}’s games',hostGamesS:'The games the host brings. Request one and the host will set the table.',noHostGames:'The host has no games in the catalogue: showing all.',bringT:'Bring one of my games',bringS:'A new table is added with your game and, if you have no seat yet, you are seated there. It does not appear in the host list.',bring:'I’ll bring it',bringOk:'Table {n} created with your game.',bringLogin:'Sign in to bring your own games.',noMyGames:'You have no games to bring. Add them in the Games tab.',notHost:'Only the host’s games can be requested.',hostHint:'Pick a registered user (their games become the available ones) or type a name.',bringOwn:'I’ll bring my own',bringMine:'Or one you already have in the catalogue:',appearance:'Appearance',mDark:'Dark',mLight:'Light',mSystem:'System',noPinSrv:'The server has no ADMIN_PIN set. Add it in Netlify and redeploy (Deploys → Trigger deploy).',
-signInUp:'Sign in / Sign up',email:'Email',forgot:'Forgot your password?',sendReset:'Send link',resetSent:'If the email is registered, we sent you a link to reset your password.',newPass:'New password',newPassT:'Choose a new password',passChanged:'Password updated.',confirmSent:'We sent you an email to confirm your account. Open it and you will come back here signed in.',accountOk:'Done! You are signed in.',authErr:'Could not sign in. Check your email and password.',authOff:'Accounts are not available right now. You can continue as a guest.',myAccount:'My account',logout:'Sign out',loggedOut:'Signed out.',orEmail:'or with your email',pickNick:'Choose your nickname',pickNickS:'It will be your name at the tables and it is reserved: nobody else can use it. If you already played as a guest with that nickname, your games, ratings and catalogue entries will be linked to your account.',nickBad:'Use 2–20 letters, numbers, spaces, dots or dashes.',nickReserved:'That nickname belongs to a registered account. Sign in or pick another one.',needNick:'Choose your nickname first.',nickConflict:'That nickname matches another player in one of your events.',needLogin:'Sign in to do this.',inRankL:'Show me in the group ranking',inRankS:'Off: your past results are only visible to you (and to the host, to record tables).',delStats:'Delete my stats',delStatsS:'Your past results will become “Anonymous”, so other players’ tables and medals do not change. Your ratings become “Guest”. This cannot be undone.',delStatsDone:'Stats deleted.',delAcc:'Delete my account',delAccS:'Your results are anonymised, your seats at future events are freed, the games you added are removed and your account (email and password) and nickname are deleted. This cannot be undone.',delAccDone:'Account deleted. Thanks for playing!',anon:'Anonymous',privatePlayer:'Private player',privT:'Privacy',privAccept:'I have read the privacy note',privReq:'To create an account, confirm you have read the privacy note.',regUsers:'Registered users',release:'Release nickname',releaseDone:'Nickname released.',noUsers:'No registered users yet.',guestCta:'Create an account to reserve your nickname, add your games and keep your stats (private, if you want).',statsPrivate:'Private',statsPublic:'In ranking',seatsN:'{n} seats',gamesN:'{n} games',confirmAct:'Yes, continue',priv1:'<b>What we store.</b> Your nickname, the tables you join, your points, ratings and comments, and the games you add. If you create an account, your email and password are handled by Netlify Identity: we never see your password.',priv2:'<b>Why.</b> Only to organise the game nights and compute the stats. No advertising, and data is never sold or shared; the only providers are the technical ones hosting the portal (Netlify).',priv3:'<b>Who sees it.</b> Nicknames at upcoming tables are visible to everyone. With an account, your past results only show in the ranking if you turn it on; otherwise they are private (only you and the host). Emails are never shown.',priv4:'<b>Your choices.</b> From “My account” you can leave the ranking, delete your stats (they are anonymised) or delete your account completely.',priv5:'<b>Without an account.</b> You can join with just a nickname. That data is stored as a guest and may appear in the ranking; ask the host to delete it whenever you like.',priv6:'<b>Where and how long.</b> Data is hosted on Netlify’s infrastructure and kept while the portal exists or until you delete it. On this device we store your language and guest nickname.',priv7:'<b>Contact.</b> For any question or request about your data, talk to the group host.'},
+bggT:'Search BoardGameGeek',bggPh:'Game name on BGG…',bggBtn:'Search',bggNone:'No results on BGG.',bggToken:'BGG search is not configured: the BGG_TOKEN variable is missing in Netlify.',bggBusy:'BGG is busy; try again in a few seconds.',bggErr:'Could not reach BGG.',bggFill:'Filled in from BoardGameGeek.',bggOpen:'View on BGG',bggCredit:'Data: BoardGameGeek',bggPick:'Pick a result to fill in the game',image:'Image (URL)',pass6:'At least 6 characters.',onlyMine:'Only my games',hostGames:'{x}’s games',hostGamesS:'The games the host brings. Request one and the host will set the table.',noHostGames:'The host has no games in the catalogue: showing all.',bringT:'Bring one of my games',bringS:'A new table is added with your game and, if you have no seat yet, you are seated there. It does not appear in the host list.',bring:'I’ll bring it',bringOk:'Table {n} created with your game.',bringLogin:'Sign in to bring your own games.',noMyGames:'You have no games to bring. Add them in the Games tab.',notHost:'Only the host’s games can be requested.',hostHint:'Pick a registered user (their games become the available ones) or type a name.',bringOwn:'I’ll bring my own',bringMine:'Or one you already have in the catalogue:',appearance:'Appearance',mDark:'Dark',mLight:'Light',mSystem:'System',desc:'Description',playTime:'Playing time',bggRating:'BGG rating',votes:'{n} votes',pollT:'Recommendation by player count (BGG votes)',pollBest:'Best',pollRec:'Recommended',pollNot:'Not recommended',more:'Show more',less:'Show less',syncT:'Sync with BGG',syncS:'Looks up every game on BoardGameGeek and fills in cover, description, players, playing time, rating, complexity and recommendation. Review the matches afterwards.',syncStart:'Sync pending',syncRun:'Syncing… {a} of {b}',syncDone:'Done. Review the matches (fix any wrong one by editing the game):',syncNone:'No match on BGG',unlink:'Unlink',resync:'Re-sync everything',syncWait:'BGG asks us to slow down: waiting a few seconds…',noPinSrv:'The server has no ADMIN_PIN set. Add it in Netlify and redeploy (Deploys → Trigger deploy).',
+signInUp:'Sign in / Sign up',email:'Email',forgot:'Forgot your password?',sendReset:'Send link',resetSent:'If the email is registered, we sent you a link to reset your password.',newPass:'New password',newPassT:'Choose a new password',passChanged:'Password updated.',confirmSent:'We sent you an email to confirm your account. Open it and you will come back here signed in.',accountOk:'Done! You are signed in.',authErr:'Could not sign in. Check your email and password.',authOff:'Accounts are not available right now. You can continue as a guest.',myAccount:'My account',logout:'Sign out',loggedOut:'Signed out.',orEmail:'or with your email',pickNick:'Choose your nickname',pickNickS:'It will be your name at the tables and it is reserved: nobody else can use it. If you already played as a guest with that nickname, your games, ratings and catalogue entries will be linked to your account.',nickBad:'Use 2–30 letters, numbers, spaces, dots or dashes.',nickReserved:'That nickname belongs to a registered account. Sign in or pick another one.',needNick:'Choose your nickname first.',nickConflict:'That nickname matches another player in one of your events.',needLogin:'Sign in to do this.',inRankL:'Show me in the group ranking',inRankS:'Off: your past results are only visible to you (and to the host, to record tables).',delStats:'Delete my stats',delStatsS:'Your past results will become “Anonymous”, so other players’ tables and medals do not change. Your ratings become “Guest”. This cannot be undone.',delStatsDone:'Stats deleted.',delAcc:'Delete my account',delAccS:'Your results are anonymised, your seats at future events are freed, the games you added are removed and your account (email and password) and nickname are deleted. This cannot be undone.',delAccDone:'Account deleted. Thanks for playing!',anon:'Anonymous',privatePlayer:'Private player',privT:'Privacy',privAccept:'I have read the privacy note',privReq:'To create an account, confirm you have read the privacy note.',regUsers:'Registered users',release:'Release nickname',releaseDone:'Nickname released.',noUsers:'No registered users yet.',guestCta:'Create an account to reserve your nickname, add your games and keep your stats (private, if you want).',statsPrivate:'Private',statsPublic:'In ranking',seatsN:'{n} seats',gamesN:'{n} games',confirmAct:'Yes, continue',priv1:'<b>What we store.</b> Your nickname, the tables you join, your points, ratings and comments, and the games you add. If you create an account, your email and password are handled by Netlify Identity: we never see your password.',priv2:'<b>Why.</b> Only to organise the game nights and compute the stats. No advertising, and data is never sold or shared; the only providers are the technical ones hosting the portal (Netlify).',priv3:'<b>Who sees it.</b> Nicknames at upcoming tables are visible to everyone. With an account, your past results only show in the ranking if you turn it on; otherwise they are private (only you and the host). Emails are never shown.',priv4:'<b>Your choices.</b> From “My account” you can leave the ranking, delete your stats (they are anonymised) or delete your account completely.',priv5:'<b>Without an account.</b> You can join with just a nickname. That data is stored as a guest and may appear in the ranking; ask the host to delete it whenever you like.',priv6:'<b>Where and how long.</b> Data is hosted on Netlify’s infrastructure and kept while the portal exists or until you delete it. On this device we store your language and guest nickname.',priv7:'<b>Contact.</b> For any question or request about your data, talk to the group host.'},
 pl:{brand:'International BoardGames',tagline:'Wrocław · wieczory planszówkowe',events:'Spotkania',games:'Gry',places:'Miejsca',ranking:'Ranking',add:'Dodaj',export:'Eksport',settings:'Ustawienia',portal:'Portal i motywy',theme:'Motyw',admin:'Admin',guest:'Gość',member:'Członek',signIn:'Zaloguj',signOut:'Wyloguj',nick:'Imię lub pseudonim',nickPh:'np. Fedora',nickSaved:'Pseudonim zapisany.',save:'Zapisz',cancel:'Anuluj',close:'Zamknij',del:'Usuń',edit:'Edytuj',undo:'Cofnij',restored:'Przywrócono.',saved:'Zmiany zapisane.',search:'Szukaj',all:'Wszystkie',owner:'Właściciel',players:'Gracze',complexity:'Złożoność',notes:'Notatki',seats:'Miejsca',full:'Pełny',pending:'Oczekuje',date:'Data',plays:'Rozgrywki',confirm:'Potwierdź',copied:'Skopiowano.',invite:'Kopiuj zaproszenie',inviteMsg:'Wieczór gier: {url} — otwórz i kliknij DOŁĄCZ.',privacy:'Nigdy nie pokazujemy e-maili ani telefonów: tylko pseudonimy.',hi:'Cześć, {x}!',language:'Język',
 eventsS:'Stoły, gry i miejsca na najbliższy wieczór. Dołącz podając imię i wybierając stół.',upcoming:'Nadchodzące',past:'Minione',today:'Dziś!',tomorrow:'Jutro',inD:'Za {n} dni',agoD:'{n} dni temu',next:'Najbliższy wieczór',noEv:'Brak pasujących spotkań.',noEvAll:'Brak spotkań. Utwórz pierwsze.',join:'DOŁĄCZ',joinT:'Dołącz do spotkania',joinS:'Wystarczy imię lub pseudonim i wybór stołu.',pickTable:'Wybierz stół',table:'Stół {n}',openTable:'Otwarty stół · wybierz grę',noFree:'Brak wolnych miejsc',joined:'Jesteś w grze, {x}! Stół {n}.',leave:'Opuść stół',nameReq:'Wpisz imię lub pseudonim.',tableReq:'Wybierz stół.',already:'Jesteś już przy stole {n}.',seatsOf:'{a}/{b} miejsc',organizer:'Prowadzi',venue:'Miejsce',map:'Mapa',tables:'Stoły',addTable:'Dodaj stół',delTable:'Usuń stół',editEv:'Edytuj spotkanie',newEv:'Nowe spotkanie',dupEv:'Duplikuj (+7 dni)',delEv:'Usuń spotkanie',evDeleted:'Spotkanie usunięte.',evSaved:'Spotkanie zapisane.',dupDone:'Spotkanie zduplikowane na {d}.',tableSaved:'Stół zaktualizowany.',removed:'{x} opuszcza stół {n}.',requests:'Prośby',request:'Poproś o grę',reqT:'Poproś o grę',reqS:'Wybierz dostępną grę, której nie ma jeszcze na tym spotkaniu. Organizator zatwierdzi i przygotuje stół.',reqNote:'Komentarz dla organizatora (opcjonalnie)',reqSent:'Prośba wysłana. Organizator ją sprawdzi.',approve:'Zatwierdź',decline:'Odrzuć',newTable:'Nowy stół',emptyT:'Stół {n} (wolny)',approvedMsg:'Stół {n} · {g} gotowy dla {x}.',declinedMsg:'Prośba odrzucona.',avail:'Dostępne gry',availS:'Katalog grupy. Gry spoza spotkania można zamówić.',needsData:'Brak danych',results:'Wyniki',recordRes:'Zapisz wyniki',resT:'Wyniki stołu',resS:'Punkty i oceny graczy. Medale liczą się same.',points:'Punkty',rating:'Ocena',saveRes:'Zapisz wyniki',resSaved:'Wyniki zapisane. Ranking zaktualizowany.',rules:'Tłumaczy zasady',noPlayers:'Nikt się jeszcze nie zapisał.',rateG:'Oceń gry',rateS:'Każdy może oceniać i komentować, nawet bez konta. Goście pojawiają się jako Guest.',yourRate:'Twoja ocena',commentPh:'Jak wrażenia? (opcjonalnie)',send:'Wyślij',rateOk:'Dzięki za ocenę!',needStars:'Wybierz od 1 do 5 gwiazdek.',noComments:'Brak komentarzy.',finished:'Zakończone',seatsLeft:'{n} wolnych',teams:'2 drużyny',anyPlayers:'4+ graczy',startTime:'Start',endTime:'Koniec',evTheme:'Motyw spotkania',noTheme:'— Bez motywu —',
 gamesS:'Katalog grupy: kto przynosi, gracze i złożoność. Z kontem dodasz własne gry.',addG:'Dodaj grę',editG:'Edytuj grę',gName:'Nazwa gry',minP:'Min. graczy',maxP:'Maks. graczy',isTeams:'Gra drużynowa',cxF:'Złożoność (1–5)',ownerF:'Właściciel: wszyscy',playersF:'Gracze: wszyscy',cxF2:'Złożoność: wszystkie',cxL:'Lekka (<2)',cxM:'Średnia (2–3)',cxH:'Wysoka (>3)',sortMine:'Moja kolejność',sortAZ:'Nazwa A–Z',sortZA:'Nazwa Z–A',sortCx:'Złożoność ↑',sortCxD:'Złożoność ↓',sortPlayed:'Najczęściej grane',sortNew:'Ostatnio dodane',views:'Widoki',viewsT:'Zapisane widoki',noViews:'Brak widoków.',viewName:'Nazwa widoku…',viewSaved:'Widok „{x}” zapisany.',viewApplied:'Widok „{x}” zastosowany.',viewDel:'Widok usunięty.',selectAll:'Zaznacz wszystkie',grid:'Karty',list:'Tabela',showing:'{a} z {b}',nothing:'Nic tu nie ma',noMatch:'Żadna gra nie pasuje do filtrów.',clearF:'Wyczyść filtry',selected:'Zaznaczono: {n}',bulkOwner:'Zmień właściciela',gDeleted:'Usunięto {n} gier.',gAdded:'„{x}” dodano do katalogu.',drag:'Przeciągnij, aby zmienić kolejność',played:'{n} rozgrywek',inEvN:'Na {n} spotkaniach',needsDataD:'Brak liczby graczy lub złożoności. Uzupełnij (lub wyszukaj w BoardGameGeek), aby przypisać grę do stołu.',source:'Pochodzenie',fromExcel:'Excel grupy',manual:'Dodane ręcznie',
@@ -502,8 +611,8 @@ portalT:'Portal i motywy',branding:'Marka',portalName:'Nazwa portalu',welcome:'P
 thClassic:'Klasyczny',thXmas:'Boże Narodzenie',thHall:'Halloween',thEaster:'Wielkanoc',thNYE:'Sylwester',thSummer:'Lato',thAutumn:'Jesień',thSpring:'Wiosna',thHorror:'Horror',thAdv:'Przygoda',thScifi:'Sci-Fi',bnXmas:'Nadszedł czas świąt!',bnHall:'Nadchodzi noc strachów…',bnEaster:'Wesołych Świąt!',bnNYE:'Odliczanie do Sylwestra!',bnSummer:'Letnie wieczory gier!',bnAutumn:'Jesień: przytulne stoły.',bnSpring:'Wiosna przyszła!',bnHorror:'Wejdź, jeśli się odważysz…',bnAdv:'Zaczyna się przygoda!',bnScifi:'Systemy online. Witaj na pokładzie.',
 setT:'Ustawienia',access:'Dostęp admina',pin:'PIN admina',pinSave:'Zapisz PIN',pinSaved:'PIN zaktualizowany.',adminLogin:'Wejdź jako admin',adminOn:'Tryb admina włączony.',adminOnly:'Tylko admin może to zrobić.',wrongPin:'Zły PIN.',fb:'Baza danych · Firebase',fbS:'Wklej firebaseConfig projektu i włącz Firestore. Bez tego wszystko zapisuje się w przeglądarce.',fbOn:'Połączono',fbOff:'Tryb lokalny',fbConnect:'Połącz',fbSync:'Synchronizuj',fbOut:'Rozłącz',fbOk:'Firebase połączony i zsynchronizowany.',fbFail:'Nie udało się połączyć. Zostajemy lokalnie.',fbBad:'Nieprawidłowy JSON.',fbPull:'Pobrano dane z chmury.',fbPush:'Wysłano dane do chmury.',deploy:'Publikacja portalu',dep1:'1 · Wgraj ten plik jako index.html do repozytorium',dep2:'2 · GitHub → Settings → Pages lub przeciągnij do Netlify Drop',dep3:'3 · Udostępnij link: ludzie klikają DOŁĄCZ',data:'Dane',reset:'Reset danych',resetT:'Zresetować?',resetS:'Wrócisz do danych z Excela (gry, miejsca i trzy wieczory maja 2024) oraz nadchodzących sesji. Można cofnąć.',resetDone:'Dane przywrócone z Excela.',exported:'Pobrano plik ze spotkaniami, stołami, grami i rankingiem.',exportCsv:'Pobrano CSV (Excel niedostępny offline).',acc:'Konto (opcjonalnie)',accS:'Dołącz bez konta: tylko pseudonim. Konto zachowuje historię między urządzeniami.',pass:'Hasło',login:'Zaloguj',register:'Utwórz konto',google:'Kontynuuj z Google',googleOff:'Google działa po połączeniu Firebase.',wrongLogin:'Zły pseudonim lub hasło.',nickTaken:'Ten pseudonim istnieje.',nickShort:'Pseudonim: 2–20 znaków.',passShort:'Min. 4 znaki.',
 thBI:'Boehringer Ingelheim',bnBI:'Wieczór gier BI! Przyprowadź współpracowników.',loading:'Ładowanie danych…',offline:'Brak połączenia z serwerem.',offlineS:'Sprawdź połączenie. Ponawiamy automatycznie.',retry:'Ponów',errGeneric:'Coś poszło nie tak. Spróbuj ponownie.',errPast:'To spotkanie już się odbyło.',errForbidden:'Nie masz uprawnień.',noToken:'Zapisałeś się z innego urządzenia: wypisz się stamtąd lub poproś organizatora.',youHere:'Jesteś przy tym stole',pinEnv:'PIN ustawia się w Netlify → Project configuration → Environment variables → ADMIN_PIN.',reqDup:'Już prosiłeś o tę grę.',inEvent:'Ta gra jest już na spotkaniu.',dbT:'Baza danych · Netlify Database',dbOn:'Online',dbOff:'Offline',dbS:'Wszyscy widzą te same dane, a zmiany zapisują się od razu na serwerze.',guestStats:'Wpisz pseudonim, aby zobaczyć tu swoje statystyki.',
-bggT:'Szukaj w BoardGameGeek',bggPh:'Nazwa gry w BGG…',bggBtn:'Szukaj',bggNone:'Brak wyników w BGG.',bggToken:'Wyszukiwanie BGG nie jest skonfigurowane: brak zmiennej BGG_TOKEN w Netlify.',bggBusy:'BGG jest przeciążone; spróbuj za chwilę.',bggErr:'Nie udało się połączyć z BGG.',bggFill:'Uzupełniono z BoardGameGeek.',bggOpen:'Zobacz w BGG',bggCredit:'Dane: BoardGameGeek',bggPick:'Wybierz wynik, aby uzupełnić kartę',image:'Obraz (URL)',pass6:'Min. 6 znaków.',onlyMine:'Tylko moje gry',hostGames:'Gry: {x}',hostGamesS:'Gry, które przynosi gospodarz. Poproś o jedną, a gospodarz przygotuje stół.',noHostGames:'Gospodarz nie ma gier w katalogu: pokazujemy wszystkie.',bringT:'Przynieś jedną z moich gier',bringS:'Powstanie nowy stół z twoją grą, a jeśli nie masz jeszcze miejsca, usiądziesz przy nim. Nie pojawi się na liście gospodarza.',bring:'Przyniosę',bringOk:'Utworzono stół {n} z twoją grą.',bringLogin:'Zaloguj się, aby przynieść własne gry.',noMyGames:'Nie masz gier do przyniesienia. Dodaj je w zakładce Gry.',notHost:'Można prosić tylko o gry gospodarza.',hostHint:'Wybierz zarejestrowanego użytkownika (jego gry będą dostępne) lub wpisz imię.',bringOwn:'Przyniosę swoją',bringMine:'Albo jedną z tych, które masz już w katalogu:',appearance:'Wygląd',mDark:'Ciemny',mLight:'Jasny',mSystem:'Systemowy',noPinSrv:'Serwer nie ma ustawionego ADMIN_PIN. Dodaj go w Netlify i wdróż ponownie (Deploys → Trigger deploy).',
-signInUp:'Zaloguj / Zarejestruj',email:'E-mail',forgot:'Nie pamiętasz hasła?',sendReset:'Wyślij link',resetSent:'Jeśli e-mail jest zarejestrowany, wysłaliśmy link do zmiany hasła.',newPass:'Nowe hasło',newPassT:'Ustaw nowe hasło',passChanged:'Hasło zaktualizowane.',confirmSent:'Wysłaliśmy e-mail z potwierdzeniem konta. Otwórz go, a wrócisz tu zalogowany.',accountOk:'Gotowe! Jesteś zalogowany.',authErr:'Nie udało się zalogować. Sprawdź e-mail i hasło.',authOff:'Konta są teraz niedostępne. Możesz kontynuować jako gość.',myAccount:'Moje konto',logout:'Wyloguj',loggedOut:'Wylogowano.',orEmail:'lub e-mailem',pickNick:'Wybierz pseudonim',pickNickS:'Będzie twoją nazwą przy stołach i zostanie zarezerwowany: nikt inny go nie użyje. Jeśli grałeś już jako gość pod tym pseudonimem, twoje rozgrywki, oceny i gry zostaną połączone z kontem.',nickBad:'Użyj 2–20 liter, cyfr, spacji, kropek lub myślników.',nickReserved:'Ten pseudonim należy do zarejestrowanego konta. Zaloguj się lub wybierz inny.',needNick:'Najpierw wybierz pseudonim.',nickConflict:'Ten pseudonim pokrywa się z innym graczem na jednym z twoich spotkań.',needLogin:'Zaloguj się, aby to zrobić.',inRankL:'Pokaż mnie w rankingu grupy',inRankS:'Wyłączone: twoje minione wyniki widzisz tylko ty (i organizator, żeby zapisać stoły).',delStats:'Usuń moje statystyki',delStatsS:'Twoje minione wyniki staną się „Anonimowe”, więc stoły i medale innych się nie zmienią. Twoje oceny staną się „Guest”. Tego nie można cofnąć.',delStatsDone:'Statystyki usunięte.',delAcc:'Usuń moje konto',delAccS:'Wyniki zostaną zanonimizowane, miejsca na przyszłych spotkaniach zwolnione, dodane gry usunięte, a konto (e-mail i hasło) i pseudonim skasowane. Tego nie można cofnąć.',delAccDone:'Konto usunięte. Dzięki za wspólne granie!',anon:'Anonim',privatePlayer:'Gracz prywatny',privT:'Prywatność',privAccept:'Przeczytałem informację o prywatności',privReq:'Aby utworzyć konto, potwierdź, że przeczytałeś informację o prywatności.',regUsers:'Zarejestrowani użytkownicy',release:'Zwolnij pseudonim',releaseDone:'Pseudonim zwolniony.',noUsers:'Brak zarejestrowanych użytkowników.',guestCta:'Załóż konto, aby zarezerwować pseudonim, dodawać swoje gry i zachować statystyki (prywatne, jeśli chcesz).',statsPrivate:'Prywatne',statsPublic:'W rankingu',seatsN:'{n} miejsc',gamesN:'{n} gier',confirmAct:'Tak, kontynuuj',priv1:'<b>Co przechowujemy.</b> Twój pseudonim, stoły, do których dołączasz, punkty, oceny i komentarze oraz dodane gry. Jeśli założysz konto, e-mailem i hasłem zarządza Netlify Identity: nigdy nie widzimy twojego hasła.',priv2:'<b>Po co.</b> Wyłącznie do organizacji wieczorów gier i liczenia statystyk. Bez reklam; dane nie są sprzedawane ani udostępniane. Jedynym dostawcą jest hosting portalu (Netlify).',priv3:'<b>Kto to widzi.</b> Pseudonimy przy stołach nadchodzących spotkań widzą wszyscy. Z kontem twoje minione wyniki są w rankingu tylko, jeśli to włączysz; inaczej są prywatne (tylko ty i organizator). E-maile nigdy nie są pokazywane.',priv4:'<b>Twoje wybory.</b> W „Moje konto” możesz wyjść z rankingu, usunąć statystyki (zostaną zanonimizowane) lub całkowicie usunąć konto.',priv5:'<b>Bez konta.</b> Możesz dołączyć tylko z pseudonimem. Te dane są zapisywane jako gość i mogą pojawić się w rankingu; poproś organizatora o ich usunięcie, kiedy chcesz.',priv6:'<b>Gdzie i jak długo.</b> Dane są przechowywane w infrastrukturze Netlify, dopóki istnieje portal lub dopóki ich nie usuniesz. Na tym urządzeniu zapisujemy język i pseudonim gościa.',priv7:'<b>Kontakt.</b> W sprawie danych porozmawiaj z organizatorem grupy.'}};
+bggT:'Szukaj w BoardGameGeek',bggPh:'Nazwa gry w BGG…',bggBtn:'Szukaj',bggNone:'Brak wyników w BGG.',bggToken:'Wyszukiwanie BGG nie jest skonfigurowane: brak zmiennej BGG_TOKEN w Netlify.',bggBusy:'BGG jest przeciążone; spróbuj za chwilę.',bggErr:'Nie udało się połączyć z BGG.',bggFill:'Uzupełniono z BoardGameGeek.',bggOpen:'Zobacz w BGG',bggCredit:'Dane: BoardGameGeek',bggPick:'Wybierz wynik, aby uzupełnić kartę',image:'Obraz (URL)',pass6:'Min. 6 znaków.',onlyMine:'Tylko moje gry',hostGames:'Gry: {x}',hostGamesS:'Gry, które przynosi gospodarz. Poproś o jedną, a gospodarz przygotuje stół.',noHostGames:'Gospodarz nie ma gier w katalogu: pokazujemy wszystkie.',bringT:'Przynieś jedną z moich gier',bringS:'Powstanie nowy stół z twoją grą, a jeśli nie masz jeszcze miejsca, usiądziesz przy nim. Nie pojawi się na liście gospodarza.',bring:'Przyniosę',bringOk:'Utworzono stół {n} z twoją grą.',bringLogin:'Zaloguj się, aby przynieść własne gry.',noMyGames:'Nie masz gier do przyniesienia. Dodaj je w zakładce Gry.',notHost:'Można prosić tylko o gry gospodarza.',hostHint:'Wybierz zarejestrowanego użytkownika (jego gry będą dostępne) lub wpisz imię.',bringOwn:'Przyniosę swoją',bringMine:'Albo jedną z tych, które masz już w katalogu:',appearance:'Wygląd',mDark:'Ciemny',mLight:'Jasny',mSystem:'Systemowy',desc:'Opis',playTime:'Czas gry',bggRating:'Ocena BGG',votes:'{n} głosów',pollT:'Rekomendacja wg liczby graczy (głosy BGG)',pollBest:'Najlepiej',pollRec:'Polecane',pollNot:'Niepolecane',more:'Pokaż więcej',less:'Pokaż mniej',syncT:'Synchronizuj z BGG',syncS:'Wyszukuje każdą grę w BoardGameGeek i uzupełnia okładkę, opis, graczy, czas gry, ocenę, złożoność i rekomendację. Sprawdź dopasowania na końcu.',syncStart:'Synchronizuj brakujące',syncRun:'Synchronizacja… {a} z {b}',syncDone:'Gotowe. Sprawdź dopasowania (popraw błędne, edytując grę):',syncNone:'Brak dopasowania w BGG',unlink:'Odłącz',resync:'Synchronizuj wszystko ponownie',syncWait:'BGG prosi o wolniejsze tempo: czekamy kilka sekund…',noPinSrv:'Serwer nie ma ustawionego ADMIN_PIN. Dodaj go w Netlify i wdróż ponownie (Deploys → Trigger deploy).',
+signInUp:'Zaloguj / Zarejestruj',email:'E-mail',forgot:'Nie pamiętasz hasła?',sendReset:'Wyślij link',resetSent:'Jeśli e-mail jest zarejestrowany, wysłaliśmy link do zmiany hasła.',newPass:'Nowe hasło',newPassT:'Ustaw nowe hasło',passChanged:'Hasło zaktualizowane.',confirmSent:'Wysłaliśmy e-mail z potwierdzeniem konta. Otwórz go, a wrócisz tu zalogowany.',accountOk:'Gotowe! Jesteś zalogowany.',authErr:'Nie udało się zalogować. Sprawdź e-mail i hasło.',authOff:'Konta są teraz niedostępne. Możesz kontynuować jako gość.',myAccount:'Moje konto',logout:'Wyloguj',loggedOut:'Wylogowano.',orEmail:'lub e-mailem',pickNick:'Wybierz pseudonim',pickNickS:'Będzie twoją nazwą przy stołach i zostanie zarezerwowany: nikt inny go nie użyje. Jeśli grałeś już jako gość pod tym pseudonimem, twoje rozgrywki, oceny i gry zostaną połączone z kontem.',nickBad:'Użyj 2–30 liter, cyfr, spacji, kropek lub myślników.',nickReserved:'Ten pseudonim należy do zarejestrowanego konta. Zaloguj się lub wybierz inny.',needNick:'Najpierw wybierz pseudonim.',nickConflict:'Ten pseudonim pokrywa się z innym graczem na jednym z twoich spotkań.',needLogin:'Zaloguj się, aby to zrobić.',inRankL:'Pokaż mnie w rankingu grupy',inRankS:'Wyłączone: twoje minione wyniki widzisz tylko ty (i organizator, żeby zapisać stoły).',delStats:'Usuń moje statystyki',delStatsS:'Twoje minione wyniki staną się „Anonimowe”, więc stoły i medale innych się nie zmienią. Twoje oceny staną się „Guest”. Tego nie można cofnąć.',delStatsDone:'Statystyki usunięte.',delAcc:'Usuń moje konto',delAccS:'Wyniki zostaną zanonimizowane, miejsca na przyszłych spotkaniach zwolnione, dodane gry usunięte, a konto (e-mail i hasło) i pseudonim skasowane. Tego nie można cofnąć.',delAccDone:'Konto usunięte. Dzięki za wspólne granie!',anon:'Anonim',privatePlayer:'Gracz prywatny',privT:'Prywatność',privAccept:'Przeczytałem informację o prywatności',privReq:'Aby utworzyć konto, potwierdź, że przeczytałeś informację o prywatności.',regUsers:'Zarejestrowani użytkownicy',release:'Zwolnij pseudonim',releaseDone:'Pseudonim zwolniony.',noUsers:'Brak zarejestrowanych użytkowników.',guestCta:'Załóż konto, aby zarezerwować pseudonim, dodawać swoje gry i zachować statystyki (prywatne, jeśli chcesz).',statsPrivate:'Prywatne',statsPublic:'W rankingu',seatsN:'{n} miejsc',gamesN:'{n} gier',confirmAct:'Tak, kontynuuj',priv1:'<b>Co przechowujemy.</b> Twój pseudonim, stoły, do których dołączasz, punkty, oceny i komentarze oraz dodane gry. Jeśli założysz konto, e-mailem i hasłem zarządza Netlify Identity: nigdy nie widzimy twojego hasła.',priv2:'<b>Po co.</b> Wyłącznie do organizacji wieczorów gier i liczenia statystyk. Bez reklam; dane nie są sprzedawane ani udostępniane. Jedynym dostawcą jest hosting portalu (Netlify).',priv3:'<b>Kto to widzi.</b> Pseudonimy przy stołach nadchodzących spotkań widzą wszyscy. Z kontem twoje minione wyniki są w rankingu tylko, jeśli to włączysz; inaczej są prywatne (tylko ty i organizator). E-maile nigdy nie są pokazywane.',priv4:'<b>Twoje wybory.</b> W „Moje konto” możesz wyjść z rankingu, usunąć statystyki (zostaną zanonimizowane) lub całkowicie usunąć konto.',priv5:'<b>Bez konta.</b> Możesz dołączyć tylko z pseudonimem. Te dane są zapisywane jako gość i mogą pojawić się w rankingu; poproś organizatora o ich usunięcie, kiedy chcesz.',priv6:'<b>Gdzie i jak długo.</b> Dane są przechowywane w infrastrukturze Netlify, dopóki istnieje portal lub dopóki ich nie usuniesz. Na tym urządzeniu zapisujemy język i pseudonim gościa.',priv7:'<b>Kontakt.</b> W sprawie danych porozmawiaj z organizatorem grupy.'}};
 var LANG='es',PREFMODE='system',MODE='dark';
 function t(k,v){var s=(DICT[LANG]&&DICT[LANG][k])||DICT.es[k]||k;if(v)for(var key in v)s=s.split('{'+key+'}').join(v[key]);return s;}
 
@@ -617,7 +726,10 @@ function savePrefs(){lsSet(LSP,{lang:LANG,mode:PREFMODE});}
 function resolveMode(){return PREFMODE==='system'?(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):PREFMODE;}
 function lum(h){var n=parseInt(h.slice(1),16);return [n>>16&255,n>>8&255,n&255].map(function(v){v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4);}).reduce(function(a,v,i){return a+v*[.2126,.7152,.0722][i];},0);}
 /* Color de texto legible: en modo claro oscurece el color del tema hasta tener contraste suficiente sobre blanco. */
-function tc(h){if(MODE!=='light'||!/^#[0-9a-f]{6}$/i.test(h))return h;var c=h,i=0;while(lum(c)>.16&&i<12){c=shade(c,.12);i++;}return c;}
+function tc(h){if(!/^#[0-9a-f]{6}$/i.test(h))return h;return MODE==='light'?darkTo(h,.14):lightTo(h,.3);}
+function tint(h,f){var n=parseInt(h.slice(1),16);return '#'+[n>>16&255,n>>8&255,n&255].map(function(v){return ('0'+Math.round(v+(255-v)*f).toString(16)).slice(-2);}).join('');}
+function lightTo(h,t){var c=h,i=0;while(lum(c)<t&&i<30){c=tint(c,.08);i++;}return c;}
+function darkTo(h,t){var c=h,i=0;while(lum(c)>t&&i<30){c=shade(c,.06);i++;}return c;}
 function shade(h,f){var n=parseInt(h.slice(1),16),r=n>>16&255,g=n>>8&255,b=n&255;
 return '#'+[r,g,b].map(function(v){return ('0'+Math.round(v*(1-f)).toString(16)).slice(-2);}).join('');}
 function saveSes(){lsSet(LSSES,SES);}
@@ -657,7 +769,7 @@ function EV(id){for(var i=0;i<DB.events.length;i++)if(DB.events[i].id===id)retur
 function gName(tb){if(!tb.gameId)return '';var g=G(tb.gameId);return g?g.name:'';}
 function seats(tb){return tb.max||4;}
 function freeSeats(tb){return Math.max(0,seats(tb)-tb.players.length);}
-function cxColor(c){return c==null?'#6f6791':c<2?'#a3e635':c<3?'#34d399':c<3.7?'#fbbf24':'#fb7185';}
+function cxColor(c){var L=MODE==='light';return c==null?(L?'#655e80':'#9a95ad'):c<2?(L?'#3d6b12':'#b5e07a'):c<3?(L?'#0b6b4f':'#7fdcb5'):c<3.7?(L?'#94520a':'#f3c96a'):(L?'#b3264a':'#f7a3b4');}
 function cxLabel(c){return c==null?'—':String(Math.round(c*100)/100);}
 function pLabel(g){return g.teams?t('teams'):g.min==null?'—':(g.min===4&&g.max>=12)?t('anyPlayers'):g.min+'–'+(g.max||g.min);}
 function evGameIds(e){return e.tables.map(function(x){return x.gameId;}).filter(Boolean);}
@@ -759,14 +871,21 @@ var cs=document.querySelector('meta[name=color-scheme]');if(cs)cs.setAttribute('
 st.setProperty('--A',L?(lum(x.a)>.35?shade(x.a,.3):shade(x.a,.08)):x.a);st.setProperty('--B',L?shade(x.b,.1):x.b);st.setProperty('--C',L?tc(x.c):x.c);
 st.setProperty('--As',hexA(x.a,.14));st.setProperty('--Ab',hexA(x.a,.45));st.setProperty('--glow',hexA(x.a,.38));
 st.setProperty('--aur1',hexA(x.a,L?.28:.45));st.setProperty('--aur2',hexA(x.c,L?.2:.3));st.setProperty('--aur3',hexA(x.b,L?.18:.26));
-st.setProperty('--bg',L?(x.lbg||'#f5f3fb'):x.bg);st.setProperty('--onA',x.on2||'#fff');st.setProperty('--grid',hexA(x.a,.06));
+st.setProperty('--bg',L?(x.lbg||'#f5f3fb'):x.bg);
+/* Botón principal: texto blanco sobre fondo oscurecido (≥4,5:1) o texto oscuro sobre acento muy luminoso */
+var bA,bB,on;
+if(!L&&lum(x.a)>.4){bA=x.a;bB=lum(x.c)>.4?x.c:x.a;on='#05140e';}
+else{bA=darkTo(x.a,.17);bB=darkTo(x.b,.17);on='#ffffff';}
+st.setProperty('--btnA',bA);st.setProperty('--btnB',bB);st.setProperty('--onA',on);
+st.setProperty('--At',L?darkTo(x.a,.14):lightTo(x.a,.3));st.setProperty('--grid',hexA(x.a,.06));
 var mt=document.querySelector('meta[name=theme-color]');if(mt)mt.setAttribute('content',x.a);
 fxSet(x.fx);
 var chip=$('#themeChip');
 if(chip)chip.innerHTML=ic(x.i,'s')+'<span>'+esc(thName(curTheme))+'</span>'+(DB.portal.mode==='auto'?'<span style="font-size:9px;opacity:.7">AUTO</span>':'');
 }
+function cxPillOn(c){var m=MODE;MODE='dark';var r=cxPill(c);MODE=m;return r;}
 function cxPill(c){if(c==null)return '<span class="pill">'+ic('gauge','xs')+'—</span>';
-var col=cxColor(c);return '<span class="pill" style="color:'+col+';border-color:'+col+'55;background:'+col+'14">'+ic('gauge','xs')+cxLabel(c)+'</span>';}
+var col=cxColor(c);return '<span class="pill cxp" style="color:'+col+';border-color:'+col+'55;background:'+col+'14">'+ic('gauge','xs')+cxLabel(c)+'</span>';}
 function seatPips(tb){var n=seats(tb),f=tb.players.length,s='';
 for(var i=0;i<Math.min(n,12);i++)s+='<span class="seat" style="background:'+(i<f?'var(--A)':'var(--pip)')+'"></span>';
 return '<span class="seats" title="'+t('seatsOf',{a:f,b:n})+'">'+s+'</span>';}
@@ -780,7 +899,7 @@ if(d===1)return '<span class="pill warn">'+ic('clock','xs')+t('tomorrow')+'</spa
 if(d>1)return '<span class="pill warn">'+ic('clock','xs')+t('inD',{n:d})+'</span>';
 return '<span class="pill">'+t('agoD',{n:-d})+'</span>';}
 function thumb(name,cls){var p=pair(name);return '<span class="thumb '+(cls||'s36')+'" style="background:linear-gradient(135deg,'+p[0]+','+p[1]+')">'+esc(mono(name))+'</span>';}
-function fld(label,inner,req){return '<label class="fld"><span>'+label+(req?' <b style="color:var(--B)">*</b>':'')+'</span>'+inner+'</label>';}
+function fld(label,inner,req){return '<label class="fld"><span>'+label+(req?' <b style="color:var(--At)">*</b>':'')+'</span>'+inner+'</label>';}
 function starRow(cls,val){var s='<span style="display:inline-flex">';
 for(var v=1;v<=5;v++)s+='<button type="button" data-act="rate" data-cls="'+cls+'" data-v="'+v+'" class="'+cls+'" style="padding:2px;color:'+(v<=val?'#fbbf24':'rgba(255,255,255,.2)')+'" aria-label="'+v+'">'+ic('star','',true)+'</button>';
 return s+'</span>';}
@@ -788,7 +907,7 @@ function measureNav(){var h=$('#nav').offsetHeight||64;document.documentElement.
 function renderNav(){
 document.documentElement.lang=LANG;
 var nm=DB.portal.name||'International BoardGames',parts=nm.split(' ');
-$('#brandName').innerHTML=esc(parts[0])+' <span style="color:var(--B)">'+esc(parts.slice(1).join(' '))+'</span>';
+$('#brandName').innerHTML=esc(parts[0])+' <span style="color:var(--At)">'+esc(parts.slice(1).join(' '))+'</span>';
 $('#brandTag').textContent=t('tagline');
 var tabs=[['events','cal',DB.events.filter(function(e){return !isPast(e);}).length],['games','dice',DB.games.length],['places','pin',DB.places.length],['ranking','trophy',null]];
 $('#tabs').innerHTML=tabs.map(function(x){return '<button class="tab'+(UI.tab===x[0]?' on':'')+'" data-act="tab" data-tab="'+x[0]+'">'+ic(x[1],'s')+t(x[0])+(x[2]!=null?'<span class="tabc">'+x[2]+'</span>':'')+'</button>';}).join('');
@@ -991,13 +1110,14 @@ return '<article class="card lift reveal'+(ck?' sel':'')+'" data-gcard="'+g.id+'
 (isAdmin()?'<button class="selbox tl'+(ck?' ck':'')+'" data-act="gsel" data-id="'+g.id+'" aria-label="'+t('selectAll')+'">'+ic('check','xs')+'</button>':'')+
 (drag?'<span class="bl" title="'+t('drag')+'">'+ic('grip','s')+'</span>':'')+
 (isAdmin()||g.mine?'<span class="tr"><button class="ib sm hoveronly" data-act="g-edit" data-id="'+g.id+'" title="'+t('edit')+'">'+ic('pencil','xs')+'</button></span>':'')+
-'<span class="br">'+cxPill(g.cx)+'</span></div>'+
+'<span class="br">'+cxPillOn(g.cx)+'</span></div>'+
 '<button class="gbody" data-act="game" data-id="'+g.id+'"><h3 class="gname clamp2">'+esc(g.name)+'</h3>'+
 '<div class="row wrapf" style="margin-top:7px"><span class="pill">'+ic('user','xs')+esc(g.owner||'—')+'</span><span class="pill">'+ic('users','xs')+pLabel(g)+'</span></div>'+
 '<div class="row t-xs t-dim" style="margin-top:8px">'+(g.member?'<span class="tag tag-n">'+ic('user','xs')+'</span>':'')+
 (g.min==null?'<span class="tag tag-w">'+t('needsData').toUpperCase()+'</span>':'')+
+(g.playMin||g.playMax?'<span class="row">'+ic('clock','xs')+playTime(g.playMin,g.playMax)+'</span>':'')+
 '<span class="ml mono">'+t('played',{n:plays})+'</span>'+
-(rt!=null?'<span class="row" style="color:#fcd34d">'+ic('star','xs',true)+rt.toFixed(1)+'</span>':'')+'</div></button></article>';}
+(rt!=null?'<span class="row" style="color:#fcd34d">'+ic('star','xs',true)+rt.toFixed(1)+'</span>':g.rating?'<span class="row" title="BGG">'+ic('star','xs',true)+g.rating.toFixed(1)+'</span>':'')+'</div></button></article>';}
 function gamesPage(){
 var l=gFiltered(),f=UI.gm,owners=uniq(DB.games.map(function(g){return g.owner||'—';})).sort();
 var sorts=['sortMine','sortAZ','sortZA','sortCx','sortCxD','sortPlayed','sortNew'];
@@ -1013,6 +1133,7 @@ return '<div class="evhead reveal"><div><div class="row wrapf"><span class="hico
 '</div>'+
 '<p class="t-sm t-mut" style="margin-top:6px;max-width:640px">'+t('gamesS')+'</p></div>'+
 '<div class="row"><span class="t-xs t-dim">'+t('showing',{a:l.length,b:DB.games.length})+'</span>'+
+(isAdmin()?'<button class="btn btn-g" data-act="bgg-sync-open">'+ic('globe','s')+t('syncT')+'</button>':'')+
 '<button class="btn btn-p" data-act="g-new">'+ic('plus','s')+t('addG')+'</button></div></div>'+
 '<div class="glass toolbar reveal"><div class="search">'+ic('search','s')+'<input id="gq" class="in" value="'+esc(f.q)+'" placeholder="'+t('search')+'…"></div>'+
 '<select class="flt" data-role="gowner"><option value="">'+t('ownerF')+'</option>'+owners.map(function(o){return '<option value="'+esc(o)+'"'+(f.owner===o?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'</select>'+
@@ -1046,11 +1167,11 @@ var head='<div class="rkhead"><span style="width:28px">'+t('pos')+'</span><span 
 '<span class="rknum">'+t('sessions')+'</span><span class="rknum">'+t('wins')+'</span><span class="rknum">'+t('podiums')+'</span><span class="rknum">'+t('points')+'</span><span style="width:64px;text-align:right">'+t('league')+'</span></div>';
 var rows=r.map(function(x,i){
 var md=i===0?'#fbbf24':i===1?'#cbd5e1':i===2?'#fb923c':null,isMe=me&&nrm(me.name)===nrm(x.name);
-return '<div class="rkrow'+(isMe?' me':'')+'"><span class="rkpos" style="'+(md?'background:'+md+'22;color:'+md:'')+'">'+(i+1)+'</span>'+
+return '<div class="rkrow'+(isMe?' me':'')+'"><span class="rkpos" style="'+(md?'background:'+md+'22;color:'+tc(md):'')+'">'+(i+1)+'</span>'+
 '<span class="row grow"><span class="avatar" style="background:'+avc(x.name)+'">'+esc(x.name.charAt(0).toUpperCase())+'</span><b class="t-sm trunc" style="font-weight:500">'+esc(x.name)+'</b></span>'+
 '<span class="rknum">'+x.sessions+'</span><span class="rknum" style="color:#fcd34d">'+x.wins+'</span>'+
 '<span class="rknum" style="color:#67e8f9">'+x.pod+'</span><span class="rknum">'+x.pts+'</span>'+
-'<span style="width:64px;text-align:right"><b class="mono" style="color:var(--B)">'+x.league+'</b><i class="rkbar" style="width:'+Math.round(x.league/max*100)+'%"></i></span></div>';}).join('');
+'<span style="width:64px;text-align:right"><b class="mono" style="color:var(--At)">'+x.league+'</b><i class="rkbar" style="width:'+Math.round(x.league/max*100)+'%"></i></span></div>';}).join('');
 var acc=DB.me&&DB.me.nick?DB.me:null;
 var tiles=acc?statTiles(myStats())+
 '<div class="row" style="justify-content:space-between;margin-top:12px"><span class="t-xs t-mut">'+t('inRankL')+'</span><button class="tgl'+(acc.inRanking?' on':'')+'" data-act="me-rank"></button></div>'+
@@ -1075,7 +1196,7 @@ e=EV(c.ev);if(!e)return '';p=PL(e.placeId);
 var anyFree=e.tables.some(function(x){return freeSeats(x)>0;});
 return mHead('hand',t('joinT'),esc(fLong(e.date))+' · '+esc(p?p.name:''),'#a3e635')+
 '<div class="mbody"><p class="t-sm t-mut">'+t('joinS')+'</p>'+
-fld(t('nick'),'<input id="jName" class="in big" maxlength="24" value="'+esc(SES.nick||'')+'" placeholder="'+t('nickPh')+'"'+(DB.me&&DB.me.nick?' readonly':'')+'>',true)+
+fld(t('nick'),'<input id="jName" class="in big" maxlength="30" value="'+esc(SES.nick||'')+'" placeholder="'+t('nickPh')+'"'+(DB.me&&DB.me.nick?' readonly':'')+'>',true)+
 (!DB.me?'<p class="t-xs t-dim">'+t('guestCta')+' <button type="button" data-act="auth" style="color:var(--C);text-decoration:underline">'+t('signInUp')+'</button></p>':'')+
 '<div><div class="mono up t-xs t-dim" style="margin-bottom:8px">'+t('pickTable')+'</div>'+
 '<div class="slim" style="display:flex;flex-direction:column;gap:8px;max-height:42vh;overflow-y:auto;padding-right:4px">'+
@@ -1122,13 +1243,14 @@ return mHead('plus',t('bringOwn'),esc(fLong(e.date))+' · '+t('bringS'),'#a3e635
 '<div class="panel" style="border-color:rgba(255,94,0,.3);background:rgba(255,94,0,.05)"><h4 class="row">'+ic('globe','xs')+t('bggT')+'</h4>'+
 '<div class="row"><input id="bggQ" class="in" maxlength="80" placeholder="'+t('bggPh')+'"><button type="button" class="btn btn-g" data-act="bgg-search">'+ic('search','s')+t('bggBtn')+'</button></div>'+
 '<div id="bggRes" class="bggres slim"></div><p class="t-xs t-dim" style="margin-top:6px">'+t('bggCredit')+'</p></div>'+
-'<input type="hidden" id="gBgg"><input type="hidden" id="gYear">'+
+'<input type="hidden" id="gBgg"><input type="hidden" id="gYear">'+bggHidden()+
 '<div class="f2">'+fld(t('gName'),'<input id="gName" class="in" maxlength="80">',true)+
 fld(t('owner'),'<input id="gOwner" class="in" maxlength="30" value="'+esc(SES.nick||'')+'">',true)+'</div>'+
-(mem?'':fld(t('nick'),'<input id="bName" class="in" maxlength="24" value="'+esc(SES.nick||'')+'" placeholder="'+t('nickPh')+'">',true))+
+(mem?'':fld(t('nick'),'<input id="bName" class="in" maxlength="30" value="'+esc(SES.nick||'')+'" placeholder="'+t('nickPh')+'">',true))+
 '<div class="f2">'+fld(t('minP'),'<input id="gMin" type="number" min="1" max="12" class="in">')+fld(t('maxP'),'<input id="gMax" type="number" min="1" max="12" class="in">')+
 fld(t('cxF'),'<input id="gCx" class="in" inputmode="decimal" placeholder="2,5">')+
 fld(t('image'),'<div class="row"><span id="gImgPrev"></span><input id="gImage" class="in" placeholder="https://cf.geekdo-images.com/…"></div>')+'</div>'+
+fld(t('desc'),'<textarea id="gDesc" rows="3" class="in"></textarea>')+
 fld(t('notes'),'<textarea id="gNotes" rows="2" class="in"></textarea>')+
 '<div class="mfoot"><button type="button" class="btn btn-g" data-act="avail" data-ev="'+e.id+'">'+t('cancel')+'</button>'+
 '<button type="submit" class="btn btn-p">'+ic('plus','s')+t('bringOwn')+'</button></div></form>';}
@@ -1137,7 +1259,7 @@ e=EV(c.ev);if(!e)return '';var av=availFor(e);
 if(!av.length)return mHead('dice',t('request'),'','#fbbf24')+'<div class="mbody"><p class="t-sm t-mut">'+t('noMatch')+'</p></div>';
 return mHead('hand',t('reqT'),t('reqS'),'#fbbf24')+'<div class="mbody">'+
 fld(t('gName'),'<select id="rGame" class="in">'+av.map(function(x){return '<option value="'+x.id+'"'+(c.g===x.id?' selected':'')+'>'+esc(x.name)+(x.owner?' · '+esc(x.owner):'')+'</option>';}).join('')+'</select>',true)+
-fld(t('nick'),'<input id="rName" class="in" maxlength="24" value="'+esc(SES.nick||'')+'" placeholder="'+t('nickPh')+'"'+(DB.me&&DB.me.nick?' readonly':'')+'>',true)+
+fld(t('nick'),'<input id="rName" class="in" maxlength="30" value="'+esc(SES.nick||'')+'" placeholder="'+t('nickPh')+'"'+(DB.me&&DB.me.nick?' readonly':'')+'>',true)+
 fld(t('reqNote'),'<textarea id="rNote" rows="3" class="in" placeholder="'+t('reqNote')+'"></textarea>')+
 '<div class="mfoot"><button class="btn btn-g" data-act="modal-close">'+t('cancel')+'</button>'+
 '<button class="btn btn-p" data-act="req-do" data-ev="'+e.id+'">'+ic('send','s')+t('request')+'</button></div></div>';}
@@ -1145,7 +1267,7 @@ if(modal==='evform'){
 e=c.id?EV(c.id):null;
 return mHead('cal',e?t('editEv'):t('newEv'),'','#fbbf24')+'<form id="evForm" class="mbody">'+
 '<div class="f2">'+fld(t('date'),'<input id="eDate" type="date" class="in" value="'+(e?e.date:iso(new Date(Date.now()+7*864e5)))+'">',true)+
-fld(t('organizer'),'<input id="eOrg" class="in" value="'+esc(e?e.organizer:(SES.nick||''))+'" maxlength="24" list="hostList" autocomplete="off"><datalist id="hostList">'+
+fld(t('organizer'),'<input id="eOrg" class="in" value="'+esc(e?e.organizer:(SES.nick||''))+'" maxlength="30" list="hostList" autocomplete="off"><datalist id="hostList">'+
 (DB.members||[]).map(function(n){return '<option value="'+esc(n)+'"></option>';}).join('')+'</datalist><i class="t-xs t-dim" style="display:block;margin-top:4px;font-style:normal">'+t('hostHint')+'</i>',true)+
 fld(t('venue'),'<select id="ePlace" class="in">'+DB.places.map(function(x){return '<option value="'+x.id+'"'+(x.id===(e?e.placeId:DB.places[0].id)?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select>')+
 fld(t('evTheme'),'<select id="eTheme" class="in"><option value="">'+t('noTheme')+'</option>'+THEMES.filter(function(x){return x.id!=='classic';}).sort(function(a,b){return (b.event?1:0)-(a.event?1:0);}).map(function(x){return '<option value="'+x.id+'"'+(x.id===(e?e.theme:'')?' selected':'')+'>'+esc(thName(x.id))+(x.event?' ★':'')+'</option>';}).join('')+'</select>')+
@@ -1187,7 +1309,7 @@ return mHead('dice',g?t('editG'):t('addG'),'','#8b5cf6')+'<form id="gForm" class
 '<div class="row"><input id="bggQ" class="in" maxlength="80" placeholder="'+t('bggPh')+'" value="'+esc(c.bq!=null?c.bq:(g?g.name:''))+'">'+
 '<button type="button" class="btn btn-g" data-act="bgg-search">'+ic('search','s')+t('bggBtn')+'</button></div>'+
 '<div id="bggRes" class="bggres slim"></div><p class="t-xs t-dim" style="margin-top:6px">'+t('bggCredit')+'</p></div>'+
-'<input type="hidden" id="gBgg" value="'+(g&&g.bggId?g.bggId:'')+'"><input type="hidden" id="gYear" value="'+(g&&g.year?g.year:'')+'">'+
+'<input type="hidden" id="gBgg" value="'+(g&&g.bggId?g.bggId:'')+'"><input type="hidden" id="gYear" value="'+(g&&g.year?g.year:'')+'">'+bggHidden(g)+
 fld(t('gName'),'<input id="gName" class="in" value="'+esc(g?g.name:'')+'" maxlength="80">',true)+
 '<div class="f2">'+fld(t('owner'),'<input id="gOwner" class="in" value="'+esc(g?g.owner:(SES.nick||''))+'" maxlength="30" list="ownList"'+(isAdmin()?'':' readonly')+'><datalist id="ownList">'+owners.map(function(o){return '<option value="'+esc(o)+'"></option>';}).join('')+'</datalist>')+
 fld(t('cxF'),'<input id="gCx" class="in" inputmode="decimal" value="'+(g&&g.cx!=null?String(g.cx).replace('.',','):'')+'" placeholder="2,5">')+
@@ -1195,6 +1317,7 @@ fld(t('minP'),'<input id="gMin" type="number" min="1" max="12" class="in" value=
 fld(t('maxP'),'<input id="gMax" type="number" min="1" max="12" class="in" value="'+(g&&g.max!=null?g.max:4)+'">')+'</div>'+
 '<label class="row t-sm t-mut" style="cursor:pointer"><input type="checkbox" id="gTeams"'+(g&&g.teams?' checked':'')+'>'+t('isTeams')+'</label>'+
 fld(t('image'),'<div class="row"><span id="gImgPrev">'+(g&&g.image?'<img src="'+esc(g.image)+'" alt="" referrerpolicy="no-referrer" style="width:40px;height:40px;border-radius:8px;object-fit:cover">':'')+'</span><input id="gImage" class="in" value="'+esc(g?g.image:'')+'" placeholder="https://cf.geekdo-images.com/…"></div>')+
+fld(t('desc'),'<textarea id="gDesc" rows="4" class="in">'+esc(g?g.description||'':'')+'</textarea>')+
 fld(t('notes'),'<textarea id="gNotes" rows="2" class="in">'+esc(g?g.notes:'')+'</textarea>')+
 '<div class="mfoot" style="justify-content:space-between">'+(g&&(isAdmin()||g.mine)?'<button type="button" class="btn btn-d" data-act="g-del" data-id="'+g.id+'">'+ic('trash','s')+t('del')+'</button>':'<span></span>')+
 '<span class="row"><button type="button" class="btn btn-g" data-act="modal-close">'+t('cancel')+'</button><button type="submit" class="btn btn-p">'+ic('check','s')+t('save')+'</button></span></div></form>';}
@@ -1214,7 +1337,7 @@ fld(t('pin'),'<input id="pinIn" type="password" class="in big" autocomplete="off
 (c.err?'<p class="row t-xs" style="color:#fda4af">'+ic('alert','xs')+t('wrongPin')+'</p>':'')+
 '<div class="mfoot"><button type="button" class="btn btn-g" data-act="modal-close">'+t('cancel')+'</button><button type="submit" class="btn btn-p">'+t('confirm')+'</button></div></form>';
 if(modal==='portal')return portalModal();
-if(modal==='auth')return authModal(c);if(modal==='nickpick')return nickpickModal(c);if(modal==='me')return meModal();
+if(modal==='bggsync')return syncModal(c);if(modal==='auth')return authModal(c);if(modal==='nickpick')return nickpickModal(c);if(modal==='me')return meModal();
 if(modal==='privacy')return privacyModal(c);if(modal==='confirm')return confirmModal(c);if(modal==='newpass')return newpassModal(c);
 if(modal==='settings')return settingsModal();
 return '';}
@@ -1282,19 +1405,24 @@ var evs=DB.events.filter(function(x){return evGameIds(x).indexOf(g.id)>=0;}).sor
 var rv=DB.reviews.filter(function(r){return r.gameId===g.id;}).sort(function(a,b){return b.createdAt-a.createdAt;});
 var av=gRating(g.id),c=pair(g.name);
 var tiles=[['user',t('owner'),esc(g.owner||'—'),'#22d3ee'],['users',t('players'),pLabel(g),'#38bdf8'],
-['gauge',t('complexity'),cxLabel(g.cx),cxColor(g.cx)],['dice',t('plays'),String(gPlays(g.id)),'#a3e635']]
+['gauge',t('complexity'),cxLabel(g.cx),cxColor(g.cx)],['clock',t('playTime'),playTime(g.playMin,g.playMax),'#a78bfa'],
+['star',t('bggRating'),g.rating?g.rating.toFixed(1)+(g.ratingVotes?'<span class="t-xs t-dim" style="font-weight:400"> · '+t('votes',{n:g.ratingVotes.toLocaleString(loc())})+'</span>':''):'—','#fbbf24'],
+['dice',t('plays'),String(gPlays(g.id)),'#a3e635']]
 .map(function(x){return '<div class="stat" style="border-color:'+x[3]+'30;background:'+x[3]+'0d"><span style="color:'+x[3]+'">'+ic(x[0],'s')+'</span>'+
 '<b style="font-size:19px;margin-top:4px;color:var(--ink)">'+x[2]+'</b><span>'+x[1]+'</span></div>';}).join('');
 return '<div class="dhead"><span class="pill" style="color:#c4b5fd;border-color:rgba(139,92,246,.45);background:rgba(139,92,246,.12)">'+ic('dice','xs')+t('games')+'</span>'+
 '<span class="grow"></span><button class="ib" data-act="drawer-close">'+ic('x','s')+'</button></div>'+
 '<div style="height:140px;position:relative;flex-shrink:0;background:linear-gradient(135deg,'+c[0]+','+c[1]+')">'+
 '<span class="mono" style="position:absolute;inset:0;display:grid;place-items:center;font-size:56px;color:rgba(255,255,255,.26);letter-spacing:.2em">'+esc(mono(g.name))+'</span>'+
-(g.image?'<img src="'+esc(g.image)+'" alt="" referrerpolicy="no-referrer" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.7">':'')+
-'<span style="position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.12) 0 1px,transparent 1px 3px)"></span></div>'+
+(g.cover||g.image?'<img src="'+esc(g.cover||g.image)+'" alt="" referrerpolicy="no-referrer" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">':'')+
+'</div>'+
 '<div class="dbody slim"><div class="row wrapf"><h2 class="t-lg grow">'+esc(g.name)+(g.year?' <span class="t-sm t-dim">('+g.year+')</span>':'')+'</h2>'+
 (g.bggId?'<a class="btn btn-g btn-sm" href="https://boardgamegeek.com/boardgame/'+(+g.bggId)+'" target="_blank" rel="noopener">'+ic('ext','xs')+t('bggOpen')+'</a>':'')+'</div>'+
 '<div class="statgrid" style="margin-top:12px">'+tiles+'</div>'+
 (g.min==null?'<div class="panel rowt" style="margin-top:12px;border-color:rgba(251,191,36,.3);background:rgba(251,191,36,.06);color:#fcd34d"><span>'+ic('alert','s')+'</span><span class="t-xs">'+t('needsDataD')+'</span></div>':'')+
+(g.poll?'<div class="panel" style="margin-top:12px"><h4>'+t('pollT')+'</h4>'+pollBar(g.poll)+'</div>':'')+
+(g.description?'<div class="panel" style="margin-top:12px"><h4>'+t('desc')+'</h4><p class="gdesc clamp" id="gdesc">'+esc(g.description)+'</p>'+
+'<button class="t-xs" data-act="desc-more" style="color:var(--C);margin-top:6px">'+t('more')+'</button><p class="t-xs t-dim" style="margin-top:8px">'+t('bggCredit')+'</p></div>':'')+
 (g.notes?'<div class="panel" style="margin-top:12px"><h4>'+t('notes')+'</h4><p class="t-sm t-mut">'+esc(g.notes)+'</p></div>':'')+
 '<div style="margin-top:16px"><h4 class="mono up t-xs t-dim" style="margin-bottom:8px">'+t('inEvN',{n:evs.length})+'</h4>'+
 (evs.length?evs.map(function(x){var tb=null;x.tables.forEach(function(y){if(y.gameId===g.id)tb=y;});
@@ -1331,7 +1459,7 @@ list.map(function(r){return '<div class="t-xs" style="margin-top:8px;border-radi
 return '<div class="dhead"><span class="pill warn">'+ic('cal','xs')+t('events')+'</span><span class="grow"></span><button class="ib" data-act="drawer-close">'+ic('x','s')+'</button></div>'+
 '<div class="dhero felt" style="background:linear-gradient(120deg,var(--As),transparent)">'+
 '<span style="width:80px;height:80px;border-radius:18px;background:rgba(8,6,15,.6);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center">'+
-'<b class="mono" style="font-size:30px;color:var(--A);line-height:1">'+dt.getDate()+'</b>'+
+'<b class="mono" style="font-size:30px;color:var(--At);line-height:1">'+dt.getDate()+'</b>'+
 '<i class="up t-xs t-mut" style="font-style:normal;font-size:10px">'+dt.toLocaleDateString(loc(),{month:'short'}).replace('.','')+'</i>'+
 '<i class="t-dim" style="font-style:normal;font-size:9px">'+dt.getFullYear()+'</i></span>'+
 '<div class="grow">'+whenChip(e)+'<p class="t-sm t-mut" style="margin-top:8px">'+esc(e.start)+'–'+esc(e.end)+'</p>'+
@@ -1358,7 +1486,7 @@ return '<div class="popcard" style="width:260px"><div class="pophead"><span clas
 (me?'<button class="popitem" data-act="logout">'+ic('logout','s')+t('logout')+'</button>':'')+'</div></div>';}
 function themePop(){
 var nx=nextSch();
-return '<div class="popcard" style="width:280px"><div class="pophead">'+ic('palette','s')+'<span style="color:var(--A)">'+t('theme')+'</span></div>'+
+return '<div class="popcard" style="width:280px"><div class="pophead">'+ic('palette','s')+'<span style="color:var(--At)">'+t('theme')+'</span></div>'+
 '<div class="t-xs t-dim" style="padding:8px 14px;border-bottom:1px solid var(--line)">'+t('themeNow')+': <b style="color:var(--ink)">'+esc(thName(curTheme))+'</b>'+
 (nx?'<br>'+t('nextTh',{x:thName(nx.s.themeId),d:fMD(nx.s.start)}):'')+'</div><div class="poplist slim">'+
 THEMES.map(function(x){return '<button class="popitem" '+(isAdmin()?'data-act="th-apply" data-id="'+x.id+'"':'')+' style="'+(curTheme===x.id?'background:rgba(255,255,255,.05)':'')+(isAdmin()?'':';cursor:default')+'">'+
@@ -1417,7 +1545,7 @@ return mHead('user',ttl,t('guestCta'),'#22d3ee')+'<form id="authForm" class="mbo
 '<p class="t-xs t-dim" style="text-align:center">'+t('orEmail')+'</p>':'')+
 fld(t('email'),'<input id="aEmail" type="email" class="in big" autocomplete="email" value="'+esc(c.email||'')+'">',true)+
 (mode!=='forgot'?fld(t('pass'),'<input id="aPass" type="password" class="in big" autocomplete="'+(mode==='register'?'new-password':'current-password')+'">',true):'')+
-(mode==='register'?fld(t('nick'),'<input id="aNick" class="in big" maxlength="20" value="'+esc(c.nick!=null?c.nick:(SES.nick||''))+'" placeholder="'+t('nickPh')+'">',true)+
+(mode==='register'?fld(t('nick'),'<input id="aNick" class="in big" maxlength="30" value="'+esc(c.nick!=null?c.nick:(SES.nick||''))+'" placeholder="'+t('nickPh')+'">',true)+
 '<p class="t-xs t-dim">'+t('pickNickS')+'</p>'+
 '<label class="row t-sm t-mut" style="cursor:pointer"><input type="checkbox" id="aPriv"'+(c.priv||lsGet('ibg_priv_ok',false)?' checked':'')+'><span>'+t('privAccept')+' · '+privLink()+'</span></label>':'')+
 (c.err?'<p class="row t-xs" style="color:#fda4af">'+ic('alert','xs')+esc(c.err)+'</p>':'')+
@@ -1430,7 +1558,7 @@ fld(t('email'),'<input id="aEmail" type="email" class="in big" autocomplete="ema
 privLink()+'</div></form>';}
 function nickpickModal(c){var me=DB.me||{},creating=!!me.needsNick;
 return mHead('pencil',t('pickNick'),'','#22d3ee')+'<form id="nickpickForm" class="mbody"><p class="t-sm t-mut">'+t('pickNickS')+'</p>'+
-fld(t('nick'),'<input id="npNick" class="in big" maxlength="20" value="'+esc(c.nick!=null?c.nick:(me.nick||me.suggested||SES.nick||''))+'" placeholder="'+t('nickPh')+'">',true)+
+fld(t('nick'),'<input id="npNick" class="in big" maxlength="30" value="'+esc(c.nick!=null?c.nick:(me.nick||me.suggested||SES.nick||''))+'" placeholder="'+t('nickPh')+'">',true)+
 (creating?'<label class="row t-sm t-mut" style="cursor:pointer"><input type="checkbox" id="npPriv"'+(c.priv||lsGet('ibg_priv_ok',false)?' checked':'')+'><span>'+t('privAccept')+' · '+privLink()+'</span></label>':'')+
 (c.err?'<p class="row t-xs" style="color:#fda4af">'+ic('alert','xs')+esc(c.err)+'</p>':'')+
 '<div class="mfoot"><button type="button" class="btn btn-g" data-act="modal-close">'+t('cancel')+'</button><button type="submit" class="btn btn-p">'+ic('check','s')+t('save')+'</button></div></form>';}
@@ -1466,6 +1594,50 @@ return '<div class="row" style="padding:6px 0;border-top:1px solid var(--line)">
 '<span class="grow t-sm trunc">'+esc(u.nick)+'</span><span class="pill '+(u.inRanking?'ok':'')+'">'+(u.inRanking?t('statsPublic'):t('statsPrivate'))+'</span>'+
 '<span class="t-xs t-dim">'+t('seatsN',{n:u.seats})+' · '+t('gamesN',{n:u.games})+'</span>'+
 '<button class="btn btn-g btn-sm" data-act="user-release" data-id="'+esc(u.id)+'" data-nick="'+esc(u.nick)+'">'+t('release')+'</button></div>';}).join('')+'</div>')+'</div>';}
+/* ═══ BoardGameGeek: vista previa, barra de recomendación y sincronización ═══ */
+function bggHidden(g){g=g||{};var v=function(k){return esc(g[k]==null?'':g[k]);};
+return '<input type="hidden" id="gCover" value="'+v('cover')+'"><input type="hidden" id="gPlayMin" value="'+v('playMin')+'"><input type="hidden" id="gPlayMax" value="'+v('playMax')+'">'+
+'<input type="hidden" id="gRating" value="'+v('rating')+'"><input type="hidden" id="gVotes" value="'+v('ratingVotes')+'"><input type="hidden" id="gBggName" value="'+v('bggName')+'">'+
+'<input type="hidden" id="gPoll" value="'+esc(g.poll?JSON.stringify(g.poll):'')+'">';}
+function bggFields(){var v=function(id){var n=$(id);return n?n.value:'';};var poll=null;try{poll=v('#gPoll')?JSON.parse(v('#gPoll')):null;}catch(e){}
+return{cover:v('#gCover'),playMin:v('#gPlayMin')||null,playMax:v('#gPlayMax')||null,rating:v('#gRating')||null,ratingVotes:v('#gVotes')||null,
+poll:poll,bggName:v('#gBggName'),description:(($('#gDesc')||{}).value||'').trim()};}
+function playTime(a,b){if(!a&&!b)return '—';if(a&&b&&a!==b)return a+'–'+b+' min';return (a||b)+' min';}
+function pollBar(poll,compact){if(!poll||!poll.length)return '';
+var rows=poll.map(function(p){var tot=p.best+p.rec+p.not;return{n:p.n,tot:tot,b:tot?p.best/tot:0,r:tot?p.rec/tot:0,x:tot?p.not/tot:0};}).filter(function(p){return p.tot>0;});
+if(!rows.length)return '';var top=rows.reduce(function(a,p){return p.b>a.b?p:a;},rows[0]);
+return '<div class="poll'+(compact?' compact':'')+'">'+rows.map(function(p){var good=p.b+p.r;
+return '<div class="pollrow'+(p===top?' top':'')+'" title="'+esc(p.n)+': '+t('pollBest')+' '+Math.round(p.b*100)+'% · '+t('pollRec')+' '+Math.round(p.r*100)+'% · '+t('pollNot')+' '+Math.round(p.x*100)+'%">'+
+'<span class="pn mono">'+esc(p.n)+'</span><span class="pbar"><i class="pb" style="width:'+(p.b*100)+'%"></i><i class="pr" style="width:'+(p.r*100)+'%"></i><i class="px" style="width:'+(p.x*100)+'%"></i></span>'+
+'<span class="pv mono">'+Math.round(good*100)+'%</span></div>';}).join('')+
+(compact?'':'<div class="pleg t-xs"><span><i class="pb"></i>'+t('pollBest')+'</span><span><i class="pr"></i>'+t('pollRec')+'</span><span><i class="px"></i>'+t('pollNot')+'</span></div>')+'</div>';}
+function bggPreview(g){return '<div class="bggprev">'+(g.thumbnail||g.image?'<img src="'+esc(g.thumbnail||g.image)+'" alt="" referrerpolicy="no-referrer">':'')+
+'<div class="grow"><b class="t-sm">'+esc(g.name)+(g.year?' <span class="t-dim">('+g.year+')</span>':'')+'</b>'+
+'<div class="row wrapf t-xs t-mut" style="margin-top:4px;gap:6px 12px"><span class="row">'+ic('users','xs')+(g.min||'?')+'–'+(g.max||'?')+'</span>'+
+'<span class="row">'+ic('clock','xs')+playTime(g.playMin||g.playtime,g.playMax||g.playtime)+'</span>'+
+(g.rating?'<span class="row">'+ic('star','xs',true)+g.rating.toFixed(1)+'</span>':'')+(g.weight?'<span class="row">'+ic('gauge','xs')+g.weight+'</span>':'')+'</div>'+
+pollBar(g.poll,true)+'<p class="t-xs" style="margin-top:6px"><span style="color:var(--lime)">'+ic('check','xs')+'</span> '+t('bggFill')+' · <a href="'+esc(g.url)+'" target="_blank" rel="noopener">'+t('bggOpen')+'</a></p></div></div>';}
+function syncModal(c){var res=c.results||[];
+return mHead('globe',t('syncT'),t('syncS'),'#22d3ee')+'<div class="mbody">'+
+(c.running?'<p class="row t-sm">'+ic('refresh','s')+t('syncRun',{a:res.length,b:c.total||'…'})+'</p><div class="meter" style="max-width:none"><i style="width:'+(c.total?Math.round(res.length/c.total*100):5)+'%"></i></div>'+(c.wait?'<p class="t-xs t-dim">'+t('syncWait')+'</p>':''):'')+
+(c.error?'<p class="t-sm" style="color:#fda4af">'+esc(c.error)+'</p>':'')+
+(res.length?'<div><p class="t-xs t-dim" style="margin-bottom:8px">'+(c.running?'':t('syncDone'))+'</p><div class="slim" style="max-height:46vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px">'+
+res.map(function(r){var g=G(r.id);return '<div class="row" style="padding:8px 10px;border:1px solid var(--line);border-radius:10px">'+
+(g&&g.image?'<img src="'+esc(g.image)+'" alt="" referrerpolicy="no-referrer" style="width:32px;height:32px;border-radius:6px;object-fit:cover">':thumb(r.name,'s32'))+
+'<span class="grow"><b class="t-sm trunc" style="display:block;font-weight:500">'+esc(r.name)+'</b><i class="t-xs trunc" style="display:block;font-style:normal;color:'+(r.matched?'var(--mut)':'#fda4af')+'">→ '+(r.matched?esc(r.matched)+(r.year?' ('+r.year+')':''):t('syncNone'))+'</i></span>'+
+(r.bggId?'<a class="btn btn-g btn-sm" href="https://boardgamegeek.com/boardgame/'+(+r.bggId)+'" target="_blank" rel="noopener">'+ic('ext','xs')+'</a>':'')+
+(r.matched?'<button class="btn btn-g btn-sm" data-act="bgg-unlink" data-id="'+r.id+'">'+t('unlink')+'</button>':'')+
+'<button class="btn btn-g btn-sm" data-act="g-edit" data-id="'+r.id+'">'+ic('pencil','xs')+'</button></div>';}).join('')+'</div></div>':'')+
+'<div class="mfoot">'+(c.running?'':'<button class="btn btn-g" data-act="bgg-sync" data-force="1">'+ic('refresh','s')+t('resync')+'</button><button class="btn btn-p" data-act="bgg-sync">'+ic('globe','s')+t('syncStart')+'</button>')+
+'<button class="btn btn-g" data-act="modal-close">'+t('close')+'</button></div></div>';}
+function runSync(force){if(modal!=='bggsync')openModal('bggsync',{});var c=mctx;c.running=true;c.results=[];c.error=null;c.skip=[];
+api('state').then(function(s){c.total=force?(s.games||[]).length:(s.games||[]).filter(function(g){return !g.bggId&&!g.bggName;}).length||(s.games||[]).length;refreshModal();step();});
+function step(){if(modal!=='bggsync'){return;}
+api('admin',{action:'bgg.sync',limit:4,force:!!force,skip:c.skip}).then(function(r){c.wait=false;
+(r.done||[]).forEach(function(d){c.results.push(d);c.skip.push(d.id);});refreshModal();
+if((force&&r.done&&r.done.length)||(!force&&r.remaining>0&&r.done.length))setTimeout(step,1200);else finish();
+}).catch(function(e){if(e.code==='bggbusy'){c.wait=true;refreshModal();setTimeout(step,6000);}else{c.error=errMsg(e);finish();}});}
+function finish(){c.running=false;load().then(function(){rerender();refreshModal();});}}
 function findTb(e,tbid){var tb=null;if(e)e.tables.forEach(function(x){if(x.id===tbid)tb=x;});return tb;}
 function flashCard(eid){requestAnimationFrame(function(){var el=document.querySelector('[data-card="'+eid+'"]');
 if(el){el.classList.add('flash');setTimeout(function(){el.classList.remove('flash');},1900);}});}
@@ -1550,8 +1722,10 @@ api('bgg/thing?id='+encodeURIComponent(id)).then(function(g){
 function setv(sel,v){var n=$(sel);if(n&&v!=null&&v!=='')n.value=v;}
 setv('#gName',g.name);setv('#gMin',g.min);setv('#gMax',g.max);setv('#gCx',g.weight!=null?String(g.weight).replace('.',','):'');
 setv('#gImage',g.thumbnail||g.image);setv('#gBgg',g.id);setv('#gYear',g.year);
+setv('#gCover',g.image||g.thumbnail);setv('#gPlayMin',g.playMin||g.playtime);setv('#gPlayMax',g.playMax||g.playtime);setv('#gRating',g.rating);setv('#gVotes',g.votes);
+setv('#gBggName',g.name);var gp=$('#gPoll');if(gp)gp.value=g.poll?JSON.stringify(g.poll):'';var gd=$('#gDesc');if(gd&&g.description)gd.value=g.description;
 var pv=$('#gImgPrev');if(pv&&(g.thumbnail||g.image))pv.innerHTML='<img src="'+esc(g.thumbnail||g.image)+'" alt="" referrerpolicy="no-referrer" style="width:40px;height:40px;border-radius:8px;object-fit:cover">';
-if(box)box.innerHTML='<p class="t-xs row" style="color:var(--lime)">'+ic('check','xs')+t('bggFill')+' · <a href="'+esc(g.url)+'" target="_blank" rel="noopener">'+t('bggOpen')+'</a></p>';
+if(box)box.innerHTML=bggPreview(g);
 }).catch(function(e){if(box)box.innerHTML='<p class="t-xs" style="color:#fcd34d">'+esc(errMsg(e))+'</p>';});}
 function download(name,text,mime){
 var blob=new Blob([text],{type:mime||'text/plain;charset=utf-8'});
@@ -1677,6 +1851,10 @@ case 'bulk-clear':UI.gm.sel={};renderMain();break;
 case 'bulk-del':delGames(Object.keys(UI.gm.sel));break;
 case 'bgg-search':bggSearch();break;
 case 'bgg-pick':bggPick(id);break;
+case 'bgg-sync-open':openModal('bggsync',{});break;
+case 'bgg-sync':runSync(el.getAttribute('data-force')==='1');break;
+case 'bgg-unlink':adm('bgg.unlink',{id:id},function(){if(mctx&&mctx.results)mctx.results.forEach(function(r){if(r.id===id){r.matched=null;r.bggId=null;}});refreshModal();});break;
+case 'desc-more':{var dd=$('#gdesc');if(dd){dd.classList.toggle('clamp');el.textContent=dd.classList.contains('clamp')?t('more'):t('less');}break;}
 case 'p-new':openModal('pform',{});break;
 case 'p-edit':openModal('pform',{id:id});break;
 case 'p-del':{var rpl=PL(id);if(!rpl)break;var snapPl=JSON.parse(JSON.stringify(rpl));
@@ -1755,7 +1933,7 @@ var mn2=cl(+$('#gMin').value||2,1,99),mx2=cl(+$('#gMax').value||4,1,99);if(mn2>m
 var cxRaw=$('#gCx').value.replace(',','.').trim(),editing=mctx.id;
 var game={id:editing||undefined,name:name,owner:$('#gOwner').value.trim(),min:mn2,max:mx2,slotsRaw:mn2+'-'+mx2+' Players',
 cx:cxRaw===''?null:cl(parseFloat(cxRaw)||0,0,5),teams:$('#gTeams').checked,notes:$('#gNotes').value.trim(),
-image:$('#gImage').value.trim(),bggId:$('#gBgg').value||null,year:$('#gYear').value||null};
+image:$('#gImage').value.trim(),bggId:$('#gBgg').value||null,year:$('#gYear').value||null};Object.assign(game,bggFields());
 var gdone=function(){closeModal();UI.tab='games';renderAll();toast(editing?t('saved'):t('gAdded',{x:esc(name)}),{type:'success'});};
 if(isAdmin())adm('game.save',{game:game},gdone);else act('me/game-save',{game:game},gdone);}
 else if(f.id==='pForm'){
@@ -1794,7 +1972,7 @@ if(bo.length<2){toast(t('owner')+' *',{type:'warn'});$('#gOwner').focus();return
 if($('#bName')&&bp.length<2){toast(t('nameReq'),{type:'warn'});$('#bName').focus();return;}
 var bcx=$('#gCx').value.replace(',','.').trim();
 var bgame={name:bn,owner:bo,min:$('#gMin').value||null,max:$('#gMax').value||null,cx:bcx===''?null:bcx,image:$('#gImage').value.trim(),
-bggId:$('#gBgg').value||null,year:$('#gYear').value||null,notes:$('#gNotes').value.trim()};
+bggId:$('#gBgg').value||null,year:$('#gYear').value||null,notes:$('#gNotes').value.trim()};Object.assign(bgame,bggFields());
 api('bring',{eventId:bev,game:bgame,name:bp}).then(function(r){
 if(r.token){TOK[r.playerId]=r.token;saveToks();}if(bp){SES.nick=bp;saveSes();}
 closeModal();toast(t('bringOk',{n:r.n}),{type:'success'});return load().then(function(){rerender();flashCard(bev);});

@@ -68,6 +68,10 @@ Desde otoño de 2025, la API XML de BoardGameGeek exige registrar la aplicación
 2. Copia el token y guárdalo en Netlify como `BGG_TOKEN`.
 3. En **Juegos → Añadir juego**, escribe el nombre y pulsa **Buscar**. Al elegir un resultado se rellenan los jugadores, la complejidad (peso de BGG), el año y la imagen.
 
+Al elegir un resultado se guardan también la **portada**, la **descripción**, la **duración**, la **valoración media** y la **recomendación por número de jugadores** (votos *Best / Recommended / Not recommended* de BGG), que se muestran en la ficha del juego.
+
+**Catálogo existente:** como admin, en *Juegos → Sincronizar con BGG*, el portal busca cada juego (primero por nombre exacto) y rellena todos esos datos. Al terminar muestra con qué ficha de BGG se ha emparejado cada juego; si alguno no cuadra, pulsa *Desvincular* o edítalo y elige el resultado correcto.
+
 Las condiciones de BGG piden citar la fuente: el formulario ya muestra "Datos: BoardGameGeek" y cada ficha enlaza a la página del juego en BGG.
 
 ## 🎨 Tema de evento: Boehringer Ingelheim
