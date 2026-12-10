@@ -171,10 +171,10 @@ async function state(req, user, prof, adminMode) {
     id: r.id, gameId: r.game_id, name: r.name, note: r.note, status: r.status, createdAt: Number(r.created_at),
   }));
   return {
-    games: games.map((g) => ({
+    games: games.filter((g) => g.status !== "pending" || adminMode || (user && g.owner_user_id === user.id)).map((g) => ({
       id: g.id, name: g.name, owner: g.owner, min: g.min_p, max: g.max_p, teams: g.teams, slotsRaw: g.slots_raw,
       cx: g.cx, notes: g.notes, src: g.src, bggId: g.bgg_id, image: g.image, year: g.year,
-      member: !!g.owner_user_id, mine: !!(user && g.owner_user_id === user.id),
+      member: !!g.owner_user_id, mine: !!(user && g.owner_user_id === user.id), status: g.status,
       cover: g.cover, description: g.description, descI18n: g.desc_i18n || {}, playMin: g.play_min, playMax: g.play_max, rating: g.rating,
       ratingVotes: g.rating_votes, poll: g.poll, bggName: g.bgg_name,
       createdAt: Number(g.created_at), updatedAt: Number(g.updated_at),
@@ -239,9 +239,9 @@ async function leave(b, admin, user) {
 // Juegos del host: los vinculados a su cuenta o, si no tiene, los que llevan su nombre como propietario.
 // Si el host no tiene ninguno, se ofrece todo el catálogo.
 async function hostGameIds(ev) {
-  const rows = await q("SELECT id FROM games WHERE ($1::text IS NOT NULL AND owner_user_id = $1) OR lower(trim(owner)) = $2", [ev.host_user_id || null, nrm(ev.organizer)]);
+  const rows = await q("SELECT id FROM games WHERE status = 'approved' AND (($1::text IS NOT NULL AND owner_user_id = $1) OR lower(trim(owner)) = $2)", [ev.host_user_id || null, nrm(ev.organizer)]);
   if (rows.length) return new Set(rows.map((r) => r.id));
-  return new Set((await q("SELECT id FROM games")).map((r) => r.id));
+  return new Set((await q("SELECT id FROM games WHERE status = 'approved'")).map((r) => r.id));
 }
 async function request(b, user, prof) {
   if (user && !prof) throw new E("neednick", 409);
@@ -320,10 +320,12 @@ async function bringOwn(b, user, prof) {
         `INSERT INTO games (id, name, owner, min_p, max_p, teams, slots_raw, cx, notes, src, sort, bgg_id, image, year, owner_user_id, created_at, updated_at)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'brought',(SELECT coalesce(max(sort),0)+1 FROM games),$10,$11,$12,$13,$14,$14)`,
         [id, G.name, G.owner, G.min, G.max, G.teams, G.min ? G.min + "-" + (G.max || G.min) + " Players" : "", G.cx, G.notes, G.bggId, G.image, G.year, ownerUser, now]);
+      await x("UPDATE games SET status = 'pending' WHERE id = $1", [id]);
       await saveBgg(x, id, G, G.bggId);
       g = (await x("SELECT * FROM games WHERE id = $1", [id]))[0];
     }
     if ((await x("SELECT 1 FROM event_tables WHERE event_id = $1 AND game_id = $2", [ev.id, g.id])).length) throw new E("inevent", 409);
+    if (g.status === "pending") return pendingBring(x, ev, g, player, prof);
     const { id: tid, n } = await placeGame(x, ev, { gameId: g.id, owner: g.owner, min: Math.min(g.min_p || 2, 12), max: Math.min(g.max_p || 4, 12), cx: g.cx, rules: g.owner });
     const seated = (await x(prof ? "SELECT 1 FROM players WHERE event_id = $1 AND user_id = $2" : "SELECT 1 FROM players WHERE event_id = $1 AND name_key = $2",
       [ev.id, prof ? prof.id : nrm(player)])).length > 0;
@@ -335,6 +337,14 @@ async function bringOwn(b, user, prof) {
     }
     return { n, gameId: g.id, seated: !seated, playerId, token };
   });
+}
+
+// Juego aún sin aprobar: la mesa no se monta todavía; queda una petición que el admin aprueba junto con el juego.
+async function pendingBring(x, ev, g, player, prof) {
+  const dup = await x("SELECT 1 FROM requests WHERE event_id = $1 AND game_id = $2 AND status = 'pending'", [ev.id, g.id]);
+  if (!dup.length) await x("INSERT INTO requests (id, event_id, game_id, name, name_key, note, status, user_id, created_at) VALUES ($1,$2,$3,$4,$5,$6,'pending',$7,$8)",
+    [uid(), ev.id, g.id, player, nrm(player), "bring", prof ? prof.id : null, Date.now()]);
+  return { pending: true, gameId: g.id };
 }
 
 // ───────────── acciones de organizador ─────────────
@@ -516,15 +526,23 @@ const ADMIN = {
       await insertPlayer(x, ev.id, tid, { name: r.name }, false);
       if (r.user_id) await x("UPDATE players SET user_id = $3, guest = false WHERE event_id = $1 AND name_key = $2 AND user_id IS NULL", [ev.id, r.name_key, r.user_id]);
       await x("UPDATE requests SET status = 'approved' WHERE id = $1", [r.id]);
+      await x("UPDATE games SET status = 'approved' WHERE id = $1 AND status = 'pending'", [g.id]);
       return { n, game: g.name, name: r.name };
     });
   },
   async "request.status"(b) {
     if (!["pending", "declined"].includes(b.status)) throw new E("bad");
     await q("UPDATE requests SET status = $2 WHERE id = $1", [b.id, b.status]);
+    if (b.status === "declined") await q(`DELETE FROM games g WHERE g.status = 'pending' AND g.src = 'brought' AND g.id = (SELECT game_id FROM requests WHERE id = $1)
+      AND NOT EXISTS (SELECT 1 FROM requests r WHERE r.game_id = g.id AND r.status = 'pending')`, [b.id]);
     return { ok: true };
   },
 
+  async "game.approve"(b) {
+    const r = await q("UPDATE games SET status = 'approved', updated_at = $2 WHERE id = $1 AND status = 'pending' RETURNING id", [b.id, Date.now()]);
+    if (!r.length) throw new E("notfound", 404);
+    return { ok: true };
+  },
   async "game.save"(b) {
     const G = cleanGame(b.game), id = okId(b.game?.id) ? b.game.id : uid(), now = Date.now();
     await q(
@@ -757,6 +775,8 @@ const ME = {
     }
     const r = await ADMIN["game.save"]({ game: { ...b.game, owner: prof.nick } });
     await q("UPDATE games SET owner_user_id = $2, owner = $3 WHERE id = $1", [r.id, user.id, prof.nick]);
+    if (!id) await q("UPDATE games SET status = 'pending' WHERE id = $1", [r.id]);
+    r.pending = !id || (await q("SELECT status FROM games WHERE id = $1", [r.id]))[0]?.status === "pending";
     return r;
   },
   // Un usuario trae uno de sus juegos: mesa nueva con ese juego y, si aún no tiene plaza en el evento, se le sienta.
@@ -769,6 +789,7 @@ const ME = {
       const g = (await x("SELECT * FROM games WHERE id = $1", [b.gameId]))[0];
       if (!g || g.owner_user_id !== user.id) throw new E("forbidden", 403);
       if ((await x("SELECT 1 FROM event_tables WHERE event_id = $1 AND game_id = $2", [ev.id, g.id])).length) throw new E("inevent", 409);
+      if (g.status === "pending") return pendingBring(x, ev, g, prof.nick, prof);
       const { id: tid, n } = await placeGame(x, ev, { gameId: g.id, owner: prof.nick, min: Math.min(g.min_p || 2, 12), max: Math.min(g.max_p || 4, 12), cx: g.cx, rules: prof.nick });
       const seated = (await x("SELECT 1 FROM players WHERE event_id = $1 AND user_id = $2", [ev.id, user.id])).length > 0;
       if (!seated) await x("INSERT INTO players (id, table_id, event_id, name, name_key, guest, user_id, created_at) VALUES ($1,$2,$3,$4,$5,false,$6,$7) ON CONFLICT DO NOTHING",
