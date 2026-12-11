@@ -526,7 +526,7 @@ img.avatar{object-fit:cover;background:var(--card2);padding:0}
 @media(max-width:520px){.tab{padding:7px 9px;font-size:13px;gap:5px}.tab .tabc{display:none}.tabs{gap:2px}}
 @media(min-width:1024px) and (max-width:1279px){.navbar{flex-wrap:wrap;height:auto;padding:10px 0}.tabs{order:3;width:100%;flex:none;justify-content:flex-start}}
 @media(max-width:1439px){.thchip span{display:none}.thchip{padding:7px 9px}}
-@media(max-width:1279px){.brandtxt span{display:none}}
+@media(max-width:1279px){#brandTag{display:none}}
 .sess .who b{max-width:110px}
 
 /* vista previa de juego al pasar el cursor */
@@ -929,6 +929,11 @@ body[data-theme="xmas"] .card.hero::before{display:block;content:"";position:abs
 .boxgrid.iso .gbox:hover .gb-box{transform:rotateX(40deg) rotateZ(-30deg) translateZ(34px)}
 @media(prefers-reduced-motion:reduce){.gb-box{transition:none}}
 @media(max-width:520px){.boxgrid{grid-template-columns:repeat(2,1fr);gap:26px 12px}.gbox{--w:120px;--h:120px;--d:36px}}
+/* Marca: «International BoardGames» siempre junta; solo el lema se oculta en pantallas estrechas */
+#brandName{white-space:nowrap}
+#brandName span{display:inline!important;font:inherit!important;letter-spacing:inherit!important;text-transform:none!important;color:var(--At)!important}
+@media(min-width:641px) and (max-width:1120px){.evtop.evband{margin-right:calc(-1 * var(--hp) - 22px);clip-path:polygon(0 0,100% 0,calc(100% - 30px) 50%,100% 100%,0 100%)}}
+html,body{overflow-x:clip}
 </style>
 </head>
 <body data-theme="classic">
