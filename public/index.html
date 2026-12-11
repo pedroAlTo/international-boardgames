@@ -880,6 +880,7 @@ body[data-theme="xmas"] .card.hero::before{display:block;content:"";position:abs
 .lockcard:hover .da-bubble,.lockcard:focus-within .da-bubble{opacity:1;transform:none;transition:opacity .18s 1.05s,transform .45s cubic-bezier(.3,1.6,.5,1) 1.05s}
 @media(prefers-reduced-motion:reduce){.doorart img{transition:none!important;animation:none!important}}
 @media(max-width:560px){.doorart{width:100%}}
+[hidden]{display:none!important}
 </style>
 </head>
 <body data-theme="classic">
@@ -1310,7 +1311,7 @@ $('#langs').innerHTML=['es','en','pl'].map(function(l){return '<button class="la
 $('#navPortal').innerHTML=ic('palette');$('#navPortal').title=t('portal');$('#navPortal').style.display=isAdmin()?'':'none';
 $('#navSet').innerHTML=ic('key');$('#navSet').title=t('settings');
 $('#navMode').innerHTML=ic(MODE==='light'?'moon':'sun');$('#navMode').title=t('appearance')+': '+t(MODE==='light'?'mLight':'mDark');
-$('#navExp').innerHTML=ic('download');$('#navExp').title=t('export');
+$('#navExp').innerHTML=ic('download');$('#navExp').title=t('export');$('#navExp').hidden=!isAdmin();
 var nick=SES.nick||t('guest'),role=isAdmin()?t('admin'):DB.me&&DB.me.nick?t('member'):t('guest');
 var bg=isAdmin()?'var(--B)':SES.nick?avc(SES.nick):'#6f6791';
 $('#sessChip').innerHTML=(DB.me&&DB.me.avatar?avatarHtml(nick,DB.me.avatar):'<span class="avatar" style="border:0;background:'+bg+'">'+esc(nick.charAt(0).toUpperCase())+'</span>')+'<span class="who"><b>'+esc(nick)+'</b><i>'+role+'</i></span>'+ic('chevD','xs');
@@ -1900,7 +1901,7 @@ return mHead('key',t('setT'),'','#e879f9')+'<div class="mbody">'+
 '<div class="panel" style="border-color:rgba(34,211,238,.25);background:rgba(34,211,238,.05)"><h4>'+t('invite')+'</h4>'+
 '<div class="row"><input readonly class="in sm" value="'+esc(url)+'"><button class="btn btn-g btn-sm" data-act="copy-inv">'+ic('copy','xs')+'</button></div></div>'+
 usersPanel(mctx||{})+
-'<div class="panel"><h4>'+t('data')+'</h4><div class="row wrapf"><button class="btn btn-g btn-sm" data-act="export">'+ic('download','xs')+t('export')+'</button>'+
+'<div class="panel"><h4>'+t('data')+'</h4><div class="row wrapf">'+(isAdmin()?'<button class="btn btn-g btn-sm" data-act="export">'+ic('download','xs')+t('export')+'</button>':'')+
 '<button class="btn btn-g btn-sm" data-act="retry">'+ic('refresh','xs')+t('retry')+'</button></div></div></div>';}
 function drawerHtml(){
 if(!drawer)return '';
@@ -2307,7 +2308,7 @@ function xlDate(d){var p=String(d||'').split('-');return p.length===3?new Date(+
 function xlSheet(X,rows,heads){var ws=X.utils.aoa_to_sheet([heads].concat(rows),{cellDates:true,dateNF:'yyyy-mm-dd'});
 ws['!cols']=heads.map(function(h,c){var w=String(h).length;rows.forEach(function(r){var v=r[c];var l=v instanceof Date?10:String(v==null?'':v).length;if(l>w)w=l;});return{wch:Math.min(Math.max(w+2,6),60)};});
 if(rows.length)ws['!autofilter']={ref:X.utils.encode_range({s:{r:0,c:0},e:{r:rows.length,c:heads.length-1}})};return ws;}
-function exportData(){
+function exportData(){if(!isAdmin()){toast(t('adminOnly'),{type:'warn'});return;}
 toast(t('exporting'),{type:'info',dur:1600});
 Promise.all([load().catch(function(){}),loadXlsx()]).then(function(r){var X=r[1],H=XLH[LANG]||XLH.en,wb=X.utils.book_new();
 var evs=DB.events.slice().sort(function(a,b){return pD(a.date)-pD(b.date);});
