@@ -1029,6 +1029,9 @@ footer .footin{padding-right:76px}
 .gdend:hover{color:var(--ink);background:var(--As)}
 @media(max-width:640px){#gdTip.dock{right:72px;bottom:14px;max-width:calc(100vw - 88px)}}
 @media(prefers-reduced-motion:reduce){#gdTip{animation:none}}
+.gdwarn{display:flex;gap:12px;align-items:flex-start}
+.gdwarn>svg{flex-shrink:0;margin-top:3px;color:#fbbf24}
+.gdwarn p{line-height:1.5}
 </style>
 </head>
 <body data-theme="classic">
@@ -2528,21 +2531,21 @@ function fallbackCopy(txt){var ta=document.createElement('textarea');ta.value=tx
 document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast(t('copied'),{type:'success',dur:1800});}catch(e){}ta.remove();}
 /* ───────── Guía de ayuda (botón flotante «?») ───────── */
 var GDT={
-es:{fab:'Ayuda',end:'Terminar la guía',see:'Ver dónde',sof:'{n} de {m}',head:'¿Qué quieres hacer?',sub:'Elige una tarea y te guío paso a paso.',back:'Volver al menú',need:'Necesitas',step:'Paso {n} de {m}',show:'¿Dónde está?',ok:'¡Hecho!',wait:'Haz este paso para continuar.',opt:'Este paso es opcional: puedes seguir.',fin:'¡Todo listo! Tarea completada.',nobody:'Confirmado, nadie mira',prev:'Anterior',next:'Siguiente',done:'¡Listo!',close:'Cerrar ayuda',expand:'Ver la guía completa',miss:'Ahora no lo veo en pantalla. Si cerraste una ventana, vuelve al paso anterior.',already:'Ya tienes la sesión iniciada como {x}: este paso ya está hecho.',go:'Abrir acceso seguro',
+es:{fab:'Ayuda',dirtyT:'Los cambios se perderán',dirtyQ:'Estás editando algo que aún no has guardado. Para empezar la guía volveremos a la página principal. ¿Continuar?',dirtyY:'Continuar',dirtyN:'No, seguir editando',end:'Terminar la guía',see:'Ver dónde',sof:'{n} de {m}',head:'¿Qué quieres hacer?',sub:'Elige una tarea y te guío paso a paso.',back:'Volver al menú',need:'Necesitas',step:'Paso {n} de {m}',show:'¿Dónde está?',ok:'¡Hecho!',wait:'Haz este paso para continuar.',opt:'Este paso es opcional: puedes seguir.',fin:'¡Todo listo! Tarea completada.',nobody:'Confirmado, nadie mira',prev:'Anterior',next:'Siguiente',done:'¡Listo!',close:'Cerrar ayuda',expand:'Ver la guía completa',miss:'Ahora no lo veo en pantalla. Si cerraste una ventana, vuelve al paso anterior.',already:'Ya tienes la sesión iniciada como {x}: este paso ya está hecho.',go:'Abrir acceso seguro',
  reg:{t:'Quiero registrarme',need:['Correo electrónico','Contraseña','Apodo'],s:['Abre el menú de tu cuenta, arriba a la derecha.','Pulsa {k:signInUp}.','En la ventana, cambia a {k:register}.','Escribe tu correo, una contraseña y el apodo con el que te verán los demás. Marca la casilla de privacidad.','Pulsa {k:createAcc}. Si te llega un correo de confirmación, ábrelo y ya está.']},
  join:{t:'Quiero unirme a un evento',need:['Tu nombre o apodo','Contraseña, si la noche es privada'],s:['Ve a la sección {k:events}.','Pulsa {k:join} en la noche que quieras. La próxima sale destacada arriba.','Escribe tu nombre o apodo. Si tienes cuenta, ya sale puesto.','Elige una mesa con plazas libres.','Pulsa {k:join} para confirmar. Tu sitio aparecerá en la mesa al momento.']},
  req:{t:'Quiero pedir que traigan un juego',need:['Tu nombre o apodo','Una nota para el anfitrión (opcional)'],s:['Ve a la sección {k:events}.','En la noche que quieras, pulsa {k:avail}.','Busca el juego en la lista y pulsa {k:request}.','Escribe tu nombre y, si quieres, una nota para el anfitrión.','Pulsa {k:request} para enviarlo. Cuando el anfitrión lo acepte, el juego aparecerá en una mesa.']},
  bring:{t:'Quiero traer mi juego',need:['El juego (o su nombre)','Cuenta, para elegir entre los tuyos'],s:['Ve a la sección {k:events}.','En la noche que quieras, pulsa {k:avail}.','Pulsa {k:bringOwn}.','Elige uno de tus juegos o rellena el formulario para registrar uno nuevo. Buscar en BoardGameGeek rellena casi todo.','Confírmalo. Se crea una mesa con tu juego y te sienta en ella. Si el juego es nuevo, el admin lo aprueba antes.']},
  ev:{t:'Quiero crear un evento',need:['Fecha y lugar','Hora de inicio y fin','Contraseña, si quieres una noche privada'],s:['Ve a la sección {k:events}.','Pulsa {k:propose}.','Elige fecha, lugar, horario y cuántas mesas caben.','Si quieres, añade título, contraseña o una nota para el admin. Después envía la propuesta: saldrá en el calendario cuando el admin la apruebe.']},
  world:{t:'Quiero dominar el mundo. ¡Muajajaja!',need:['Nombre de agente','Contraseña','Nervios de acero'],s:['Comprueba que nadie mira por encima de tu hombro y confírmalo.','Pulsa {b:go}. Te llevaremos a una conexión cifrada.','Introduce tu nombre de agente.','Introduce la contraseña.','Entra en la sección secreta. El resto, ya lo sabes.']}},
-en:{fab:'Help',end:'End the guide',see:'Show where',sof:'{n} of {m}',head:'What do you want to do?',sub:'Pick a task and I’ll guide you step by step.',back:'Back to the menu',need:'You need',step:'Step {n} of {m}',show:'Where is it?',ok:'Done!',wait:'Do this step to continue.',opt:'This step is optional: you can carry on.',fin:'All set! Task complete.',nobody:'Confirmed, nobody is looking',prev:'Back',next:'Next',done:'Done!',close:'Close help',expand:'See the full guide',miss:'I can’t see it on screen right now. If you closed a window, go back a step.',already:'You’re already signed in as {x}: this step is done.',go:'Open secure access',
+en:{fab:'Help',dirtyT:'Your changes will be lost',dirtyQ:'You are editing something you haven’t saved yet. To start the guide we’ll go back to the main page. Continue?',dirtyY:'Continue',dirtyN:'No, keep editing',end:'End the guide',see:'Show where',sof:'{n} of {m}',head:'What do you want to do?',sub:'Pick a task and I’ll guide you step by step.',back:'Back to the menu',need:'You need',step:'Step {n} of {m}',show:'Where is it?',ok:'Done!',wait:'Do this step to continue.',opt:'This step is optional: you can carry on.',fin:'All set! Task complete.',nobody:'Confirmed, nobody is looking',prev:'Back',next:'Next',done:'Done!',close:'Close help',expand:'See the full guide',miss:'I can’t see it on screen right now. If you closed a window, go back a step.',already:'You’re already signed in as {x}: this step is done.',go:'Open secure access',
  reg:{t:'I want to sign up',need:['Email address','Password','Nickname'],s:['Open your account menu, top right.','Press {k:signInUp}.','In the window, switch to {k:register}.','Enter your email, a password and the nickname others will see. Tick the privacy box.','Press {k:createAcc}. If a confirmation email arrives, open it and you’re in.']},
  join:{t:'I want to join an event',need:['Your name or nickname','Password, if the night is private'],s:['Go to {k:events}.','Press {k:join} on the night you want. The next one is featured at the top.','Type your name or nickname. With an account it’s already filled in.','Pick a table with free seats.','Press {k:join} to confirm. Your seat shows up at the table straight away.']},
  req:{t:'I want to ask for a game to be brought',need:['Your name or nickname','A note for the host (optional)'],s:['Go to {k:events}.','On the night you want, press {k:avail}.','Find the game in the list and press {k:request}.','Type your name and, if you like, a note for the host.','Press {k:request} to send it. Once the host accepts, the game appears at a table.']},
  bring:{t:'I want to bring my game',need:['The game (or its name)','An account, to pick from yours'],s:['Go to {k:events}.','On the night you want, press {k:avail}.','Press {k:bringOwn}.','Pick one of your games or fill in the form to register a new one. Searching BoardGameGeek fills in most of it.','Confirm. A table is created with your game and you’re seated. A new game is approved by the admin first.']},
  ev:{t:'I want to create an event',need:['Date and venue','Start and end time','Password, for a private night'],s:['Go to {k:events}.','Press {k:propose}.','Choose the date, venue, times and how many tables fit.','Optionally add a title, a password or a note for the admin. Then send the proposal: it shows up in the calendar once the admin approves it.']},
  world:{t:'I want to rule the world. Mwahahaha!',need:['Agent name','Password','Nerves of steel'],s:['Make sure nobody is looking over your shoulder and confirm it.','Press {b:go}. We’ll move you to an encrypted connection.','Enter your agent name.','Enter the password.','Enter the secret section. You know the rest.']}},
-pl:{fab:'Pomoc',end:'Zakończ przewodnik',see:'Pokaż gdzie',sof:'{n} z {m}',head:'Co chcesz zrobić?',sub:'Wybierz zadanie, a poprowadzę cię krok po kroku.',back:'Wróć do menu',need:'Potrzebujesz',step:'Krok {n} z {m}',show:'Gdzie to jest?',ok:'Zrobione!',wait:'Wykonaj ten krok, aby przejść dalej.',opt:'Ten krok jest opcjonalny: możesz iść dalej.',fin:'Gotowe! Zadanie wykonane.',nobody:'Potwierdzam, nikt nie patrzy',prev:'Wstecz',next:'Dalej',done:'Gotowe!',close:'Zamknij pomoc',expand:'Pokaż cały przewodnik',miss:'Nie widzę tego teraz na ekranie. Jeśli zamknięto okno, wróć o krok.',already:'Jesteś już zalogowany jako {x}: ten krok jest zrobiony.',go:'Otwórz bezpieczny dostęp',
+pl:{fab:'Pomoc',dirtyT:'Zmiany zostaną utracone',dirtyQ:'Edytujesz coś, czego jeszcze nie zapisano. Aby rozpocząć przewodnik, wrócimy na stronę główną. Kontynuować?',dirtyY:'Kontynuuj',dirtyN:'Nie, edytuję dalej',end:'Zakończ przewodnik',see:'Pokaż gdzie',sof:'{n} z {m}',head:'Co chcesz zrobić?',sub:'Wybierz zadanie, a poprowadzę cię krok po kroku.',back:'Wróć do menu',need:'Potrzebujesz',step:'Krok {n} z {m}',show:'Gdzie to jest?',ok:'Zrobione!',wait:'Wykonaj ten krok, aby przejść dalej.',opt:'Ten krok jest opcjonalny: możesz iść dalej.',fin:'Gotowe! Zadanie wykonane.',nobody:'Potwierdzam, nikt nie patrzy',prev:'Wstecz',next:'Dalej',done:'Gotowe!',close:'Zamknij pomoc',expand:'Pokaż cały przewodnik',miss:'Nie widzę tego teraz na ekranie. Jeśli zamknięto okno, wróć o krok.',already:'Jesteś już zalogowany jako {x}: ten krok jest zrobiony.',go:'Otwórz bezpieczny dostęp',
  reg:{t:'Chcę się zarejestrować',need:['Adres e-mail','Hasło','Pseudonim'],s:['Otwórz menu konta w prawym górnym rogu.','Naciśnij {k:signInUp}.','W oknie przełącz na {k:register}.','Wpisz e-mail, hasło i pseudonim widoczny dla innych. Zaznacz zgodę na prywatność.','Naciśnij {k:createAcc}. Jeśli przyjdzie e-mail z potwierdzeniem, otwórz go i gotowe.']},
  join:{t:'Chcę dołączyć do spotkania',need:['Imię lub pseudonim','Hasło, jeśli wieczór jest prywatny'],s:['Przejdź do sekcji {k:events}.','Naciśnij {k:join} przy wybranym wieczorze. Najbliższy jest wyróżniony na górze.','Wpisz imię lub pseudonim. Z kontem jest już wpisane.','Wybierz stół z wolnymi miejscami.','Naciśnij {k:join}, aby potwierdzić. Twoje miejsce od razu pojawi się przy stole.']},
  req:{t:'Chcę poprosić o przyniesienie gry',need:['Imię lub pseudonim','Notatka dla gospodarza (opcjonalnie)'],s:['Przejdź do sekcji {k:events}.','Przy wybranym wieczorze naciśnij {k:avail}.','Znajdź grę na liście i naciśnij {k:request}.','Wpisz imię i, jeśli chcesz, notatkę dla gospodarza.','Naciśnij {k:request}, aby wysłać. Gdy gospodarz zaakceptuje, gra pojawi się przy stole.']},
@@ -2593,6 +2596,16 @@ var GUIDES=[
 {id:'world',ic:'globe',fin:function(){return false;},steps:[
  {act:'nobody',at:function(){return !!GD.ev.nobody;}},
  {act:'go',at:function(){return false;}},{at:function(){return false;}},{at:function(){return false;}},{at:function(){return false;}}]}];
+/* ¿Hay una ventana con datos sin guardar? Compara cada campo con su valor inicial (las búsquedas no cuentan). */
+function gdDirty(){if(!modal)return false;var c=$('#mcard');if(!c)return false;var f=c.querySelectorAll('input,textarea,select');
+for(var i=0;i<f.length;i++){var x=f[i];if(x.id==='avq'||x.id==='bggQ'||x.type==='hidden'||x.type==='search'||x.readOnly||x.disabled)continue;
+ if(x.type==='checkbox'||x.type==='radio'){if(x.checked!==x.defaultChecked)return true;}
+ else if(x.tagName==='SELECT'){for(var j=0;j<x.options.length;j++)if(x.options[j].selected!==x.options[j].defaultSelected&&!(j===0&&!x.querySelector('option[selected]')))return true;}
+ else if(x.value!==x.defaultValue)return true;}
+return false;}
+/* La guía siempre arranca desde la página principal */
+function gdHome(){if(modal)closeModal();if(drawer)closeDrawer();closePop();UI.tab='events';renderAll();window.scrollTo({top:0,behavior:'auto'});}
+function gdAsk(id){if(gdDirty()){GD.ask=id;GD.menu=true;gdRender();var b=$('#gdPanel [data-gd="cont"]');if(b)b.focus();return;}gdHome();gdStart(id);}
 function gdG(){for(var i=0;i<GUIDES.length;i++)if(GUIDES[i].id===GD.g)return GUIDES[i];return null;}
 function gdUnhl(){if(GD.hl){GD.hl.classList.remove('gd-hl');GD.hl=null;}}
 /* paso actual = primer paso que aún no se cumple; así siempre empieza (y vuelve) donde está el usuario */
@@ -2601,9 +2614,11 @@ function gdEnd(){clearInterval(GD.timer);clearTimeout(GD.finT);GD.g=null;GD.s=-1
 function gdRenderFab(){var f=$('#gdFab');if(!f)return;f.classList.toggle('on',GD.menu);f.classList.toggle('busy',!!GD.g&&!GD.menu);
 f.setAttribute('aria-expanded',GD.menu?'true':'false');f.setAttribute('aria-label',GD.menu?gt('close'):gt('fab'));}
 function gdRender(){gdRenderFab();var p=$('#gdPanel');if(!p)return;p.hidden=!GD.menu;
-if(GD.menu)p.innerHTML='<div class="gdhead"><b class="gdtitle">'+esc(gt('head'))+'</b><p>'+esc(gt('sub'))+'</p></div><div class="gdmenu">'+
+if(GD.menu&&GD.ask){p.setAttribute('role','alertdialog');p.innerHTML='<div class="gdhead gdwarn">'+ic('alert','s')+'<div><b class="gdtitle">'+esc(gt('dirtyT'))+'</b><p>'+esc(gt('dirtyQ'))+'</p></div></div>'+
+ '<div class="gdfoot"><button type="button" class="btn btn-g btn-sm" data-gd="cancel">'+esc(gt('dirtyN'))+'</button><button type="button" class="btn btn-p btn-sm" data-gd="cont">'+esc(gt('dirtyY'))+'</button></div>';}
+else if(GD.menu){p.setAttribute('role','dialog');p.innerHTML='<div class="gdhead"><b class="gdtitle">'+esc(gt('head'))+'</b><p>'+esc(gt('sub'))+'</p></div><div class="gdmenu">'+
  GUIDES.map(function(x){return '<button type="button" class="gdopt'+(x.id==='world'?' gdw':'')+(GD.g===x.id?' cur':'')+'" data-gd="pick" data-g="'+x.id+'"><span class="gdic">'+ic(x.ic,'s')+'</span><span>'+esc(gt(x.id).t)+'</span></button>';}).join('')+
- (GD.g?'<button type="button" class="gdend" data-gd="end">'+ic('x','xs')+esc(gt('end'))+'</button>':'')+'</div>';
+ (GD.g?'<button type="button" class="gdend" data-gd="end">'+ic('x','xs')+esc(gt('end'))+'</button>':'')+'</div>';}
 gdTip();}
 function gdTip(){var tp=$('#gdTip');if(!tp)return;var g=gdG();
 if(!g||GD.menu){tp.hidden=true;gdUnhl();return;}
@@ -2647,15 +2662,17 @@ window.addEventListener('resize',function(){if(GD.g)gdTip();});
 document.addEventListener('input',function(ev){var id=ev.target&&ev.target.id;if(id)GD.touch[id]=1;},true);
 document.addEventListener('change',function(ev){var id=ev.target&&ev.target.id;if(id)GD.touch[id]=1;},true);
 document.addEventListener('click',function(ev){
-if(ev.target.closest('#gdFab')){gdMenu();return;}
-if(GD.menu&&!ev.target.closest('#gdPanel')){GD.menu=false;gdRender();}
+if(ev.target.closest('#gdFab')){GD.ask=null;gdMenu();return;}
+if(GD.menu&&!ev.target.closest('#gdPanel')){GD.ask=null;GD.menu=false;gdRender();}
 var b=ev.target.closest('[data-gd]');if(!b)return;var a=b.getAttribute('data-gd');
-if(a==='pick')gdStart(b.getAttribute('data-g'));
+if(a==='pick')gdAsk(b.getAttribute('data-g'));
+else if(a==='cont'){var id2=GD.ask;GD.ask=null;GD.menu=false;gdHome();gdStart(id2);}
+else if(a==='cancel'){GD.ask=null;GD.menu=false;gdEnd();gdRender();var fc=$('#mcard input:not([type=hidden]),#mcard textarea');if(fc)fc.focus();else $('#gdFab').focus();}
 else if(a==='end'){GD.menu=false;gdEnd();gdRender();$('#gdFab').focus();}
 else if(a==='see'&&GD.hl){GD.hl.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});GD.hl.classList.remove('gd-hl');void GD.hl.offsetWidth;GD.hl.classList.add('gd-hl');}
 else if(a==='nobody'){gdEv('nobody');var g2=$('#gdTip [data-gd="go"]');if(g2)g2.focus();}
 else if(a==='go'){try{sessionStorage.setItem('ibg_hq_brief','1');}catch(e){}location.href='/hq/';}});
-document.addEventListener('keydown',function(ev){if(ev.key!=='Escape')return;if(GD.menu){gdMenu(false);$('#gdFab').focus();}else if(GD.g&&!modal&&!pop)gdEnd();});
+document.addEventListener('keydown',function(ev){if(ev.key!=='Escape')return;if(GD.menu){GD.ask=null;gdMenu(false);$('#gdFab').focus();}else if(GD.g&&!modal&&!pop)gdEnd();});
 document.addEventListener('click',function(ev){
 var el=ev.target.closest?ev.target.closest('[data-act]'):null;
 if(!el){if(pop&&!(ev.target.closest&&ev.target.closest('#pop')))closePop();return;}
