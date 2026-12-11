@@ -63,9 +63,9 @@ async function upload(req, url, user, prof, admin) {
   if (!t) throw new E("imgtype", 415);
   if (kind === "cover") {
     if (!okId(id)) throw new E("bad");
-    const g = (await q("SELECT id, owner_user_id, cover, image FROM games WHERE id = $1", [id]))[0];
+    const g = (await q("SELECT id, owner, owner_user_id, cover, image FROM games WHERE id = $1", [id]))[0];
     if (!g) throw new E("notfound", 404);
-    if (!admin && !(user && g.owner_user_id === user.id)) throw new E("forbidden", 403);
+    if (!admin && !ownsGame(g, user, prof)) throw new E("forbidden", 403);
     const key = "covers/" + id + "-" + Date.now().toString(36) + "." + t[1];
     await imgStore().set(key, buf, { metadata: { type: t[0] } });
     const u = "/api/img/" + key;
@@ -171,6 +171,14 @@ async function setPass(id, b) {
   else if (typeof b.password === "string" && b.password.trim()) await q("UPDATE events SET pass_hash = $2 WHERE id = $1", [id, passHash(id, b.password.trim().slice(0, 100))]);
 }
 
+// Un juego es tuyo si está vinculado a tu cuenta o, si no tiene cuenta vinculada,
+// su propietario coincide con tu apodo (los apodos están reservados por cuenta).
+function ownsGame(g, user, prof) {
+  if (!g || !user) return false;
+  if (g.owner_user_id) return g.owner_user_id === user.id;
+  return !!(prof && prof.nick && nrm(g.owner || "") === nrm(prof.nick));
+}
+
 // ───────────── lectura ─────────────
 async function state(req, user, prof, adminMode) {
   const [games, places, events, tables, players, requests, reviews, settings, users] = await Promise.all([
@@ -213,7 +221,7 @@ async function state(req, user, prof, adminMode) {
     games: games.filter((g) => g.status !== "pending" || adminMode || (user && g.owner_user_id === user.id)).map((g) => ({
       id: g.id, name: g.name, owner: g.owner, min: g.min_p, max: g.max_p, teams: g.teams, slotsRaw: g.slots_raw,
       cx: g.cx, notes: g.notes, src: g.src, bggId: g.bgg_id, image: g.image, year: g.year,
-      member: !!g.owner_user_id, mine: !!(user && g.owner_user_id === user.id), status: g.status,
+      member: !!g.owner_user_id, mine: ownsGame(g, user, prof), status: g.status,
       cover: g.cover, description: g.description, descI18n: g.desc_i18n || {}, lang: g.lang || "", playMin: g.play_min, playMax: g.play_max, rating: g.rating,
       ratingVotes: g.rating_votes, poll: g.poll, bggName: g.bgg_name,
       createdAt: Number(g.created_at), updatedAt: Number(g.updated_at),
@@ -820,8 +828,8 @@ const ME = {
     needProfile(prof);
     const id = okId(b.game?.id) ? b.game.id : null;
     if (id) {
-      const g = (await q("SELECT owner_user_id FROM games WHERE id = $1", [id]))[0];
-      if (g && g.owner_user_id !== user.id) throw new E("forbidden", 403);
+      const g = (await q("SELECT owner, owner_user_id FROM games WHERE id = $1", [id]))[0];
+      if (g && !ownsGame(g, user, prof)) throw new E("forbidden", 403);
     }
     const r = await ADMIN["game.save"]({ game: { ...b.game, owner: prof.nick } });
     await q("UPDATE games SET owner_user_id = $2, owner = $3 WHERE id = $1", [r.id, user.id, prof.nick]);
@@ -837,7 +845,8 @@ const ME = {
       if (!ev) throw new E("notfound", 404);
       if (ev.date < todayWaw()) throw new E("past");
       const g = (await x("SELECT * FROM games WHERE id = $1", [b.gameId]))[0];
-      if (!g || g.owner_user_id !== user.id) throw new E("forbidden", 403);
+      if (!ownsGame(g, user, prof)) throw new E("forbidden", 403);
+      if (!g.owner_user_id) await x("UPDATE games SET owner_user_id = $2 WHERE id = $1 AND owner_user_id IS NULL", [g.id, user.id]);
       if ((await x("SELECT 1 FROM event_tables WHERE event_id = $1 AND game_id = $2", [ev.id, g.id])).length) throw new E("inevent", 409);
       if (g.status === "pending") return pendingBring(x, ev, g, prof.nick, prof);
       const { id: tid, n } = await placeGame(x, ev, { gameId: g.id, owner: prof.nick, min: Math.min(g.min_p || 2, 12), max: Math.min(g.max_p || 4, 12), cx: g.cx, rules: prof.nick });
@@ -849,8 +858,9 @@ const ME = {
   },
   async "game-delete"(b, user, prof) {
     needProfile(prof);
-    const r = await q("DELETE FROM games WHERE id = $1 AND owner_user_id = $2 RETURNING id", [b.id, user.id]);
-    if (!r.length) throw new E("forbidden", 403);
+    const g = (await q("SELECT owner, owner_user_id FROM games WHERE id = $1", [b.id]))[0];
+    if (!ownsGame(g, user, prof)) throw new E("forbidden", 403);
+    await q("DELETE FROM games WHERE id = $1", [b.id]);
     return { ok: true };
   },
 };
