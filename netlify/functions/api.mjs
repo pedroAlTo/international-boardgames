@@ -214,7 +214,7 @@ async function state(req, user, prof, adminMode) {
       id: g.id, name: g.name, owner: g.owner, min: g.min_p, max: g.max_p, teams: g.teams, slotsRaw: g.slots_raw,
       cx: g.cx, notes: g.notes, src: g.src, bggId: g.bgg_id, image: g.image, year: g.year,
       member: !!g.owner_user_id, mine: !!(user && g.owner_user_id === user.id), status: g.status,
-      cover: g.cover, description: g.description, descI18n: g.desc_i18n || {}, playMin: g.play_min, playMax: g.play_max, rating: g.rating,
+      cover: g.cover, description: g.description, descI18n: g.desc_i18n || {}, lang: g.lang || "", playMin: g.play_min, playMax: g.play_max, rating: g.rating,
       ratingVotes: g.rating_votes, poll: g.poll, bggName: g.bgg_name,
       createdAt: Number(g.created_at), updatedAt: Number(g.updated_at),
     })),
@@ -408,6 +408,7 @@ function cleanTable(t = {}, ev = {}) {
     start: tm(t.start, ev.start_t || ev.start || "18:00"), end: tm(t.end, ev.end_t || ev.end || "23:00"), rules: str(t.rules, 30),
   };
 }
+const GAME_LANGS = ["en", "es", "pl", "de", "fr", "it", "pt", "nl", "cs", "uk", "ja", "zh", "ko", "xx"];
 function cleanGame(g = {}) {
   const name = str(g.name, 80);
   if (name.length < 2) throw new E("name");
@@ -419,6 +420,7 @@ function cleanGame(g = {}) {
     name, owner: str(g.owner, 30), min: mn, max: mx, teams: !!g.teams, slotsRaw: str(g.slotsRaw, 40),
     cx: numOrNull(g.cx, 0, 5), notes: str(g.notes, 600), bggId: g.bggId ? int(g.bggId, 1, 1e9, null) : null,
     image: /^https:\/\//.test(img) || isImgUrl(img) ? img : "", year: g.year ? int(g.year, -5000, 3000, null) : null,
+    lang: g.lang === undefined ? undefined : GAME_LANGS.includes(String(g.lang)) ? String(g.lang) : "",
     ...cleanBgg(g),
   };
 }
@@ -436,9 +438,9 @@ function cleanBgg(g) {
 // Guarda en un juego los campos de BGG (si vienen) sin tocar lo demás.
 async function saveBgg(x, id, B, bggId) {
   await x(`UPDATE games SET desc_i18n = CASE WHEN description IS DISTINCT FROM $3 THEN '{}'::jsonb ELSE desc_i18n END, cover=$2, description=$3, play_min=$4, play_max=$5, rating=$6, rating_votes=$7, poll=$8::jsonb,
-           bgg_name=$9, bgg_at=$10 WHERE id=$1`,
+           bgg_name=$9, bgg_at=$10, lang=COALESCE($11, lang) WHERE id=$1`,
     [id, B.cover, B.description, B.playMin, B.playMax, B.rating, B.ratingVotes, B.poll ? JSON.stringify(B.poll) : null, B.bggName,
-      bggId ? Date.now() : null]);
+      bggId ? Date.now() : null, B.lang === undefined ? null : B.lang]);
 }
 async function insertPlayer(x, eventId, tableId, p, keep) {
   const name = str(p.name, 30);
