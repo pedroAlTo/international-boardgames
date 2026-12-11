@@ -1127,7 +1127,7 @@ return o;}
 /* ═══ Datos: servidor (Netlify Database) · localStorage solo para preferencias del dispositivo ═══ */
 var LSP='ibg_prefs_v3',LSSES='ibg_ses_v3',LSTOK='ibg_tokens_v3',LSV='ibg_views_v3',LSEVK='ibg_evkeys_v1',EVK={};
 var DB={games:[],places:[],events:[],reviews:[],views:[],portal:defaultPortal()},SES={nick:'',pin:''},TOK={},READY=false,OFFLINE=false;
-var UI={tab:'events',ev:{q:'',when:'upcoming',place:'',sort:'date'},gm:{q:'',owner:'',pl:'',cx:'',sort:'sortMine',view:'grid',sel:{}},banner:true};
+var UI={tab:'events',ev:{q:'',when:'upcoming',place:'',sort:'date'},gm:{q:'',owner:'',pl:'',cx:'',sort:'sortMine',view:'box',sel:{}},banner:true};
 var modal=null,mctx=null,drawer=null,pop=null,dragId=null,lastFocus=null;
 var TOASTS={},portalTimer=null;
 function lsGet(k,d){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v==null?d:v;}catch(e){return d;}}
@@ -1138,7 +1138,7 @@ LANG=['es','en','pl'].indexOf(pr.lang)>=0?pr.lang:(nl==='pl'||nl==='en'?nl:'es')
 PREFMODE=['dark','light','system'].indexOf(pr.mode)>=0?pr.mode:'system';
 var s=lsGet(LSSES,null);SES=s&&typeof s==='object'?{nick:String(s.nick||''),pin:String(s.pin||'')}:{nick:'',pin:''};
 TOK=lsGet(LSTOK,{});if(!TOK||typeof TOK!=='object')TOK={};EVK=lsGet(LSEVK,{});if(!EVK||typeof EVK!=='object')EVK={};
-DB.views=lsGet(LSV,null);if(!Array.isArray(DB.views))DB.views=[{id:'v1',name:'Pedro',cfg:{q:'',owner:'Pedro',pl:'',cx:'',sort:'sortAZ',view:'grid'}}];}
+DB.views=lsGet(LSV,null);if(!Array.isArray(DB.views))DB.views=[{id:'v1',name:'Pedro',cfg:{q:'',owner:'Pedro',pl:'',cx:'',sort:'sortAZ',view:'box'}}];}
 function savePrefs(){lsSet(LSP,{lang:LANG,mode:PREFMODE});}
 function resolveMode(){return PREFMODE==='system'?(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):PREFMODE;}
 function lum(h){var n=parseInt(h.slice(1),16);return [n>>16&255,n>>8&255,n&255].map(function(v){v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4);}).reduce(function(a,v,i){return a+v*[.2126,.7152,.0722][i];},0);}
@@ -1679,7 +1679,7 @@ return '<div class="evhead reveal"><div><div class="row wrapf"><span class="hico
 '<select class="flt" data-role="gpl"><option value="">'+t('playersF')+'</option>'+[1,2,3,4,5,6,7,8,9].map(function(n){return '<option value="'+n+'"'+(f.pl===String(n)?' selected':'')+'>'+n+'</option>';}).join('')+'</select>'+
 '<select class="flt" data-role="gcx"><option value="">'+t('cxF2')+'</option>'+[['l','cxL'],['m','cxM'],['h','cxH']].map(function(x){return '<option value="'+x[0]+'"'+(f.cx===x[0]?' selected':'')+'>'+t(x[1])+'</option>';}).join('')+'</select>'+
 '<select class="flt" data-role="gsort">'+sorts.map(function(s){return '<option value="'+s+'"'+(f.sort===s?' selected':'')+'>'+t(s)+'</option>';}).join('')+'</select>'+
-'<div class="seg">'+['grid','box','iso','list'].map(function(v){return '<button data-act="gview" data-v="'+v+'" class="'+(f.view===v?'on':'')+'" title="'+t('view_'+v)+'">'+ic({grid:'grid',box:'box3d',iso:'table3d',list:'rows'}[v],'s')+'</button>';}).join('')+'</div>'+
+'<div class="seg">'+['box','iso','grid','list'].map(function(v){return '<button data-act="gview" data-v="'+v+'" class="'+(f.view===v?'on':'')+'" title="'+t('view_'+v)+'">'+ic({grid:'grid',box:'box3d',iso:'table3d',list:'rows'}[v],'s')+'</button>';}).join('')+'</div>'+
 (DB.me&&DB.me.nick?'<label class="row t-sm t-mut" style="cursor:pointer;padding:0 4px"><input type="checkbox" data-role="gmine"'+(f.mine?' checked':'')+'>'+t('onlyMine')+'</label>':'')+
 '<button class="btn btn-g" data-act="views">'+ic('bookmark','s')+t('views')+'</button>'+
 (isAdmin()?'<button class="ib" data-act="gselall" title="'+t('selectAll')+'">'+ic('checksq','s')+'</button>':'')+
