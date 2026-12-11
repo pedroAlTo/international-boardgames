@@ -941,6 +941,69 @@ html,body{overflow-x:clip}
 .bpimg{width:36px;height:36px;border-radius:9px;object-fit:cover;flex-shrink:0;background:var(--card2)}
 .bpsep{display:flex;align-items:center;gap:10px;margin:16px 0 0}
 .bpsep::before,.bpsep::after{content:"";flex:1;height:1px;background:var(--line)}
+/* Guía de ayuda */
+#gdFab{position:fixed;right:20px;bottom:20px;z-index:70;width:54px;height:54px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;
+  background:var(--btnA,var(--A));color:var(--onA,#fff);font-family:var(--disp);font-size:26px;font-weight:800;line-height:1;
+  box-shadow:0 2px 4px rgba(0,0,0,.25),0 14px 30px -12px var(--glow,rgba(0,0,0,.5));transition:transform .18s,filter .18s}
+#gdFab:hover{transform:translateY(-2px);filter:brightness(1.06)}
+#gdFab:focus-visible{outline:3px solid var(--C);outline-offset:3px}
+#gdFab .gx{display:none}#gdFab.on .gq{display:none}#gdFab.on .gx{display:block}
+#gdFab .gx svg{width:22px;height:22px}
+#gdPanel{position:fixed;right:20px;bottom:86px;z-index:70;width:min(372px,calc(100vw - 24px));max-height:calc(100vh - 120px);overflow-y:auto;
+  background:var(--card);border:1px solid var(--line2,var(--line));border-radius:20px;box-shadow:var(--shadow-lg,var(--shadow));color:var(--ink);
+  transform-origin:100% 100%;animation:gdIn .18s ease-out}
+@keyframes gdIn{from{opacity:0;transform:translateY(8px) scale(.98)}}
+.gdhead{padding:18px 18px 10px}
+.gdhead p{margin:4px 0 0;font-size:13.5px;color:var(--mut)}
+.gdtitle{text-decoration:none;font-family:var(--disp);font-size:18px;font-weight:700;letter-spacing:-.01em;line-height:1.25;display:block}
+.gdhead2{display:flex;align-items:center;gap:8px;padding-bottom:4px}
+.gdback{flex-shrink:0;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--mut);display:grid;place-items:center;cursor:pointer}
+.gdback svg{transform:rotate(90deg)}
+.gdback:hover{color:var(--ink);border-color:var(--line2,var(--line))}
+.gdmenu{display:flex;flex-direction:column;gap:6px;padding:4px 12px 14px}
+.gdopt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--card2);
+  color:var(--ink);font:inherit;font-size:14.5px;font-weight:500;cursor:pointer;transition:border-color .15s,background .15s}
+.gdopt:hover,.gdopt:focus-visible{border-color:var(--Ab);background:var(--As)}
+.gdic{flex-shrink:0;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--As);color:var(--btnA,var(--A))}
+.gdw .gdic{background:rgba(225,29,72,.14);color:#f43f5e}
+.gdbody{padding:6px 18px 4px}
+.gdneed{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:14px}
+.gdneed span{font-size:12.5px;color:var(--dim);margin-right:2px}
+.gdneed i{font-style:normal;display:inline-flex;align-items:center;gap:4px;font-size:12.5px;padding:3px 9px;border-radius:99px;background:var(--As);border:1px solid var(--Ab);color:var(--ink)}
+.gdneed i svg{width:12px;height:12px;color:var(--btnA,var(--A))}
+.gdstepn{font-size:12.5px;color:var(--dim);margin:0 0 4px;flex-shrink:0}
+.gdk{font-weight:700;color:var(--ink);white-space:nowrap}
+.gdk::before{content:"«"}.gdk::after{content:"»"}
+.gdnote{display:flex;gap:6px;align-items:flex-start;font-size:12.5px;color:var(--mut);margin:0 0 10px}
+.gdnote svg{flex-shrink:0;margin-top:2px}
+.gdfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px 14px;border-top:1px solid var(--line)}
+.gdfoot .btn{white-space:nowrap}
+.gdmini{display:none}
+#gdPanel.mini{bottom:84px}
+#gdPanel.dockl{right:auto;left:20px;transform-origin:0 100%}
+#gdPanel.mini .gdhead,#gdPanel.mini .gdbody{display:none}
+#gdPanel.mini .gdmini{display:flex;align-items:center;gap:8px;padding:12px 14px 2px;font-size:13.5px}
+#gdPanel.mini .gdfoot{border-top:0;padding-top:8px}
+.gd-hl{outline:3px solid var(--btnA,var(--A))!important;outline-offset:4px;animation:gdPulse 1.3s ease-in-out 4;position:relative;z-index:3}
+@keyframes gdPulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--btnA,var(--A)) 55%,transparent)}60%{box-shadow:0 0 0 12px color-mix(in srgb,var(--btnA,var(--A)) 0%,transparent)}}
+footer .footin{padding-right:76px}
+@media(max-width:640px){#gdFab{right:14px;bottom:14px;width:50px;height:50px}#gdPanel{right:12px;bottom:74px;max-height:calc(100vh - 100px)}#gdPanel.mini{bottom:72px}}
+@media(prefers-reduced-motion:reduce){#gdPanel{animation:none}.gd-hl{animation:none}}
+.gdsteps{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:2px}
+.gdsteps li{display:flex;gap:10px;align-items:flex-start;padding:7px 8px;border-radius:12px;font-size:13.5px;line-height:1.45;color:var(--dim)}
+.gdsteps li.on{background:var(--As);color:var(--ink);font-size:14.5px}
+.gdsteps li.ok{color:var(--mut)}
+.gdsteps li.ok .gdst{text-decoration:line-through;text-decoration-color:var(--Ab)}
+.gdn{flex-shrink:0;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11.5px;font-weight:700;border:1px solid var(--line2,var(--line));margin-top:1px}
+.gdsteps li.on .gdn{background:var(--btnA,var(--A));border-color:transparent;color:var(--onA,#fff)}
+.gdsteps li.ok .gdn{background:var(--As);border-color:var(--Ab);color:var(--btnA,var(--A))}
+.gdn svg{width:12px;height:12px}
+.gdsteps li:not(.on) .gdk{color:inherit}
+.gdstate{padding:8px 10px;border-radius:10px;background:var(--card2);border:1px dashed var(--line2,var(--line))}
+.gdstate.isok{border-style:solid;border-color:var(--Ab);color:var(--ink)}
+.gdstate.isok svg{color:var(--btnA,var(--A))}
+.gdokmini{color:var(--btnA,var(--A))}
+.gdfoot .btn[disabled]{opacity:.45;cursor:not-allowed;filter:none;transform:none}
 </style>
 </head>
 <body data-theme="classic">
@@ -969,6 +1032,8 @@ html,body{overflow-x:clip}
 
 <main class="wrap sect" id="main"></main>
 
+<button id="gdFab" type="button" aria-controls="gdPanel" aria-expanded="false" aria-label="?"><span class="gq" aria-hidden="true">?</span><span class="gx" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
+<div id="gdPanel" role="dialog" aria-label="?" hidden></div>
 <footer><div class="wrap footin"><span id="foot"></span><span class="fright"><span id="footBy" class="fby"></span><a id="footDisc" class="fdisc" href="https://discord.gg/ybZbDTwWh" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg><span id="footDiscT">Discord</span></a></span><span id="footk" class="row"></span></div></footer>
 
 <div id="dbd" data-act="drawer-close"></div>
@@ -1393,7 +1458,7 @@ if(!READY){$('#main').innerHTML=statusHtml();renderBulk();return;}
 var mm=$('#main');mm.classList.toggle('still',UI.lastTab===UI.tab);UI.lastTab=UI.tab;
 var page=UI.tab==='events'?eventsPage():UI.tab==='games'?gamesPage():UI.tab==='places'?placesPage():rankPage();
 $('#main').innerHTML=bannerHtml()+page;renderBulk();}
-function renderAll(){renderNav();renderMain();}
+function renderAll(){renderNav();renderMain();if(typeof gdRender==='function')gdRender();}
 function refocus(sel){var el=$(sel),pos=el?el.selectionStart:null;renderMain();var n=$(sel);
 if(n){n.focus();if(pos!=null){try{n.setSelectionRange(pos,pos);}catch(e){}}}}
 function renderBulk(){var b=$('#bulk'),ids=Object.keys(UI.gm.sel);
@@ -2294,7 +2359,7 @@ var tb=findTb(e,tbid);if(!tb)return fail(t('tableReq'));
 if(freeSeats(tb)<=0)return fail(t('noFree'));
 if(btn)btn.disabled=true;
 api('join',{eventId:eid,tableId:tbid,name:name}).then(function(r){
-TOK[r.playerId]=r.token;saveToks();SES.nick=name;saveSes();closeModal();
+TOK[r.playerId]=r.token;saveToks();SES.nick=name;saveSes();closeModal();gdEv('join');
 toast(t('joined',{x:esc(name),n:r.n}),{type:'success'});
 return load().then(function(){rerender();flashCard(eid);});
 }).catch(function(err){if(btn)btn.disabled=false;if(err.code==='neednick'){closeModal();openModal('nickpick',{});return;}fail(errMsg(err));});}
@@ -2310,7 +2375,7 @@ toast(t('removed',{x:esc(p.name),n:r.n}),{type:'info',action:t('undo'),onAction:
 function doRequest(eid){
 var gid=($('#rGame')||{}).value,name=(($('#rName')||{}).value||'').trim(),note=(($('#rNote')||{}).value||'').trim();
 if(!gid||name.length<2){toast(t('nameReq'),{type:'warn'});return;}
-act('request',{eventId:eid,gameId:gid,name:name,note:note},function(){SES.nick=name;saveSes();closeModal();renderNav();toast(t('reqSent'),{type:'success'});});}
+act('request',{eventId:eid,gameId:gid,name:name,note:note},function(){SES.nick=name;saveSes();closeModal();gdEv('req');renderNav();toast(t('reqSent'),{type:'success'});});}
 function approveReq(eid,rid){
 var sel=document.querySelector('[data-role="assign"][data-req="'+rid+'"]');
 adm('request.approve',{id:rid,target:sel?sel.value:'new'},function(r){toast(t('approvedMsg',{n:r.n,g:esc(r.game),x:esc(r.name)}),{type:'success'});});}
@@ -2435,6 +2500,136 @@ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.write
 else fallbackCopy(txt);}
 function fallbackCopy(txt){var ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';
 document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast(t('copied'),{type:'success',dur:1800});}catch(e){}ta.remove();}
+/* ───────── Guía de ayuda (botón flotante «?») ───────── */
+var GDT={
+es:{fab:'Ayuda',head:'¿Qué quieres hacer?',sub:'Elige una tarea y te guío paso a paso.',back:'Volver al menú',need:'Necesitas',step:'Paso {n} de {m}',show:'¿Dónde está?',ok:'¡Hecho!',wait:'Haz este paso para continuar.',opt:'Este paso es opcional: puedes seguir.',fin:'¡Todo listo! Tarea completada.',nobody:'Confirmado, nadie mira',prev:'Anterior',next:'Siguiente',done:'¡Listo!',close:'Cerrar ayuda',expand:'Ver la guía completa',miss:'Ahora no lo veo en pantalla. Si cerraste una ventana, vuelve al paso anterior.',already:'Ya tienes la sesión iniciada como {x}: este paso ya está hecho.',go:'Abrir acceso seguro',
+ reg:{t:'Quiero registrarme',need:['Correo electrónico','Contraseña','Apodo'],s:['Abre el menú de tu cuenta, arriba a la derecha.','Pulsa {k:signInUp}.','En la ventana, cambia a {k:register}.','Escribe tu correo, una contraseña y el apodo con el que te verán los demás. Marca la casilla de privacidad.','Pulsa {k:createAcc}. Si te llega un correo de confirmación, ábrelo y ya está.']},
+ join:{t:'Quiero unirme a un evento',need:['Tu nombre o apodo','Contraseña, si la noche es privada'],s:['Ve a la sección {k:events}.','Pulsa {k:join} en la noche que quieras. La próxima sale destacada arriba.','Escribe tu nombre o apodo. Si tienes cuenta, ya sale puesto.','Elige una mesa con plazas libres.','Pulsa {k:join} para confirmar. Tu sitio aparecerá en la mesa al momento.']},
+ req:{t:'Quiero pedir que traigan un juego',need:['Tu nombre o apodo','Una nota para el anfitrión (opcional)'],s:['Ve a la sección {k:events}.','En la noche que quieras, pulsa {k:avail}.','Busca el juego en la lista y pulsa {k:request}.','Escribe tu nombre y, si quieres, una nota para el anfitrión.','Pulsa {k:request} para enviarlo. Cuando el anfitrión lo acepte, el juego aparecerá en una mesa.']},
+ bring:{t:'Quiero traer mi juego',need:['El juego (o su nombre)','Cuenta, para elegir entre los tuyos'],s:['Ve a la sección {k:events}.','En la noche que quieras, pulsa {k:avail}.','Pulsa {k:bringOwn}.','Elige uno de tus juegos o rellena el formulario para registrar uno nuevo. Buscar en BoardGameGeek rellena casi todo.','Confírmalo. Se crea una mesa con tu juego y te sienta en ella. Si el juego es nuevo, el admin lo aprueba antes.']},
+ ev:{t:'Quiero crear un evento',need:['Fecha y lugar','Hora de inicio y fin','Contraseña, si quieres una noche privada'],s:['Ve a la sección {k:events}.','Pulsa {k:propose}.','Elige fecha, lugar, horario y cuántas mesas caben.','Si quieres, ponle un título, una contraseña para que sea privada y una nota para el admin.','Envía la propuesta. Cuando el admin la apruebe, aparecerá en el calendario.']},
+ world:{t:'Quiero dominar el mundo. ¡Muajajaja!',need:['Nombre de agente','Contraseña','Nervios de acero'],s:['Comprueba que nadie mira por encima de tu hombro y confírmalo.','Pulsa {b:go}. Te llevaremos a una conexión cifrada.','Introduce tu nombre de agente.','Introduce la contraseña.','Entra en la sección secreta. El resto, ya lo sabes.']}},
+en:{fab:'Help',head:'What do you want to do?',sub:'Pick a task and I’ll guide you step by step.',back:'Back to the menu',need:'You need',step:'Step {n} of {m}',show:'Where is it?',ok:'Done!',wait:'Do this step to continue.',opt:'This step is optional: you can carry on.',fin:'All set! Task complete.',nobody:'Confirmed, nobody is looking',prev:'Back',next:'Next',done:'Done!',close:'Close help',expand:'See the full guide',miss:'I can’t see it on screen right now. If you closed a window, go back a step.',already:'You’re already signed in as {x}: this step is done.',go:'Open secure access',
+ reg:{t:'I want to sign up',need:['Email address','Password','Nickname'],s:['Open your account menu, top right.','Press {k:signInUp}.','In the window, switch to {k:register}.','Enter your email, a password and the nickname others will see. Tick the privacy box.','Press {k:createAcc}. If a confirmation email arrives, open it and you’re in.']},
+ join:{t:'I want to join an event',need:['Your name or nickname','Password, if the night is private'],s:['Go to {k:events}.','Press {k:join} on the night you want. The next one is featured at the top.','Type your name or nickname. With an account it’s already filled in.','Pick a table with free seats.','Press {k:join} to confirm. Your seat shows up at the table straight away.']},
+ req:{t:'I want to ask for a game to be brought',need:['Your name or nickname','A note for the host (optional)'],s:['Go to {k:events}.','On the night you want, press {k:avail}.','Find the game in the list and press {k:request}.','Type your name and, if you like, a note for the host.','Press {k:request} to send it. Once the host accepts, the game appears at a table.']},
+ bring:{t:'I want to bring my game',need:['The game (or its name)','An account, to pick from yours'],s:['Go to {k:events}.','On the night you want, press {k:avail}.','Press {k:bringOwn}.','Pick one of your games or fill in the form to register a new one. Searching BoardGameGeek fills in most of it.','Confirm. A table is created with your game and you’re seated. A new game is approved by the admin first.']},
+ ev:{t:'I want to create an event',need:['Date and venue','Start and end time','Password, for a private night'],s:['Go to {k:events}.','Press {k:propose}.','Choose the date, venue, times and how many tables fit.','Optionally add a title, a password to make it private and a note for the admin.','Send the proposal. Once the admin approves it, it appears in the calendar.']},
+ world:{t:'I want to rule the world. Mwahahaha!',need:['Agent name','Password','Nerves of steel'],s:['Make sure nobody is looking over your shoulder and confirm it.','Press {b:go}. We’ll move you to an encrypted connection.','Enter your agent name.','Enter the password.','Enter the secret section. You know the rest.']}},
+pl:{fab:'Pomoc',head:'Co chcesz zrobić?',sub:'Wybierz zadanie, a poprowadzę cię krok po kroku.',back:'Wróć do menu',need:'Potrzebujesz',step:'Krok {n} z {m}',show:'Gdzie to jest?',ok:'Zrobione!',wait:'Wykonaj ten krok, aby przejść dalej.',opt:'Ten krok jest opcjonalny: możesz iść dalej.',fin:'Gotowe! Zadanie wykonane.',nobody:'Potwierdzam, nikt nie patrzy',prev:'Wstecz',next:'Dalej',done:'Gotowe!',close:'Zamknij pomoc',expand:'Pokaż cały przewodnik',miss:'Nie widzę tego teraz na ekranie. Jeśli zamknięto okno, wróć o krok.',already:'Jesteś już zalogowany jako {x}: ten krok jest zrobiony.',go:'Otwórz bezpieczny dostęp',
+ reg:{t:'Chcę się zarejestrować',need:['Adres e-mail','Hasło','Pseudonim'],s:['Otwórz menu konta w prawym górnym rogu.','Naciśnij {k:signInUp}.','W oknie przełącz na {k:register}.','Wpisz e-mail, hasło i pseudonim widoczny dla innych. Zaznacz zgodę na prywatność.','Naciśnij {k:createAcc}. Jeśli przyjdzie e-mail z potwierdzeniem, otwórz go i gotowe.']},
+ join:{t:'Chcę dołączyć do spotkania',need:['Imię lub pseudonim','Hasło, jeśli wieczór jest prywatny'],s:['Przejdź do sekcji {k:events}.','Naciśnij {k:join} przy wybranym wieczorze. Najbliższy jest wyróżniony na górze.','Wpisz imię lub pseudonim. Z kontem jest już wpisane.','Wybierz stół z wolnymi miejscami.','Naciśnij {k:join}, aby potwierdzić. Twoje miejsce od razu pojawi się przy stole.']},
+ req:{t:'Chcę poprosić o przyniesienie gry',need:['Imię lub pseudonim','Notatka dla gospodarza (opcjonalnie)'],s:['Przejdź do sekcji {k:events}.','Przy wybranym wieczorze naciśnij {k:avail}.','Znajdź grę na liście i naciśnij {k:request}.','Wpisz imię i, jeśli chcesz, notatkę dla gospodarza.','Naciśnij {k:request}, aby wysłać. Gdy gospodarz zaakceptuje, gra pojawi się przy stole.']},
+ bring:{t:'Chcę przynieść swoją grę',need:['Gra (lub jej nazwa)','Konto, aby wybrać spośród swoich'],s:['Przejdź do sekcji {k:events}.','Przy wybranym wieczorze naciśnij {k:avail}.','Naciśnij {k:bringOwn}.','Wybierz jedną ze swoich gier albo wypełnij formularz nowej. Wyszukiwanie w BoardGameGeek uzupełni prawie wszystko.','Potwierdź. Powstanie stół z twoją grą i usiądziesz przy nim. Nową grę najpierw zatwierdza admin.']},
+ ev:{t:'Chcę utworzyć spotkanie',need:['Data i miejsce','Godzina rozpoczęcia i końca','Hasło, jeśli wieczór ma być prywatny'],s:['Przejdź do sekcji {k:events}.','Naciśnij {k:propose}.','Wybierz datę, miejsce, godziny i liczbę stołów.','Opcjonalnie dodaj tytuł, hasło dla prywatnego wieczoru i notatkę dla admina.','Wyślij propozycję. Po zatwierdzeniu przez admina pojawi się w kalendarzu.']},
+ world:{t:'Chcę zawładnąć światem. Muahahaha!',need:['Nazwa agenta','Hasło','Nerwy ze stali'],s:['Upewnij się, że nikt nie zagląda ci przez ramię, i potwierdź to.','Naciśnij {b:go}. Przeniesiemy cię na szyfrowane połączenie.','Wpisz nazwę agenta.','Wpisz hasło.','Wejdź do tajnej sekcji. Resztę już znasz.']}}};
+function gt(k){var d=GDT[LANG]||GDT.es;return d[k]!=null?d[k]:GDT.es[k];}
+function gfmt(s){return esc(s).replace(/\{k:(\w+)\}/g,function(_,k){return '<b class="gdk">'+esc(t(k))+'</b>';}).replace(/\{b:(\w+)\}/g,function(_,k){return '<b class="gdk">'+esc(gt(k))+'</b>';});}
+var GD={open:false,g:null,s:0,ok:{},ev:{},touch:{},hl:null,timer:0,adv:0};
+function gdEv(k){GD.ev[k]=1;gdTick();}
+function gdVis(sel){var l=[].concat(sel);for(var i=0;i<l.length;i++){var n=document.querySelectorAll(l[i]);for(var j=0;j<n.length;j++){var r=n[j].getBoundingClientRect();if(r.width>0&&r.height>0)return n[j];}}return null;}
+function gdVal(id){var e=$(id);return e?String(e.value||'').trim():'';}
+var EVTAB=function(){return UI.tab==='events';};
+var HERO_JOIN=['.card.hero [data-act="join"]','[data-act="join"]'],HERO_AV=['.card.hero [data-act="avail"]','[data-act="avail"]'];
+/* Cada paso: sel = lo que se marca en pantalla; done = se cumple solo cuando el usuario lo ha hecho; opt = paso opcional (se puede saltar). */
+var GUIDES=[
+{id:'reg',ic:'user',steps:[
+ {sel:'#sessChip',done:function(){return !!gdVis('#pop [data-act="auth"]')||modal==='auth';}},
+ {sel:'#pop [data-act="auth"]',done:function(){return modal==='auth';}},
+ {sel:'#mcard [data-act="auth-mode"][data-mode="register"]',done:function(){return modal==='auth'&&!!$('#aNick');}},
+ {sel:['#aEmail','#aNick'],done:function(){return /@.+\./.test(gdVal('#aEmail'))&&gdVal('#aPass').length>=6&&gdVal('#aNick').length>=2&&!!($('#aPriv')&&$('#aPriv').checked);}},
+ {sel:'#authForm [type=submit]',done:function(){return !!GD.ev.reg||!!(DB.me&&DB.me.nick);}}]},
+{id:'join',ic:'hand',steps:[
+ {sel:'[data-act="tab"][data-tab="events"]',done:EVTAB},
+ {sel:HERO_JOIN,done:function(){return modal==='join';}},
+ {sel:'#jName',done:function(){return modal==='join'&&gdVal('#jName').length>=2;}},
+ {sel:'#mcard .opt:not(.off)',done:function(){return modal==='join'&&!!(mctx&&mctx.tb);}},
+ {sel:'#mcard [data-act="join-do"]',done:function(){return !!GD.ev.join;}}]},
+{id:'req',ic:'send',steps:[
+ {sel:'[data-act="tab"][data-tab="events"]',done:EVTAB},
+ {sel:HERO_AV,done:function(){return modal==='avail'||modal==='req';}},
+ {sel:'#mcard [data-act="req-new"]',done:function(){return modal==='req';}},
+ {sel:['#rName','#rNote'],done:function(){return modal==='req'&&gdVal('#rName').length>=2;}},
+ {sel:'#mcard [data-act="req-do"]',done:function(){return !!GD.ev.req;}}]},
+{id:'bring',ic:'dice',steps:[
+ {sel:'[data-act="tab"][data-tab="events"]',done:EVTAB},
+ {sel:HERO_AV,done:function(){return modal==='avail'||modal==='bring';}},
+ {sel:'#mcard [data-act="bring-own"]',done:function(){return modal==='bring';}},
+ {sel:['#mcard .bpick','#gName'],done:function(){return !!GD.ev.bring||(modal==='bring'&&gdVal('#gName').length>=2&&gdVal('#gOwner').length>=2);}},
+ {sel:['#bringForm [type=submit]'],done:function(){return !!GD.ev.bring;}}]},
+{id:'ev',ic:'cal',steps:[
+ {sel:'[data-act="tab"][data-tab="events"]',done:EVTAB},
+ {sel:['[data-act="ev-propose"]','[data-act="ev-new"]'],done:function(){return modal==='propose'||modal==='evform';}},
+ {sel:['#pDate','#eDate'],done:function(){return (modal==='propose'||modal==='evform')&&!!(GD.touch.pDate||GD.touch.pPlace||GD.touch.pStart||GD.touch.pEnd||GD.touch.pMax||GD.touch.eDate||GD.touch.ePlace||GD.touch.eStart);}},
+ {sel:['#pPass','#ePass'],opt:1,done:function(){return !!GD.ev.prop;}},
+ {sel:['#propForm [type=submit]','#evForm [type=submit]'],done:function(){return !!GD.ev.prop;}}]},
+{id:'world',ic:'globe',steps:[
+ {done:function(){return !!GD.ev.nobody;}},
+ {sel:'#gdPanel .gdgo',done:function(){return false;}},{done:function(){return false;}},{done:function(){return false;}},{done:function(){return false;}}]}];
+function gdG(){for(var i=0;i<GUIDES.length;i++)if(GUIDES[i].id===GD.g)return GUIDES[i];return null;}
+function gdUnhl(){if(GD.hl){GD.hl.classList.remove('gd-hl');GD.hl=null;}}
+function gdMark(){var g=gdG(),st=g&&g.steps[GD.s];var e=st&&st.sel&&!GD.ok[GD.s]?gdVis(st.sel):null,nw=false;
+if(e!==GD.hl){gdUnhl();if(e){GD.hl=e;e.classList.add('gd-hl');nw=true;}}
+var miss=$('#gdPanel .gdmiss');if(miss)miss.hidden=!!(e||!st||!st.sel||GD.ok[GD.s]);
+gdPlace(nw);}
+/* Coloca el panel para que nunca tape lo que se está marcando: derecha, izquierda o versión compacta. */
+function gdHit(a,b){return !(a.right<b.left-8||a.left>b.right+8||a.bottom<b.top-8||a.top>b.bottom+8);}
+function gdPlace(nw){var p=$('#gdPanel');if(!p||p.hidden)return;var e=GD.hl;if(e&&e.closest('#gdPanel'))e=null;
+var conf=[['',false],['dockl',false],['',true],['dockl',true]];
+if(!e){p.classList.remove('dockl');p.classList.toggle('mini',window.innerWidth<700&&!!modal&&!!gdG());return;}
+if(nw&&!e.closest('#mroot,#nav,#pop')){var r=e.getBoundingClientRect(),pr=p.getBoundingClientRect();
+ if(gdHit(r,pr)){var nav=$('#nav'),top=nav?nav.getBoundingClientRect().bottom:0,dy=r.bottom-(pr.top-24);if(r.top-dy>top+12)window.scrollBy(0,dy);}}
+for(var i=0;i<conf.length;i++){p.classList.toggle('dockl',!!conf[i][0]);p.classList.toggle('mini',conf[i][1]);
+ if(!gdHit(e.getBoundingClientRect(),p.getBoundingClientRect()))return;}
+p.classList.remove('dockl');p.classList.add('mini');}
+function gdTick(){var g=gdG();if(!GD.open||!g)return;
+/* avanza por los pasos ya cumplidos, nunca salta uno sin hacer */
+var st=g.steps[GD.s];
+if(!GD.ok[GD.s]&&st.done&&st.done()){GD.ok[GD.s]=1;gdRender();clearTimeout(GD.adv);
+ if(GD.s<g.steps.length-1)GD.adv=setTimeout(function(){if(gdG()===g&&GD.ok[GD.s]&&GD.s<g.steps.length-1){GD.s++;gdRender();gdTick();}},750);}
+gdMark();}
+function gdRender(){var p=$('#gdPanel'),f=$('#gdFab');if(!p)return;
+f.setAttribute('aria-expanded',GD.open?'true':'false');f.setAttribute('aria-label',GD.open?gt('close'):gt('fab'));f.classList.toggle('on',GD.open);
+p.hidden=!GD.open;if(!GD.open)return;
+var g=gdG(),h='';
+if(!g){h='<div class="gdhead"><b class="gdtitle">'+esc(gt('head'))+'</b><p>'+esc(gt('sub'))+'</p></div><div class="gdmenu">'+
+ GUIDES.map(function(x){return '<button type="button" class="gdopt'+(x.id==='world'?' gdw':'')+'" data-gd="pick" data-g="'+x.id+'"><span class="gdic">'+ic(x.ic,'s')+'</span><span>'+esc(gt(x.id).t)+'</span></button>';}).join('')+'</div>';}
+else{var T=gt(g.id),st=g.steps[GD.s],m=g.steps.length,last=GD.s===m-1,ok=!!GD.ok[GD.s],txt=T.s[GD.s],fin=last&&ok,stepn=esc(gt('step').replace('{n}',GD.s+1).replace('{m}',m));
+ h='<div class="gdhead gdhead2"><button type="button" class="gdback" data-gd="menu" aria-label="'+esc(gt('back'))+'">'+ic('chevD','s')+'</button><b class="gdtitle">'+esc(T.t)+'</b></div>'+
+ '<div class="gdbody"><div class="gdneed"><span>'+esc(gt('need'))+'</span>'+T.need.map(function(n){return '<i>'+ic('check','xs')+esc(n)+'</i>';}).join('')+'</div>'+
+ '<ol class="gdsteps">'+T.s.map(function(s2,i){var cls=GD.ok[i]?'ok':i===GD.s?'on':'';
+  return '<li class="'+cls+'"'+(i===GD.s?' aria-current="step"':'')+'><span class="gdn">'+(GD.ok[i]?ic('check','xs'):i+1)+'</span><span class="gdst">'+gfmt(s2)+'</span></li>';}).join('')+'</ol>'+
+ '<p class="gdnote gdstate'+(ok?' isok':'')+'" aria-live="polite">'+(fin?ic('okc','xs')+esc(gt('fin')):ok?ic('okc','xs')+esc(gt('ok')):ic('info','xs')+esc(st.opt?gt('opt'):gt('wait')))+'</p>'+
+ '<p class="gdnote gdmiss" hidden>'+ic('alert','xs')+esc(gt('miss'))+'</p></div>'+
+ '<div class="gdmini"><span class="gdstepn">'+stepn+'</span><span class="grow trunc">'+gfmt(txt).replace(/<[^>]+>/g,'')+'</span>'+(ok?'<span class="gdokmini">'+ic('check','xs')+'</span>':'')+'</div>'+
+ '<div class="gdfoot">'+(GD.s>0&&!fin?'<button type="button" class="btn btn-g btn-sm" data-gd="prev">'+esc(gt('prev'))+'</button>':'<span></span>')+
+ (g.id==='world'?(GD.s===0&&!ok?'<button type="button" class="btn btn-g btn-sm" data-gd="nobody">'+ic('check','xs')+esc(gt('nobody'))+'</button>':GD.s===1?'<button type="button" class="btn btn-p btn-sm gdgo" data-gd="go">'+ic('lock','xs')+esc(gt('go'))+'</button>':'')
+  :(st.sel&&!ok?'<button type="button" class="btn btn-g btn-sm" data-gd="show">'+ic('search','xs')+esc(gt('show'))+'</button>':''))+
+ (fin?'<button type="button" class="btn btn-p btn-sm" data-gd="menu">'+esc(gt('done'))+'</button>':
+  g.id==='world'&&GD.s===1?'':'<button type="button" class="btn btn-p btn-sm" data-gd="next"'+(ok||st.opt?'':' disabled aria-disabled="true" title="'+esc(gt('wait'))+'"')+'>'+esc(gt('next'))+'</button>')+'</div>';}
+p.innerHTML=h;gdMark();}
+function gdShow(){gdMark();var miss=$('#gdPanel .gdmiss');
+if(!GD.hl){if(miss)miss.hidden=false;return;}
+GD.hl.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+GD.hl.classList.remove('gd-hl');void GD.hl.offsetWidth;GD.hl.classList.add('gd-hl');}
+function gdToggle(o){GD.open=o==null?!GD.open:o;clearInterval(GD.timer);
+if(GD.open)GD.timer=setInterval(gdTick,350);else{gdUnhl();GD.mini=false;}
+gdRender();if(GD.open){var b=$('#gdPanel button');if(b)b.focus();}else $('#gdFab').focus();}
+document.addEventListener('input',function(ev){var id=ev.target&&ev.target.id;if(id)GD.touch[id]=1;},true);
+document.addEventListener('change',function(ev){var id=ev.target&&ev.target.id;if(id)GD.touch[id]=1;},true);
+document.addEventListener('click',function(ev){
+if(ev.target.closest('#gdFab')){gdToggle();return;}
+var b=ev.target.closest('[data-gd]');if(!b||b.disabled)return;var a=b.getAttribute('data-gd');
+if(a==='pick'){GD.g=b.getAttribute('data-g');GD.s=0;GD.ok={};GD.ev={};GD.touch={};GD.mini=false;gdUnhl();
+ if(GD.g==='reg'&&DB.me&&DB.me.nick){GD.ok={0:1,1:1,2:1,3:1,4:1};GD.s=4;}gdRender();gdTick();}
+else if(a==='menu'){clearTimeout(GD.adv);gdUnhl();GD.g=null;GD.mini=false;gdRender();}
+else if(a==='prev'){clearTimeout(GD.adv);GD.s--;var g2=gdG();for(var i=GD.s+1;i<g2.steps.length;i++)delete GD.ok[i];gdRender();}
+else if(a==='next'){var g3=gdG();if(!(GD.ok[GD.s]||g3.steps[GD.s].opt))return;clearTimeout(GD.adv);GD.s++;gdRender();gdTick();}
+else if(a==='show')gdShow();
+else if(a==='nobody')gdEv('nobody');
+else if(a==='go'){try{sessionStorage.setItem('ibg_hq_brief','1');}catch(e){}location.href='/hq/';return;}
+var f=$('#gdPanel [data-gd="'+a+'"]')||$('#gdPanel [data-gd="next"]:not([disabled])')||$('#gdPanel .gdback')||$('#gdPanel button');if(f&&a!=='show')f.focus();});
+document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&GD.open&&!modal){gdToggle(false);}});
 document.addEventListener('click',function(ev){
 var el=ev.target.closest?ev.target.closest('[data-act]'):null;
 if(!el){if(pop&&!(ev.target.closest&&ev.target.closest('#pop')))closePop();return;}
@@ -2490,7 +2685,7 @@ case 'avail':openModal('avail',{ev:eid,q:''});break;
 case 'req-new':openModal('req',{ev:eid,g:el.getAttribute('data-g')});break;
 case 'req-do':doRequest(eid);break;
 case 'bring-own':openModal('bring',{ev:eid});break;
-case 'bring':act('me/bring',{eventId:eid,gameId:el.getAttribute('data-g')},function(r){if(!r)return;if(modal==='bring')closeModal();else refreshModal();toast(r.pending?t('bringPending'):t('bringOk',{n:r.n}),{type:'success'});flashCard(eid);});break;
+case 'bring':act('me/bring',{eventId:eid,gameId:el.getAttribute('data-g')},function(r){if(!r)return;gdEv('bring');if(modal==='bring')closeModal();else refreshModal();toast(r.pending?t('bringPending'):t('bringOk',{n:r.n}),{type:'success'});flashCard(eid);});break;
 case 'req-ok':approveReq(eid,el.getAttribute('data-req'));break;
 case 'req-no':declineReq(eid,el.getAttribute('data-req'));break;
 case 'ev':openDrawer('event',id);break;
@@ -2615,13 +2810,13 @@ if(f.id==='propForm'){var acc=!!(DB.me&&DB.me.nick),nm=acc?DB.me.nick:($('#pName
 if(nrm(nm).length<2){toast(t('nameReq'),{type:'warn'});return;}var pd=$('#pDate').value;if(!/^\d{4}-\d{2}-\d{2}$/.test(pd)){toast(t('date'),{type:'warn'});return;}
 if(!acc){SES.nick=nm;saveSes();}
 act('propose',{name:nm,note:$('#pNote').value.trim(),password:$('#pPass').value.trim(),event:{title:$('#pTitle').value.trim(),date:pd,placeId:$('#pPlace').value,start:$('#pStart').value||'18:00',end:$('#pEnd').value||'22:00',maxTables:+$('#pMax').value||4,notes:$('#pNotes').value.trim()}},
-function(r){if(r){closeModal();toast(t('proposeOk'),{type:'success',dur:5000});}});return;}
+function(r){if(r){closeModal();gdEv('prop');toast(t('proposeOk'),{type:'success',dur:5000});}});return;}
 if(f.id==='evForm'){
 var d=$('#eDate').value;if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){toast(t('date'),{type:'warn'});return;}
 var data={date:d,organizer:$('#eOrg').value.trim()||'—',placeId:$('#ePlace').value,theme:$('#eTheme').value,
 start:$('#eStart').value||'18:00',end:$('#eEnd').value||'23:00',notes:$('#eNotes').value.trim(),maxTables:+$('#eMax').value||6,title:$('#eTitle').value.trim()};
 var pwv=$('#ePass').value.trim(),clr=!!($('#eClearPass')&&$('#eClearPass').checked);
-var done=function(){closeModal();UI.tab='events';renderAll();toast(t('evSaved'),{type:'success'});};
+var done=function(){closeModal();gdEv('prop');UI.tab='events';renderAll();toast(t('evSaved'),{type:'success'});};
 if(mctx.id)adm('event.update',{id:mctx.id,event:data,password:pwv,clearPass:clr},done);else adm('event.create',{event:data,password:pwv},done);}
 else if(f.id==='tbForm'){
 var gid=$('#tGame').value||null,g=gid?G(gid):null,tb=findTb(EV(mctx.ev),mctx.tb);if(!tb)return;
@@ -2652,7 +2847,7 @@ if(amode==='register'){var anick=$('#aNick').value.trim();
 if(nrm(anick).length<2||!/^[\p{L}\p{N} ._-]+$/u.test(anick)){aerr(t('nickBad'));return;}
 if(!$('#aPriv').checked){aerr(t('privReq'));return;}lsSet('ibg_priv_ok',true);
 ID.signup(email,pass,{nick:anick,full_name:anick}).then(function(u){
-if(u&&u.confirmedAt){closeModal();afterLogin(anick);}else{mctx.info=t('confirmSent');mctx.err=null;mctx.email=email;mctx.mode='login';refreshModal();}
+gdEv('reg');if(u&&u.confirmedAt){closeModal();afterLogin(anick);}else{mctx.info=t('confirmSent');mctx.err=null;mctx.email=email;mctx.mode='login';refreshModal();}
 }).catch(function(e){aerr(authMsg(e));});return;}
 ID.login(email,pass).then(function(){closeModal();afterLogin();}).catch(function(e){aerr(authMsg(e));});}
 else if(f.id==='nickpickForm'){
@@ -2676,7 +2871,7 @@ var bgame={name:bn,owner:bo,min:$('#gMin').value||null,max:$('#gMax').value||nul
 bggId:$('#gBgg').value||null,year:$('#gYear').value||null,notes:$('#gNotes').value.trim(),lang:$('#gLang')?$('#gLang').value:''};Object.assign(bgame,bggFields());
 api('bring',{eventId:bev,game:bgame,name:bp}).then(function(r){
 if(r.token){TOK[r.playerId]=r.token;saveToks();}if(bp){SES.nick=bp;saveSes();}
-closeModal();toast(r.pending?t('bringPending'):t('bringOk',{n:r.n}),{type:'success',dur:r.pending?5000:3000});return load().then(function(){rerender();flashCard(bev);});
+closeModal();gdEv('bring');toast(r.pending?t('bringPending'):t('bringOk',{n:r.n}),{type:'success',dur:r.pending?5000:3000});return load().then(function(){rerender();flashCard(bev);});
 }).catch(function(e){toast(errMsg(e),{type:'warn'});});}
 else if(f.id==='nickForm'){
 var nv=$('#nickIn').value.trim();if(nv.length<2){toast(t('nickShort'),{type:'warn'});return;}

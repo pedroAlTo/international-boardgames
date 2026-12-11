@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0d0c0b">
+<title>Umbra Syndicate · Global Operations</title>
+<link rel="icon" href="umbra-480.webp" type="image/webp">
+<link rel="preload" href="umbra-960.webp" as="image" type="image/webp">
+<style>
+@font-face{font-family:"Cormorant";font-style:normal;font-weight:600;font-display:swap;src:url(cormorant-garamond-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Cormorant";font-style:normal;font-weight:600;font-display:swap;src:url(cormorant-garamond-latin-ext-600-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Cormorant";font-style:italic;font-weight:500;font-display:swap;src:url(cormorant-garamond-latin-500-italic.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Cormorant";font-style:italic;font-weight:500;font-display:swap;src:url(cormorant-garamond-latin-ext-500-italic.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Figtree";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/figtree-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Figtree";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/figtree-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1EFF,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Figtree";font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/figtree-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Figtree";font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/figtree-latin-ext-600-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1EFF,U+2C60-2C7F,U+A720-A7FF}
+
+:root{
+  --ink:#ece4d2;--mut:#a69c88;--dim:#7d7566;
+  --bronze:#c3a46e;--gold:#e3cb98;--oxblood:#7a1c22;--crimson:#c8363f;
+  --bg:#0d0c0b;--panel:#14120f;--line:rgba(195,164,110,.22);--line2:rgba(195,164,110,.42);
+  --serif:"Cormorant","Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  --sans:"Figtree",ui-sans-serif,system-ui,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+body{min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden;position:relative}
+/* grabado tipo guilloché que sale del sello */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+   radial-gradient(circle at 30% 52%,rgba(195,164,110,.10),transparent 42%),
+   repeating-radial-gradient(circle at 30% 52%,rgba(195,164,110,.055) 0 1px,transparent 1px 22px),
+   radial-gradient(ellipse at 50% 120%,rgba(122,28,34,.22),transparent 60%)}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.07;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+header,main,footer{position:relative;z-index:1}
+
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px clamp(20px,4vw,56px);border-bottom:1px solid var(--line)}
+.mark{display:flex;align-items:baseline;gap:14px}
+.mark b{font-family:var(--serif);font-weight:600;font-size:24px;letter-spacing:.02em;color:var(--gold)}
+.mark span{font-size:13px;color:var(--mut)}
+.chan{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}
+.chan i{width:7px;height:7px;border-radius:50%;background:#5fae7a;box-shadow:0 0 0 3px rgba(95,174,122,.16);animation:blink 2.6s ease-in-out infinite}
+@keyframes blink{50%{opacity:.35}}
+
+main{flex:1;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center;gap:clamp(28px,5vw,88px);padding:clamp(28px,5vw,64px) clamp(20px,5vw,72px);max-width:1320px;width:100%;margin:0 auto}
+.seal{position:relative;justify-self:center;width:min(500px,100%);aspect-ratio:1}
+.seal img{width:100%;height:100%;display:block;filter:drop-shadow(0 30px 60px rgba(0,0,0,.65)) drop-shadow(0 0 1px rgba(0,0,0,.8))}
+.seal::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;
+  background:linear-gradient(115deg,transparent 35%,rgba(255,236,190,.16) 48%,transparent 58%);background-size:260% 100%;background-position:120% 0;animation:glint 9s ease-in-out 1.2s infinite;mix-blend-mode:screen}
+@keyframes glint{0%,70%{background-position:120% 0}100%{background-position:-60% 0}}
+
+.access{max-width:470px}
+.class{display:inline-flex;align-items:center;gap:10px;font-size:13px;color:var(--crimson);margin:0 0 22px;padding:6px 12px 6px 10px;border:1px solid rgba(200,54,63,.45);border-radius:2px}
+.class svg{width:14px;height:14px}
+h1{font-family:var(--serif);font-weight:600;font-size:clamp(40px,5vw,60px);line-height:1.02;letter-spacing:-.01em;margin:0 0 18px;color:var(--ink)}
+.lede{font-size:16px;line-height:1.6;color:var(--mut);margin:0 0 34px;max-width:42ch}
+form{display:flex;flex-direction:column;gap:22px}
+label{display:block;font-size:13px;color:var(--mut);margin-bottom:6px}
+.inp{position:relative}
+input{width:100%;background:transparent;border:0;border-bottom:1px solid var(--line2);color:var(--ink);font:500 18px/1.4 var(--sans);padding:10px 2px 10px;border-radius:0;outline:none;transition:border-color .2s;letter-spacing:.01em}
+input::placeholder{color:var(--dim)}
+input:focus{border-bottom-color:var(--gold)}
+.inp::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--gold);transform:scaleX(0);transform-origin:left;transition:transform .35s}
+.inp:focus-within::after{transform:scaleX(1)}
+#pass{letter-spacing:.24em}
+button.enter{margin-top:6px;align-self:flex-start;display:inline-flex;align-items:center;gap:12px;font:600 15px var(--sans);letter-spacing:.01em;color:#1a140b;
+  background:linear-gradient(180deg,#e7d2a3,#b8955c);border:0;border-radius:2px;padding:15px 26px;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 12px 28px -14px rgba(195,164,110,.7);transition:filter .2s,transform .2s}
+button.enter:hover{filter:brightness(1.07)}
+button.enter:active{transform:translateY(1px)}
+button.enter:focus-visible,a:focus-visible,#brief .x:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+input:focus-visible{outline:none}
+button.enter[disabled]{filter:grayscale(.7) brightness(.7);cursor:wait}
+button.enter svg{width:16px;height:16px}
+.status{min-height:52px;margin-top:4px;font-size:14.5px;line-height:1.5}
+.verify{color:var(--mut)}
+.bar{height:2px;background:var(--line);margin:10px 0 0;overflow:hidden;max-width:320px}
+.bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .55s ease}
+.deny{color:#ef6b72;display:flex;gap:10px;align-items:flex-start}
+.deny b{font-weight:600}
+.deny svg{flex-shrink:0;width:18px;height:18px;margin-top:1px}
+.lock{color:var(--mut)}
+.shake{animation:shake .45s}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.attempts{font-size:12.5px;color:var(--dim);margin-top:2px}
+
+footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 28px;padding:20px clamp(20px,4vw,56px) 24px;border-top:1px solid var(--line);font-size:13px;color:var(--dim)}
+.motto{font-family:var(--serif);font-style:italic;font-weight:500;font-size:20px;color:var(--bronze)}
+footer a{color:var(--mut);text-decoration:none;border-bottom:1px solid var(--line2);padding-bottom:1px}
+footer a:hover{color:var(--gold)}
+.node{font-variant-numeric:tabular-nums}
+
+/* instrucciones que vienen de la guía */
+#brief{position:relative;margin-top:30px;max-width:420px;background:rgba(20,18,15,.78);border:1px solid var(--line2);border-radius:4px;padding:16px 18px 14px;box-shadow:0 24px 50px -20px rgba(0,0,0,.8);backdrop-filter:blur(6px)}
+#brief h2{font-family:var(--serif);font-weight:600;font-size:20px;margin:0 0 10px;color:var(--gold)}
+#brief ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+#brief li{display:flex;gap:10px;font-size:13.5px;line-height:1.45;color:var(--dim)}
+#brief li.on{color:var(--ink)}
+#brief li.ok{color:var(--mut)}
+#brief li.ok .tx{text-decoration:line-through;text-decoration-color:var(--line2)}
+#brief .n{flex-shrink:0;width:20px;height:20px;border-radius:50%;border:1px solid var(--line2);display:grid;place-items:center;font-size:11px;font-weight:600}
+#brief li.on .n{background:var(--bronze);border-color:transparent;color:#1a140b}
+#brief li.ok .n{color:var(--bronze)}
+#brief .n svg{width:11px;height:11px}
+#brief .x{position:absolute;top:10px;right:10px;width:26px;height:26px;border:0;background:transparent;color:var(--dim);cursor:pointer;border-radius:50%}
+#brief .x:hover{color:var(--ink)}
+
+@media(max-width:880px){
+  main{grid-template-columns:1fr;text-align:left;padding-top:22px}
+  .seal{width:min(300px,72vw)}
+  .access{justify-self:center;width:100%}
+  .mark span{display:none}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="mark"><b>Umbra Syndicate</b><span id="tDir"></span></div>
+  <div class="chan"><i aria-hidden="true"></i><span id="tChan"></span></div>
+</header>
+
+<main>
+  <div class="seal"><img src="umbra-960.webp" srcset="umbra-480.webp 480w, umbra-960.webp 960w" sizes="(max-width:880px) 300px, 500px" width="960" height="960" alt="Umbra Syndicate — Global Operations · Ordo Obscurus"></div>
+
+  <section class="access" aria-labelledby="tTitle">
+    <p class="class"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span id="tClass"></span></p>
+    <h1 id="tTitle"></h1>
+    <p class="lede" id="tLede"></p>
+    <form id="f" novalidate autocomplete="off">
+      <div><label for="agent" id="tAgent"></label><div class="inp"><input id="agent" name="agent" maxlength="40" spellcheck="false" autocomplete="off"></div></div>
+      <div><label for="pass" id="tPass"></label><div class="inp"><input id="pass" name="pass" type="password" maxlength="60" autocomplete="off"></div></div>
+      <button class="enter" type="submit" id="go"><span id="tGo"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <div class="status" id="status" role="status" aria-live="polite"></div>
+    </form>
+  </section>
+</main>
+
+<footer>
+  <span class="motto">Dominatio per tenebras</span>
+  <span class="node" id="node"></span>
+  <a href="/" id="tLeave"></a>
+</footer>
+
+<script>
+(function(){
+var L={
+es:{dir:'Dirección de Operaciones Globales',chan:'Canal cifrado',cls:'Clasificado · Nivel Ω',title:'Acceso restringido',
+ lede:'Este terminal pertenece al Ordo Obscurus. Solo agentes acreditados pueden entrar en la sección secreta. Cada intento queda registrado.',
+ agent:'Nombre de agente',pass:'Contraseña',go:'Entrar en la sección secreta',leave:'Abandonar el terminal sin dejar rastro',
+ v:['Estableciendo canal cifrado…','Verificando identidad…','Consultando el archivo del Consejo…'],
+ deny:'Acceso denegado.',why:['Credenciales no reconocidas.','Su nivel de autorización no es suficiente.','La contraseña caducó hace exactamente tres segundos.','El intento ha quedado registrado en su expediente.','El Consejo ha sido informado.','Este terminal no reconoce su sombra.'],
+ need:'Introduzca su nombre de agente y la contraseña.',att:'Intentos fallidos: {n}',lock:'Terminal bloqueado por seguridad. Vuelva a intentarlo en {s} s.',
+ node:'Terminal 07 · Nodo Wrocław',brief:'Instrucciones de la misión',close:'Ocultar instrucciones'},
+en:{dir:'Directorate of Global Operations',chan:'Encrypted channel',cls:'Classified · Level Ω',title:'Restricted access',
+ lede:'This terminal belongs to the Ordo Obscurus. Only accredited agents may enter the secret section. Every attempt is logged.',
+ agent:'Agent name',pass:'Password',go:'Enter the secret section',leave:'Leave the terminal without a trace',
+ v:['Establishing encrypted channel…','Verifying identity…','Consulting the Council archive…'],
+ deny:'Access denied.',why:['Credentials not recognised.','Your clearance level is insufficient.','The password expired exactly three seconds ago.','This attempt has been added to your file.','The Council has been informed.','This terminal does not recognise your shadow.'],
+ need:'Enter your agent name and password.',att:'Failed attempts: {n}',lock:'Terminal locked for security. Try again in {s} s.',
+ node:'Terminal 07 · Wrocław node',brief:'Mission instructions',close:'Hide instructions'},
+pl:{dir:'Dyrekcja Operacji Globalnych',chan:'Kanał szyfrowany',cls:'Ściśle tajne · Poziom Ω',title:'Dostęp zastrzeżony',
+ lede:'Ten terminal należy do Ordo Obscurus. Do tajnej sekcji mają wstęp tylko akredytowani agenci. Każda próba jest rejestrowana.',
+ agent:'Nazwa agenta',pass:'Hasło',go:'Wejdź do tajnej sekcji',leave:'Opuść terminal bez śladu',
+ v:['Nawiązywanie szyfrowanego kanału…','Weryfikacja tożsamości…','Sprawdzanie archiwum Rady…'],
+ deny:'Odmowa dostępu.',why:['Nie rozpoznano danych.','Twój poziom uprawnień jest niewystarczający.','Hasło wygasło dokładnie trzy sekundy temu.','Próba została dopisana do twoich akt.','Rada została powiadomiona.','Ten terminal nie rozpoznaje twojego cienia.'],
+ need:'Wpisz nazwę agenta i hasło.',att:'Nieudane próby: {n}',lock:'Terminal zablokowany ze względów bezpieczeństwa. Spróbuj ponownie za {s} s.',
+ node:'Terminal 07 · Węzeł Wrocław',brief:'Instrukcje misji',close:'Ukryj instrukcje'}};
+var BRIEF={
+es:['Comprueba que nadie mira por encima de tu hombro y confírmalo.','Pulsa «Abrir acceso seguro».','Introduce tu nombre de agente.','Introduce la contraseña.','Entra en la sección secreta. El resto, ya lo sabes.'],
+en:['Make sure nobody is looking over your shoulder and confirm it.','Press «Open secure access».','Enter your agent name.','Enter the password.','Enter the secret section. You know the rest.'],
+pl:['Upewnij się, że nikt nie zagląda ci przez ramię, i potwierdź to.','Naciśnij «Otwórz bezpieczny dostęp».','Wpisz nazwę agenta.','Wpisz hasło.','Wejdź do tajnej sekcji. Resztę już znasz.']};
+var lang='es';try{var p=JSON.parse(localStorage.getItem('ibg_prefs_v3')||'{}');if(L[p.lang])lang=p.lang;else{var n=(navigator.language||'').slice(0,2);if(L[n])lang=n;}}catch(e){}
+var T=L[lang];document.documentElement.lang=lang;
+var $=function(id){return document.getElementById(id);};
+$('tDir').textContent=T.dir;$('tChan').textContent=T.chan;$('tClass').textContent=T.cls;$('tTitle').textContent=T.title;$('tLede').textContent=T.lede;
+$('tAgent').textContent=T.agent;$('tPass').textContent=T.pass;$('tGo').textContent=T.go;$('tLeave').textContent=T.leave;
+var node=$('node');function clock(){var d=new Date();node.textContent=T.node+' · '+d.toISOString().slice(11,19)+' UTC';}clock();setInterval(clock,1000);
+
+var ICON_X='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg>';
+var CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+var f=$('f'),st=$('status'),go=$('go'),agent=$('agent'),pass=$('pass'),fails=0,busy=false,lockUntil=0,lastWhy=-1;
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function shake(){f.classList.remove('shake');void f.offsetWidth;f.classList.add('shake');}
+function locked(){var s=Math.ceil((lockUntil-Date.now())/1000);if(s<=0){lockUntil=0;go.disabled=false;st.innerHTML='';return false;}
+ st.innerHTML='<div class="lock">'+esc(T.lock.replace('{s}',s))+'</div>';setTimeout(locked,500);return true;}
+f.addEventListener('submit',function(ev){ev.preventDefault();if(busy||lockUntil)return;
+ if(agent.value.trim().length<2||!pass.value){st.innerHTML='<div class="deny">'+ICON_X+'<span>'+esc(T.need)+'</span></div>';shake();(agent.value.trim().length<2?agent:pass).focus();return;}
+ busy=true;go.disabled=true;var i=0;
+ st.innerHTML='<div class="verify"><span id="vt"></span><div class="bar"><i id="vb"></i></div></div>';
+ (function step(){var vt=$('vt'),vb=$('vb');if(!vt)return;vt.textContent=T.v[i];vb.style.width=((i+1)/T.v.length*100)+'%';
+  i++;if(i<T.v.length)setTimeout(step,850);else setTimeout(deny,900);})();
+});
+function deny(){busy=false;fails++;pass.value='';refreshBrief();
+ var k;do{k=Math.floor(Math.random()*T.why.length);}while(k===lastWhy&&T.why.length>1);lastWhy=k;
+ st.innerHTML='<div class="deny">'+ICON_X+'<span><b>'+esc(T.deny)+'</b> '+esc(T.why[k])+'<span class="attempts" style="display:block">'+esc(T.att.replace('{n}',fails))+'</span></span></div>';
+ shake();
+ if(fails%3===0){lockUntil=Date.now()+15000;setTimeout(locked,1800);}else{go.disabled=false;pass.focus();}}
+
+/* Instrucciones de la misión (si se llega desde la guía de ayuda) */
+var showBrief=false;try{showBrief=sessionStorage.getItem('ibg_hq_brief')==='1';}catch(e){}
+var brief=null;
+function refreshBrief(){if(!brief)return;var ok=[true,true,agent.value.trim().length>=2,pass.value.length>0||fails>0,false];
+ var cur=ok.indexOf(false);
+ brief.querySelector('ol').innerHTML=BRIEF[lang].map(function(s,i){var c=ok[i]?'ok':i===cur?'on':'';
+  return '<li class="'+c+'"'+(i===cur?' aria-current="step"':'')+'><span class="n">'+(ok[i]?CHECK:i+1)+'</span><span class="tx">'+esc(s)+'</span></li>';}).join('');}
+if(showBrief){brief=document.createElement('aside');brief.id='brief';brief.setAttribute('aria-label',T.brief);
+ brief.innerHTML='<button class="x" type="button" aria-label="'+esc(T.close)+'">✕</button><h2>'+esc(T.brief)+'</h2><ol></ol>';
+ document.querySelector('.access').appendChild(brief);brief.querySelector('.x').addEventListener('click',function(){brief.remove();brief=null;try{sessionStorage.removeItem('ibg_hq_brief');}catch(e){}});
+ agent.addEventListener('input',refreshBrief);pass.addEventListener('input',refreshBrief);refreshBrief();}
+agent.focus({preventScroll:true});
+})();
+</script>
+</body>
+</html>
