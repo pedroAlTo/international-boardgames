@@ -881,10 +881,11 @@ body[data-theme="xmas"] .card.hero::before{display:block;content:"";position:abs
 @media(prefers-reduced-motion:reduce){.doorart img{transition:none!important;animation:none!important}}
 @media(max-width:560px){.doorart{width:100%}}
 [hidden]{display:none!important}
-.fdisc{display:inline-flex;align-items:center;gap:8px;padding:6px 14px 6px 10px;border-radius:999px;background:#5865f2;color:#fff!important;font-weight:600;font-size:13px;text-decoration:none;transition:transform .15s,box-shadow .2s}
-.fdisc svg{width:20px;height:20px}
-.fdisc:hover{transform:translateY(-1px);box-shadow:0 8px 20px -8px #5865f2}
-.fdisc:focus-visible{outline:2px solid #fff;outline-offset:2px;box-shadow:0 0 0 4px #5865f2}
+.fdisc{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:10px;color:var(--mut)!important;transition:color .15s,transform .15s}
+.fdisc svg{width:24px;height:24px}
+.fdisc:hover{color:var(--ink)!important;transform:translateY(-1px)}
+.fdisc:focus-visible{outline:2px solid var(--At);outline-offset:2px}
+.fdisc span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .footin{align-items:center}
 </style>
 </head>
@@ -1316,7 +1317,7 @@ $('#langs').innerHTML=['es','en','pl'].map(function(l){return '<button class="la
 $('#navPortal').innerHTML=ic('palette');$('#navPortal').title=t('portal');$('#navPortal').style.display=isAdmin()?'':'none';
 $('#navSet').innerHTML=ic('key');$('#navSet').title=t('settings');
 $('#navMode').innerHTML=ic(MODE==='light'?'moon':'sun');$('#navMode').title=t('appearance')+': '+t(MODE==='light'?'mLight':'mDark');
-var fdt=$('#footDiscT');if(fdt){fdt.textContent=t('discord');$('#footDisc').setAttribute('aria-label',t('discordA'));}$('#navExp').innerHTML=ic('download');$('#navExp').title=t('export');$('#navExp').hidden=!isAdmin();
+var fdt=$('#footDiscT');if(fdt){fdt.textContent=t('discord');$('#footDisc').setAttribute('aria-label',t('discordA'));$('#footDisc').title=t('discord');}$('#navExp').innerHTML=ic('download');$('#navExp').title=t('export');$('#navExp').hidden=!isAdmin();
 var nick=SES.nick||t('guest'),role=isAdmin()?t('admin'):DB.me&&DB.me.nick?t('member'):t('guest');
 var bg=isAdmin()?'var(--B)':SES.nick?avc(SES.nick):'#6f6791';
 $('#sessChip').innerHTML=(DB.me&&DB.me.avatar?avatarHtml(nick,DB.me.avatar):'<span class="avatar" style="border:0;background:'+bg+'">'+esc(nick.charAt(0).toUpperCase())+'</span>')+'<span class="who"><b>'+esc(nick)+'</b><i>'+role+'</i></span>'+ic('chevD','xs');
