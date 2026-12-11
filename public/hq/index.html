@@ -43,6 +43,10 @@ header{display:flex;align-items:center;justify-content:space-between;gap:16px;pa
 .mark{display:flex;align-items:baseline;gap:14px}
 .mark b{font-family:var(--serif);font-weight:600;font-size:clamp(19px,2.6vh,24px);letter-spacing:.02em;color:var(--gold)}
 .mark span{font-size:13px;color:var(--mut)}
+.hr{display:flex;align-items:center;gap:clamp(12px,2vw,24px)}
+.out{display:inline-flex;align-items:center;gap:8px;font:600 13.5px var(--sans);color:var(--gold);text-decoration:none;border:1px solid var(--line2);border-radius:2px;padding:7px 14px;transition:background .2s,color .2s,border-color .2s}
+.out svg{width:16px;height:16px}
+.out:hover{background:rgba(227,203,152,.1);border-color:var(--gold);color:#fff3d6}
 .chan{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}
 .chan i{width:7px;height:7px;border-radius:50%;background:#5fae7a;box-shadow:0 0 0 3px rgba(95,174,122,.16);animation:blink 2.6s ease-in-out infinite}
 @keyframes blink{50%{opacity:.35}}
@@ -157,7 +161,7 @@ footer a:hover{color:var(--gold)}
   #brief{order:2;justify-self:center;width:100%;padding:8px 12px}
   #brief h2{display:none}
   #brief li:not(.on){display:none}
-  .mark span,.node{display:none}
+  .mark span,.node,.chan{display:none}
   .class{margin-bottom:8px}
   .lede{margin-bottom:12px}
   .motto{font-size:16px}
@@ -169,7 +173,8 @@ footer a:hover{color:var(--gold)}
 <body>
 <header>
   <div class="mark"><b>Umbra Syndicate</b><span id="tDir"></span></div>
-  <div class="chan"><i aria-hidden="true"></i><span id="tChan"></span></div>
+  <div class="hr"><div class="chan"><i aria-hidden="true"></i><span id="tChan"></span></div>
+  <a class="out" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><span id="tOut"></span></a></div>
 </header>
 
 <main>
@@ -221,7 +226,7 @@ footer a:hover{color:var(--gold)}
 <script>
 (function(){
 var L={
-es:{dir:'Dirección de Operaciones Globales',chan:'Canal cifrado',cls:'Clasificado · Nivel Ω',title:'Acceso restringido',
+es:{dir:'Dirección de Operaciones Globales',out:'Salir de las sombras',chan:'Canal cifrado',cls:'Clasificado · Nivel Ω',title:'Acceso restringido',
  lede:'Este terminal pertenece al Ordo Obscurus. Solo agentes acreditados pueden entrar en la sección secreta. Cada intento queda registrado.',
  agent:'Nombre de agente',pass:'Contraseña',go:'Entrar en la sección secreta',leave:'Abandonar el terminal sin dejar rastro',
  v:['Estableciendo canal cifrado…','Verificando identidad…','Consultando el archivo del Consejo…'],
@@ -230,7 +235,7 @@ es:{dir:'Dirección de Operaciones Globales',chan:'Canal cifrado',cls:'Clasifica
  node:'Terminal 07 · Nodo Wrocław',brief:'Instrucciones de la misión',close:'Ocultar instrucciones',
  aHead:'Alerta de seguridad',aTitle:'Foto del intruso adquirida',aFile:'Archivo',aTime:'Hora',aSubj:'Sujeto',aSubjV:'No identificado',
  aContact:'Contactando con el especialista en «Resolución de Problemas»…',aStay:'Por favor, permanezca en un lugar visible y con los menos testigos posibles.',aOk:'Entendido'},
-en:{dir:'Directorate of Global Operations',chan:'Encrypted channel',cls:'Classified · Level Ω',title:'Restricted access',
+en:{dir:'Directorate of Global Operations',out:'Step out of the shadows',chan:'Encrypted channel',cls:'Classified · Level Ω',title:'Restricted access',
  lede:'This terminal belongs to the Ordo Obscurus. Only accredited agents may enter the secret section. Every attempt is logged.',
  agent:'Agent name',pass:'Password',go:'Enter the secret section',leave:'Leave the terminal without a trace',
  v:['Establishing encrypted channel…','Verifying identity…','Consulting the Council archive…'],
@@ -239,7 +244,7 @@ en:{dir:'Directorate of Global Operations',chan:'Encrypted channel',cls:'Classif
  node:'Terminal 07 · Wrocław node',brief:'Mission instructions',close:'Hide instructions',
  aHead:'Security alert',aTitle:'Intruder photo acquired',aFile:'File',aTime:'Time',aSubj:'Subject',aSubjV:'Unidentified',
  aContact:'Contacting the “Problem Fixing” specialist…',aStay:'Please stay in a visible place with as few witnesses as possible.',aOk:'Understood'},
-pl:{dir:'Dyrekcja Operacji Globalnych',chan:'Kanał szyfrowany',cls:'Ściśle tajne · Poziom Ω',title:'Dostęp zastrzeżony',
+pl:{dir:'Dyrekcja Operacji Globalnych',out:'Wyjdź z cienia',chan:'Kanał szyfrowany',cls:'Ściśle tajne · Poziom Ω',title:'Dostęp zastrzeżony',
  lede:'Ten terminal należy do Ordo Obscurus. Do tajnej sekcji mają wstęp tylko akredytowani agenci. Każda próba jest rejestrowana.',
  agent:'Nazwa agenta',pass:'Hasło',go:'Wejdź do tajnej sekcji',leave:'Opuść terminal bez śladu',
  v:['Nawiązywanie szyfrowanego kanału…','Weryfikacja tożsamości…','Sprawdzanie archiwum Rady…'],
@@ -255,7 +260,7 @@ pl:['Upewnij się, że nikt nie zagląda ci przez ramię, i potwierdź to.','Nac
 var lang='es';try{var p=JSON.parse(localStorage.getItem('ibg_prefs_v3')||'{}');if(L[p.lang])lang=p.lang;else{var nl=(navigator.language||'').slice(0,2);if(L[nl])lang=nl;}}catch(e){}
 var T=L[lang];document.documentElement.lang=lang;
 var $=function(id){return document.getElementById(id);};
-['dir:tDir','chan:tChan','cls:tClass','title:tTitle','lede:tLede','agent:tAgent','pass:tPass','go:tGo','leave:tLeave','aHead:aHead','aTitle:aTitle','aFile:aFile','aTime:aTime','aSubj:aSubj','aSubjV:aSubjV','aContact:aContact','aStay:aStay','aOk:aOk']
+['dir:tDir','chan:tChan','out:tOut','cls:tClass','title:tTitle','lede:tLede','agent:tAgent','pass:tPass','go:tGo','leave:tLeave','aHead:aHead','aTitle:aTitle','aFile:aFile','aTime:aTime','aSubj:aSubj','aSubjV:aSubjV','aContact:aContact','aStay:aStay','aOk:aOk']
  .forEach(function(x){var k=x.split(':');$(k[1]).textContent=T[k[0]];});
 var node=$('node');function clock(){var d=new Date();node.textContent=T.node+' · '+d.toISOString().slice(11,19)+' UTC';}clock();setInterval(clock,1000);
 var RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
