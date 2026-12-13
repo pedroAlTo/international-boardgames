@@ -211,7 +211,7 @@ async function state(req, user, prof, adminMode) {
     q("SELECT * FROM places ORDER BY sort, name"),
     q("SELECT * FROM events ORDER BY date"),
     q("SELECT * FROM event_tables ORDER BY n"),
-    q("SELECT id, table_id, event_id, name, points, rating, pos, game_stars, guest, user_id, anon FROM players ORDER BY created_at"),
+    q("SELECT id, table_id, event_id, name, points, rating, pos, game_stars, guest, user_id, anon, rating_note, note_status FROM players ORDER BY created_at"),
     q("SELECT * FROM requests ORDER BY created_at"),
     q("SELECT * FROM reviews ORDER BY created_at"),
     q("SELECT value FROM settings WHERE key = 'portal'"),
@@ -240,6 +240,10 @@ async function state(req, user, prof, adminMode) {
       id: p.id, name: p.anon || hidden ? "" : p.name, points: p.points, rating: p.rating, pos: p.pos, gameStars: mine ? p.game_stars : null, place: null,
       guest: p.guest, member: !!p.user_id, mine, anon: p.anon, private: hidden, inRank: optedIn && !p.anon,
       avatar: p.user_id && !hidden && U[p.user_id] ? U[p.user_id].avatar || "" : "",
+      // Texto de la valoración: público solo si está aprobado; su autor y el staff lo ven con su estado.
+      // Con estadísticas privadas el texto aprobado se ve igual, pero sin nombre («Jugador privado»).
+      note: p.rating_note && (p.note_status === "approved" || mine || adminMode) ? p.rating_note : "",
+      noteStatus: p.rating_note && (mine || adminMode) ? p.note_status : "",
     });
   });
   const byEvent = {};
@@ -652,6 +656,12 @@ const ADMIN = {
       return { ok: true, member: !!u, nick: u ? u.nick : name };
     }
     await tx((x) => insertPlayer(x, t.event_id, t.id, b.player || {}, true));
+    return { ok: true };
+  },
+  async "note.review"(b) {
+    if (!okId(b.playerId)) throw new E("notfound", 404);
+    const r = await q("UPDATE players SET note_status = $2 WHERE id = $1 AND rating_note <> '' RETURNING id", [b.playerId, b.ok ? "approved" : "rejected"]);
+    if (!r.length) throw new E("notfound", 404);
     return { ok: true };
   },
   async "results.save"(b) {
@@ -1134,6 +1144,11 @@ const ME = {
       const pos = b.pos == null || b.pos === "" ? null : int(b.pos, 1, Math.max(c, 1), null);
       const gs = rate(b.gameStars);
       await x("UPDATE players SET points = $2, pos = $3, rating = $4, game_stars = $5 WHERE id = $1", [p.id, pts(b.points), pos, rate(b.stars), gs]);
+      if (b.note !== undefined) {
+        const note = str(b.note, 200);
+        // Un texto nuevo o cambiado vuelve a quedar pendiente de aprobación.
+        if (note !== (p.rating_note || "")) await x("UPDATE players SET rating_note = $2, note_status = $3 WHERE id = $1", [p.id, note, note ? "pending" : ""]);
+      }
       const t = (await x("SELECT game_id FROM event_tables WHERE id = $1", [p.table_id]))[0];
       if (t && t.game_id) {
         // La valoración del juego también cuenta como reseña: una por usuario, noche y juego (se conserva el comentario).
