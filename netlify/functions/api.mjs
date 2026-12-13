@@ -732,6 +732,36 @@ const ADMIN = {
     const { c } = (await q("SELECT count(*)::int AS c FROM games WHERE bgg_at IS NULL"))[0];
     return { done, remaining: force ? null : c };
   },
+  // Portadas y años de las expansiones desde BGG: enlaza por nombre las que no tienen id y rellena las que no tienen portada.
+  async "bgg.exps"(b) {
+    const force = !!b.force;
+    const rows = await q(`SELECT x.id, x.name, x.bgg_id, x.image, x.year, g.bgg_id AS game_bgg FROM game_expansions x JOIN games g ON g.id = x.game_id
+                          WHERE g.kind = 'board' ORDER BY x.game_id, x.sort`);
+    const linked = [], updated = [], missing = [];
+    const noId = rows.filter((r) => !r.bgg_id && r.game_bgg);
+    const bases = [...new Set(noId.map((r) => r.game_bgg))];
+    for (let i = 0; i < bases.length; i += 20) {
+      const links = await bggExpLinks(bases.slice(i, i + 20));
+      for (const r of noId.filter((x) => bases.slice(i, i + 20).includes(x.game_bgg))) {
+        const k = expKey(r.name), opts = links[r.game_bgg] || [];
+        const hit = opts.find((o) => expKey(o.name) === k) || opts.find((o) => nrm(o.name).includes(nrm(r.name)));
+        if (hit) { r.bgg_id = hit.id; await q("UPDATE game_expansions SET bgg_id = $2 WHERE id = $1", [r.id, hit.id]); linked.push(r.name); }
+        else missing.push(r.name);
+      }
+    }
+    const todo = rows.filter((r) => r.bgg_id && (force || !r.image || !r.year));
+    for (let i = 0; i < todo.length; i += 20) {
+      const part = todo.slice(i, i + 20), things = await bggThings(part.map((r) => r.bgg_id));
+      for (const r of part) {
+        const t = things[r.bgg_id];
+        if (!t) { missing.push(r.name); continue; }
+        await q(`UPDATE game_expansions SET image = CASE WHEN $3 OR image = '' THEN COALESCE(NULLIF($2, ''), image) ELSE image END,
+                 year = COALESCE(year, $4) WHERE id = $1`, [r.id, t.image || t.thumbnail || "", force, t.year || null]);
+        updated.push(r.name);
+      }
+    }
+    return { linked, updated, missing };
+  },
   async "bgg.unlink"(b) {
     await q("UPDATE games SET bgg_id=NULL, cover='', description='', play_min=NULL, play_max=NULL, rating=NULL, rating_votes=NULL, poll=NULL, bgg_name='', bgg_at=NULL, desc_i18n='{}'::jsonb WHERE id=$1", [b.id]);
     return { ok: true };
@@ -925,6 +955,20 @@ async function bggThings(ids) {
   for (const m of xml.matchAll(/<item\b([^>]*)>([\s\S]*?)<\/item>/g)) { const id = +attr(m[1], "id"); if (id) out[id] = parseThing(id, m[2]); }
   return out;
 }
+// Enlaces de expansión de los juegos base (id de BGG → [{ id, name }]).
+async function bggExpLinks(ids) {
+  const xml = await bggFetch("thing?id=" + ids.slice(0, 20).join(","));
+  const out = {};
+  for (const m of xml.matchAll(/<item\b([^>]*)>([\s\S]*?)<\/item>/g)) {
+    const id = +attr(m[1], "id");
+    if (!id) continue;
+    out[id] = [...m[2].matchAll(/<link\b[^>]*>/g)].map((l) => l[0])
+      .filter((l) => attr(l, "type") === "boardgameexpansion" && attr(l, "inbound") !== "true")
+      .map((l) => ({ id: +attr(l, "id"), name: attr(l, "value") }));
+  }
+  return out;
+}
+const expKey = (s) => nrm(String(s).replace(/^.*[:–—]\s*/, "")).replace(/^the /, "");
 async function bggSearch(qs, exact) {
   const query = str(qs, 80);
   if (query.length < 2) return { items: [] };
