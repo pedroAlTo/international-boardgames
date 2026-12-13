@@ -2,7 +2,6 @@
 // Rutas:
 //   GET  /api/state                 → todo el estado público
 //   POST /api/join | leave | request | review | bring | propose | unlock
-//   POST /api/admin/login           → comprueba el PIN (variable ADMIN_PIN)
 //   POST /api/admin                 → acciones de organizador (cabecera x-admin-pin)
 //   GET  /api/bgg/search?q=…        → búsqueda en BoardGameGeek (variable BGG_TOKEN)
 //   GET  /api/bgg/thing?id=…        → ficha de un juego en BoardGameGeek
@@ -105,24 +104,31 @@ const todayWaw = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Wars
 const pts = (v) => (v === "" || v == null ? null : int(v, 0, 999, null));
 const rate = (v) => (v == null || v === "" || +v < 1 ? null : int(v, 1, 5, null));
 
-function pinOk(pin) {
-  const real = String(env("ADMIN_PIN") || "").trim();
-  pin = String(pin || "").trim();
-  if (!real || !pin) return false;
-  return timingSafeEqual(Buffer.from(sha(real)), Buffer.from(sha(pin)));
-}
 // Roles en la cuenta (users.role): "main" lo puede todo; "event" gestiona eventos, catálogo y campañas.
-// También vale el rol puesto en Netlify Identity (app_metadata.roles: «Main Admin» / «Event Admin»), que solo
-// puede asignar el equipo de Netlify. Se usa el más alto de los dos.
+// Main Admin solo se asigna en Netlify Identity (app_metadata.roles: «Main Admin»), que solo puede tocar el
+// equipo de Netlify. Event Admin puede venir de Identity o del portal (users.role = 'event', lo pone un Main Admin).
 function idRole(user) {
   const rs = (Array.isArray(user?.roles) ? user.roles : []).map((r) => String(r).toLowerCase().replace(/[\s_-]+/g, ""));
   return rs.some((r) => r === "mainadmin" || r === "main" || r === "admin") ? "main" : rs.some((r) => r === "eventadmin" || r === "event") ? "event" : "";
 }
 const roleOf = (prof, user) => {
   if (!prof || prof.status === "banned") return "";
-  const a = ["main", "event"].includes(prof.role) ? prof.role : "", b = idRole(user);
-  return a === "main" || b === "main" ? "main" : a || b;
+  const b = idRole(user);
+  return b === "main" ? "main" : prof.role === "event" || b === "event" ? "event" : "";
 };
+// Cuentas con Main Admin en Identity (para marcarlas en la lista y protegerlas de bloqueos).
+async function identityMains(ids) {
+  if (typeof globalThis.__IBG_TEST_IDMAINS__ === "function") return globalThis.__IBG_TEST_IDMAINS__(ids);
+  const out = new Set();
+  try {
+    for (let page = 1; page <= 20; page++) {
+      const l = await identityAdmin.listUsers({ page, perPage: 100 });
+      l.forEach((u) => { if (idRole(u) === "main") out.add(u.id); });
+      if (l.length < 100) break;
+    }
+  } catch (e) { console.error("identity list", e); }
+  return out;
+}
 // Solo Main Admin: configuración del portal, locales y gestión de usuarios y roles.
 const MAIN_ONLY = new Set(["portal.save", "place.save", "place.delete", "users.list", "users.release", "users.role", "users.status", "users.resetpw"]);
 // Acciones que crean contenido nuevo: no las puede usar una cuenta bloqueada.
@@ -820,16 +826,14 @@ const ADMIN = {
       (SELECT count(*)::int FROM players p WHERE p.user_id = u.id) AS seats,
       (SELECT count(*)::int FROM games g WHERE g.owner_user_id = u.id) AS games
       FROM users u ORDER BY u.nick`);
-    return { users: rows.map((u) => ({ id: u.id, nick: u.nick, inRanking: u.in_ranking, createdAt: Number(u.created_at), seats: u.seats, games: u.games, role: u.role, status: u.status, avatar: u.avatar || "", mustChangePw: u.must_change_pw })) };
+    const mains = await identityMains(rows.map((u) => u.id));
+    return { users: rows.map((u) => ({ id: u.id, nick: u.nick, inRanking: u.in_ranking, createdAt: Number(u.created_at), seats: u.seats, games: u.games, role: u.role === "event" ? "event" : "", netlifyMain: mains.has(u.id), status: u.status, avatar: u.avatar || "", mustChangePw: u.must_change_pw })) };
   },
   // Libera un apodo (p. ej. si alguien reservó el de otra persona): desvincula sus datos sin borrar la cuenta de Identity.
+  // Desde el portal solo se da o se quita Event Admin; Main Admin se asigna en Netlify.
   async "users.role"(b, who) {
-    const role = ["", "event", "main"].includes(b.role) ? b.role : null;
+    const role = ["", "event"].includes(b.role) ? b.role : null;
     if (role === null || !okUserId(b.id)) throw new E("role");
-    if (role !== "main") {
-      const { n } = (await q("SELECT count(*)::int AS n FROM users WHERE role = 'main' AND id <> $1", [b.id]))[0];
-      if (!n) throw new E("lastmain", 409);
-    }
     const r = await q("UPDATE users SET role = $2 WHERE id = $1 RETURNING id", [b.id, role]);
     if (!r.length) throw new E("notfound", 404);
     return { ok: true };
@@ -839,8 +843,8 @@ const ADMIN = {
     if (st === null || !okUserId(b.id)) throw new E("role");
     const u = (await q("SELECT id, role FROM users WHERE id = $1", [b.id]))[0];
     if (!u) throw new E("notfound", 404);
-    // Nadie se bloquea a sí mismo ni a un Main Admin (primero hay que quitarle el rol).
-    if (st && (u.id === who.user.id || u.role === "main")) throw new E("protected", 409);
+    // Nadie se bloquea a sí mismo ni a un Main Admin (primero hay que quitarle el rol en Netlify).
+    if (st && (u.id === who.user.id || (await identityMains([u.id])).has(u.id))) throw new E("protected", 409);
     await q("UPDATE users SET status = $2 WHERE id = $1", [b.id, st]);
     return { ok: true };
   },
@@ -849,7 +853,7 @@ const ADMIN = {
     if (!okUserId(b.id)) throw new E("role");
     const u = (await q("SELECT id FROM users WHERE id = $1", [b.id]))[0];
     if (!u) throw new E("notfound", 404);
-    if (u.id === who.user.id) throw new E("protected", 409);
+    if (u.id === who.user.id || (await identityMains([u.id])).has(u.id)) throw new E("protected", 409);
     const password = tempPass();
     if (!globalThis.__IBG_TEST_USER__) {
       try { await identityAdmin.updateUser(u.id, { password }); } catch (e) { console.error("identity resetpw", e); throw new E("identity", 502); }
@@ -1333,13 +1337,6 @@ export default async (req) => {
       case "bring": return json(await bringOwn(b, user, prof));
       case "propose": return json(await propose(b, user, prof));
       case "rate-night": return json(await rateNight(b, user));
-      // Llave de emergencia: con el PIN correcto, la cuenta con sesión iniciada pasa a ser Main Admin.
-      case "admin/claim":
-        if (!String(env("ADMIN_PIN") || "").trim()) return json({ error: "nopin" }, 503);
-        if (!prof) return json({ error: "needlogin" }, 401);
-        if (!pinOk(String(b.pin || ""))) return json({ error: "badpin" }, 401);
-        await q("UPDATE users SET role = 'main' WHERE id = $1", [user.id]);
-        return json({ ok: true, role: "main" });
       case "admin": {
         if (!staff) return json({ error: "forbidden" }, 401);
         const fn = ADMIN[b.action];

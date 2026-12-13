@@ -24,7 +24,6 @@ Todo el mundo ve los mismos datos. Para apuntarse no hace falta cuenta, solo un 
 
 1. En Netlify: **Add new project → Import an existing project → GitHub** y elige este repositorio. Netlify lee el `netlify.toml`, así que no tienes que configurar nada más.
 2. Antes del primer deploy (o justo después), ve a **Project configuration → Environment variables** y crea:
-   - `ADMIN_PIN` → el PIN de organizador (obligatorio para crear y editar eventos).
    - `BGG_TOKEN` → token de BoardGameGeek (opcional, para la búsqueda de juegos).
 3. **Deploys → Trigger deploy**. En el deploy, Netlify crea la base de datos y aplica la migración automáticamente.
 4. Comparte la URL. La gente entra, pulsa **UNIRME**, escribe su apodo y elige mesa.
@@ -70,10 +69,10 @@ La administración va con las cuentas registradas (`users.role`):
 | Configuración del portal y temas, locales | ✅ | — |
 | Usuarios: roles y liberar apodos | ✅ | — |
 
-- **Usuarios** (menú de usuario o Ajustes, solo Main Admin): lista con avatar, rol, **contraseña temporal** (se muestra una vez; al entrar hay que cambiarla), **bloquear** (ve y se apunta, pero no crea eventos, campañas ni juegos) y **banear** (no puede usar ninguna función salvo borrar su cuenta). A un Main Admin hay que quitarle el rol antes de bloquearlo.
-- Los roles se asignan en **Usuarios** (solo Main Admin). Siempre tiene que quedar al menos un Main Admin.
-- **Roles desde Netlify:** también vale poner el rol en Netlify → Identity → usuario → *Edit settings* → Roles (`Main Admin` o `Event Admin`). Se usa el más alto entre ese y el del portal. Tras cambiarlo, la persona tiene que cerrar sesión y volver a entrar.
-- **Llave de emergencia:** el `ADMIN_PIN` ya no abre el modo admin. Con la sesión iniciada, menú de usuario → **Llave de emergencia** → PIN, y esa cuenta pasa a ser Main Admin. Sirve para el primer Main Admin o para recuperar el acceso. Los permisos se comprueban siempre en el servidor.
+- **Main Admin solo se asigna en Netlify:** Identity → usuario → *Edit settings* → Roles → `Main Admin`. Después, esa persona tiene que cerrar sesión y volver a entrar. En el portal aparece como «Main Admin · Netlify» y no se le puede bloquear, banear ni poner contraseña temporal.
+- **Event Admin** lo da o lo quita un Main Admin en **Usuarios** (también vale poner `Event Admin` en Netlify).
+- **Usuarios** (menú de usuario o Ajustes, solo Main Admin): lista con avatar, rol, **contraseña temporal** (se muestra una vez; al entrar hay que cambiarla), **bloquear** (ve y se apunta, pero no crea eventos, campañas ni juegos) y **banear** (no puede usar ninguna función salvo borrar su cuenta).
+- El `ADMIN_PIN` ya no se usa: puedes borrar esa variable en Netlify. Los permisos se comprueban siempre en el servidor.
 
 ## 🔎 Búsqueda en BoardGameGeek
 
@@ -129,7 +128,7 @@ npm install
 npm install -g netlify-cli
 netlify link                 # vincula con tu proyecto de Netlify
 netlify database migrations apply
-ADMIN_PIN=1234 netlify dev   # http://localhost:8888
+netlify dev                  # http://localhost:8888
 ```
 
 `netlify dev` arranca un Postgres local junto al servidor.

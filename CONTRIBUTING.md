@@ -15,7 +15,7 @@ npx netlify dev          # needs the Netlify CLI and a linked site with Netlify 
 
 Environment variables (Netlify → Project configuration → Environment variables):
 
-- `ADMIN_PIN`: organiser PIN.
+- Admin access: give your account the `Main Admin` role in Netlify → Identity.
 - `BGG_TOKEN`: optional, BoardGameGeek XML API token (register your own application at <https://boardgamegeek.com/applications>; never commit it).
 
 **Guidelines**
