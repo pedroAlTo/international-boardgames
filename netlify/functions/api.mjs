@@ -193,6 +193,7 @@ async function state(req, user, prof, adminMode) {
     q("SELECT id, nick, in_ranking, created_at, avatar FROM users"),
     q("SELECT * FROM game_expansions ORDER BY sort, name"),
   ]);
+  const camps = await campState(user, adminMode, users);
   const expBy = {};
   exps.forEach((x) => (expBy[x.game_id] ||= []).push({
     id: x.id, name: x.name, year: x.year, bggId: x.bgg_id, image: x.image, description: x.description, descI18n: x.desc_i18n || {}, owned: x.owned,
@@ -251,6 +252,7 @@ async function state(req, user, prof, adminMode) {
       ? { id: user.id, email: user.email || "", nick: prof.nick, inRanking: prof.in_ranking, createdAt: Number(prof.created_at), avatar: prof.avatar || "" }
       : { id: user.id, email: user.email || "", needsNick: true, suggested: str(user.userMetadata?.nick || user.name || "", 24) })
       : null,
+    campaigns: camps,
     admin: adminMode,
     members: adminMode ? users.map((u) => u.nick).sort() : undefined,
   };
@@ -520,6 +522,11 @@ async function placeGame(x, ev, data) {
   return { id, n };
 }
 const ADMIN = {
+  async "camp.del"(b) {
+    if (!okId(b.id)) throw new E("notfound", 404);
+    await q("DELETE FROM campaigns WHERE id = $1", [b.id]);
+    return { ok: true };
+  },
   async "event.create"(b) {
     const keep = !!b.keepIds, e = cleanEvent(b.event), now = Date.now();
     const id = keep && okId(b.event?.id) ? b.event.id : uid();
@@ -801,7 +808,117 @@ async function anonymizePast(x, userId) {
      FROM events e WHERE e.id = p.event_id AND p.user_id = $1 AND e.date < $2`, [userId, todayWaw()]);
   await x("UPDATE reviews SET user_id = NULL, author = 'Guest', guest = true WHERE user_id = $1", [userId]);
 }
+// ───────────── campañas de rol ─────────────
+// Visibles para su máster, sus jugadores y el admin; las que reclutan con plazas libres, para todo el mundo.
+// La ubicación libre (puede ser una casa) solo la ven los de dentro.
+async function campState(user, adminMode, users) {
+  const [cs, cps, sk] = await Promise.all([
+    q("SELECT * FROM campaigns ORDER BY start_date, created_at"),
+    q("SELECT campaign_id, user_id, joined_at FROM campaign_players ORDER BY joined_at"),
+    q("SELECT campaign_id, day FROM campaign_skips ORDER BY day"),
+  ]);
+  const U = {}; users.forEach((u) => (U[u.id] = u));
+  const P = {}, S = {};
+  cps.forEach((r) => (P[r.campaign_id] ||= []).push(r));
+  sk.forEach((r) => (S[r.campaign_id] ||= []).push(r.day));
+  const me = user ? user.id : null;
+  return cs.flatMap((c) => {
+    const ps = P[c.id] || [], gm = me === c.gm_user_id, joined = !!me && ps.some((p) => p.user_id === me);
+    const open = Math.max(0, c.seats - ps.length), inside = gm || joined || adminMode;
+    if (!inside && !(c.status === "active" && c.recruiting && open > 0)) return [];
+    return [{
+      id: c.id, gameId: c.game_id, title: c.title, gm: U[c.gm_user_id] ? U[c.gm_user_id].nick : "", gmAvatar: U[c.gm_user_id]?.avatar || "",
+      mine: gm, joined, inside, pitch: c.pitch, safety: c.safety, level: c.level, lang: c.lang, seats: c.seats, open, recruiting: c.recruiting,
+      everyWeeks: c.every_weeks, start: c.start_date, startT: c.start_t, endT: c.end_t, sessions: c.sessions,
+      placeId: c.place_id, location: inside ? c.location : "", hasLocation: !!c.location, status: c.status,
+      players: ps.map((p) => ({ id: gm || adminMode ? p.user_id : undefined, nick: U[p.user_id] ? U[p.user_id].nick : "", avatar: U[p.user_id]?.avatar || "", mine: p.user_id === me })),
+      skips: S[c.id] || [], createdAt: Number(c.created_at),
+    }];
+  });
+}
+function cleanCamp(c = {}) {
+  return {
+    title: str(c.title, 80), gameId: okId(c.gameId) ? c.gameId : null, pitch: str(c.pitch, 1500), safety: str(c.safety, 800),
+    level: ["new", "any", "exp"].includes(c.level) ? c.level : "any", lang: str(c.lang, 10),
+    seats: int(c.seats, 1, 12, 4), recruiting: c.recruiting !== false, everyWeeks: int(c.everyWeeks, 1, 8, 1),
+    start: DATE.test(String(c.start || "")) ? c.start : null, startT: tm(c.startT, "18:00"), endT: tm(c.endT, "22:00"),
+    sessions: c.sessions === "" || c.sessions == null ? null : int(c.sessions, 1, 200, null),
+    placeId: okId(c.placeId) ? c.placeId : null, location: str(c.location, 200),
+    status: ["active", "paused", "ended"].includes(c.status) ? c.status : "active",
+  };
+}
+async function campMine(id, user, lock) {
+  if (!okId(id)) throw new E("notfound", 404);
+  const c = (await q("SELECT * FROM campaigns WHERE id = $1" + (lock ? " FOR UPDATE" : ""), [id]))[0];
+  if (!c) throw new E("notfound", 404);
+  if (user && c.gm_user_id !== user.id) throw new E("forbidden", 403);
+  return c;
+}
+const CAMP = {
+  async camp(b, user, prof) {
+    needProfile(prof);
+    const c = cleanCamp(b.camp), now = Date.now();
+    if (c.title.length < 2) throw new E("name");
+    if (!c.start) throw new E("date");
+    const g = c.gameId && (await q("SELECT kind FROM games WHERE id = $1", [c.gameId]))[0];
+    if (!g || g.kind !== "rpg") throw new E("campgame");
+    if (c.placeId && !(await q("SELECT 1 FROM places WHERE id = $1", [c.placeId])).length) c.placeId = null;
+    const vals = [c.gameId, c.title, c.pitch, c.safety, c.level, c.lang, c.seats, c.recruiting, c.everyWeeks, c.start, c.startT, c.endT, c.sessions, c.placeId, c.location, c.status, now];
+    if (b.camp && b.camp.id) {
+      await campMine(b.camp.id, user);
+      const { n } = (await q("SELECT count(*)::int AS n FROM campaign_players WHERE campaign_id = $1", [b.camp.id]))[0];
+      if (c.seats < n) throw new E("campseats", 409, { n });
+      await q(`UPDATE campaigns SET game_id=$2, title=$3, pitch=$4, safety=$5, level=$6, lang=$7, seats=$8, recruiting=$9, every_weeks=$10,
+               start_date=$11, start_t=$12, end_t=$13, sessions=$14, place_id=$15, location=$16, status=$17, updated_at=$18 WHERE id=$1`, [b.camp.id, ...vals]);
+      return { id: b.camp.id };
+    }
+    const id = uid();
+    await q(`INSERT INTO campaigns (id, game_id, title, pitch, safety, level, lang, seats, recruiting, every_weeks, start_date, start_t, end_t, sessions,
+             place_id, location, status, created_at, updated_at, gm_user_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$18,$19)`,
+      [id, ...vals, user.id]);
+    return { id, created: true };
+  },
+  async "camp-join"(b, user, prof) {
+    needProfile(prof);
+    return tx(async (x) => {
+      if (!okId(b.id)) throw new E("notfound", 404);
+      const c = (await x("SELECT * FROM campaigns WHERE id = $1 FOR UPDATE", [b.id]))[0];
+      if (!c) throw new E("notfound", 404);
+      if (c.gm_user_id === user.id) throw new E("campgm", 409);
+      const ps = await x("SELECT user_id FROM campaign_players WHERE campaign_id = $1", [b.id]);
+      if (ps.some((p) => p.user_id === user.id)) return { ok: true };
+      if (c.status !== "active" || !c.recruiting) throw new E("campclosed", 409);
+      if (ps.length >= c.seats) throw new E("full", 409);
+      await x("INSERT INTO campaign_players (campaign_id, user_id, joined_at) VALUES ($1,$2,$3)", [b.id, user.id, Date.now()]);
+      return { ok: true };
+    });
+  },
+  async "camp-leave"(b, user) {
+    if (!okId(b.id)) throw new E("notfound", 404);
+    await q("DELETE FROM campaign_players WHERE campaign_id = $1 AND user_id = $2", [b.id, user.id]);
+    return { ok: true };
+  },
+  async "camp-kick"(b, user) {
+    await campMine(b.id, user);
+    await q("DELETE FROM campaign_players WHERE campaign_id = $1 AND user_id = $2", [b.id, str(b.userId, 80)]);
+    return { ok: true };
+  },
+  async "camp-skip"(b, user) {
+    await campMine(b.id, user);
+    if (!DATE.test(String(b.day || ""))) throw new E("date");
+    if (b.on === false) await q("DELETE FROM campaign_skips WHERE campaign_id = $1 AND day = $2", [b.id, b.day]);
+    else await q("INSERT INTO campaign_skips (campaign_id, day) VALUES ($1,$2) ON CONFLICT DO NOTHING", [b.id, b.day]);
+    return { ok: true };
+  },
+  async "camp-del"(b, user) {
+    await campMine(b.id, user);
+    await q("DELETE FROM campaigns WHERE id = $1", [b.id]);
+    return { ok: true };
+  },
+};
+
 const ME = {
+  ...CAMP,
   async nick(b, user, prof) {
     const nick = str(b.nick, 30), key = nrm(nick);
     if (key.length < 2 || !/^[\p{L}\p{N} ._-]+$/u.test(nick)) throw new E("nickbad");

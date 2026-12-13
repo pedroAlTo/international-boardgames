@@ -93,6 +93,16 @@ Además, cada ficha enlaza a la página del juego en BGG y el formulario muestra
 - Colores: Dark Green `#08312A` y Accent Green `#00E47C` (tokens en `THEMES` y en el bloque CSS `body[data-theme="bi"]` de `index.html`).
 - **Logo:** sube tu archivo a `public/assets/bi-logo.svg`. Aparece en el banner, en la tarjeta del evento y en su ficha. Si usas PNG, cambia la propiedad `logo` del tema `bi` en `index.html`. Mientras no haya archivo, simplemente no se muestra.
 
+## 🎲 Campañas de rol (rama `campaigns`)
+
+Pestaña **Campañas**: partidas de un juego de rol del catálogo (tipo *rpg*) con un grupo fijo y sesiones cada 1–8 semanas.
+
+- Crear y unirse exige cuenta con apodo. Quien la crea es el máster: edita, cancela o recupera fechas concretas, quita jugadores y la borra.
+- **Visibilidad:** una campaña solo la ven su máster, sus jugadores y el admin. Si está activa, recluta y tiene plazas libres, la ve todo el mundo.
+- La dirección libre (p. ej. una casa) solo la ven los inscritos; los demás ven el local si se eligió uno.
+- Las sesiones canceladas no cuentan para el total de sesiones. En *Eventos* aparecen tus sesiones de los próximos 14 días.
+- Tablas: `campaigns`, `campaign_players`, `campaign_skips` (migración `20261213140000_campaigns.sql`).
+
 ## 🗂️ Catálogo
 
 La migración `20261210203000_catalog_cleanup.sql` deja el catálogo inicial así: los juegos de otros dueños siguen en el catálogo sin propietario; Betrayal, Karnak + expansiones y los que no tenían dueño (salvo Skull) pasan a Pedro, y se corrigen los nombres mal escritos.
