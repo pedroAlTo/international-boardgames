@@ -97,6 +97,7 @@ const sha = (s) => createHash("sha256").update(String(s)).digest("hex");
 const str = (v, max = 200) => String(v ?? "").trim().slice(0, max);
 const int = (v, min, max, def) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def; };
 const numOrNull = (v, min, max) => { if (v === "" || v == null) return null; const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n * 100) / 100)) : null; };
+const okUserId = (v) => typeof v === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(v);
 const okId = (v) => typeof v === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(v);
 const DATE = /^\d{4}-\d{2}-\d{2}$/, TIME = /^\d{2}:\d{2}$/;
 const tm = (v, def) => (TIME.test(String(v ?? "")) ? String(v) : def);
@@ -110,7 +111,10 @@ function pinOk(pin) {
   if (!real || !pin) return false;
   return timingSafeEqual(Buffer.from(sha(real)), Buffer.from(sha(pin)));
 }
-const isAdmin = (req) => pinOk(req.headers.get("x-admin-pin") || "");
+// Roles en la cuenta (users.role): "main" lo puede todo; "event" gestiona eventos, catálogo y campañas.
+const roleOf = (prof) => (prof && ["main", "event"].includes(prof.role) ? prof.role : "");
+// Solo Main Admin: configuración del portal, locales y gestión de usuarios y roles.
+const MAIN_ONLY = new Set(["portal.save", "place.save", "place.delete", "users.list", "users.release", "users.role"]);
 
 // Usuario de Netlify Identity (cookie nf_jwt). Solo se consulta si hay cookie de sesión.
 async function currentUser(req) {
@@ -152,11 +156,11 @@ function evOpen(e, ctx) {
   if (ctx.user && (e.host_user_id === ctx.user.id || e.proposer_user_id === ctx.user.id || ctx.mineEv.has(e.id))) return true;
   return ctx.keys[e.id] === evTok(e);
 }
-async function evGuard(req, user, eventId) {
+async function evGuard(req, user, eventId, staff) {
   const e = (await q("SELECT id, pass_hash, host_user_id, proposer_user_id FROM events WHERE id = $1", [eventId]))[0];
   if (!e || !e.pass_hash) return;
   const mine = user ? (await q("SELECT 1 FROM players WHERE event_id = $1 AND user_id = $2", [e.id, user.id])).length > 0 : false;
-  if (!evOpen(e, { admin: isAdmin(req), user, keys: evKeys(req), mineEv: new Set(mine ? [e.id] : []) })) throw new E("locked", 403);
+  if (!evOpen(e, { admin: !!staff, user, keys: evKeys(req), mineEv: new Set(mine ? [e.id] : []) })) throw new E("locked", 403);
 }
 async function unlock(b) {
   const e = (await q("SELECT id, pass_hash FROM events WHERE id = $1 AND status = 'approved'", [b.eventId]))[0];
@@ -242,7 +246,7 @@ async function state(req, user, prof, adminMode) {
     } : ({
       id: e.id, date: e.date, organizer: e.organizer, placeId: e.place_id, start: e.start_t, end: e.end_t,
       src: e.src, theme: e.theme, notes: e.notes, maxTables: e.max_tables, status: e.status, title: e.title, hasPass: !!e.pass_hash, proposer: e.status === "pending" ? e.proposer : "",
-      proposalNote: adminMode ? e.proposal_note : "", myProposal: !!(user && e.proposer_user_id === user.id), createdAt: Number(e.created_at), updatedAt: Number(e.updated_at),
+      proposalNote: adminMode ? e.proposal_note : "", ownEv: !!(user && (e.creator_user_id === user.id || e.host_user_id === user.id)), myProposal: !!(user && e.proposer_user_id === user.id), createdAt: Number(e.created_at), updatedAt: Number(e.updated_at),
       tables: byEvent[e.id] || [], requests: reqByEvent[e.id] || [], nightRates: adminMode || ctx.mineEv.has(e.id) || (user && e.host_user_id === user.id) ? campRates({ n: NR[e.id] || [] }, "me").n || { n: 0, avg: null, comments: [], mine: null } : null,
     })),
     reviews: reviews.filter((r) => !shut.has(r.event_id)).map((r) => ({
@@ -252,7 +256,7 @@ async function state(req, user, prof, adminMode) {
     })),
     portal: settings[0] ? settings[0].value : null,
     me: user ? (prof
-      ? { id: user.id, email: user.email || "", nick: prof.nick, inRanking: prof.in_ranking, createdAt: Number(prof.created_at), avatar: prof.avatar || "" }
+      ? { id: user.id, email: user.email || "", nick: prof.nick, inRanking: prof.in_ranking, createdAt: Number(prof.created_at), avatar: prof.avatar || "", role: roleOf(prof) }
       : { id: user.id, email: user.email || "", needsNick: true, suggested: str(user.userMetadata?.nick || user.name || "", 24) })
       : null,
     campaigns: camps,
@@ -550,13 +554,13 @@ const ADMIN = {
     await q("DELETE FROM campaigns WHERE id = $1", [b.id]);
     return { ok: true };
   },
-  async "event.create"(b) {
+  async "event.create"(b, who) {
     const keep = !!b.keepIds, e = cleanEvent(b.event), now = Date.now();
     const id = keep && okId(b.event?.id) ? b.event.id : uid();
     return tx(async (x) => {
       await x(
-        "INSERT INTO events (id, date, organizer, place_id, start_t, end_t, src, theme, notes, max_tables, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11)",
-        [id, e.date, e.organizer, e.placeId, e.start, e.end, keep ? e.src : "new", e.theme, e.notes, Math.max(e.maxTables, Array.isArray(b.tables) ? b.tables.length : 0), now]);
+        "INSERT INTO events (id, date, organizer, place_id, start_t, end_t, src, theme, notes, max_tables, created_at, updated_at, creator_user_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11,$12)",
+        [id, e.date, e.organizer, e.placeId, e.start, e.end, keep ? e.src : "new", e.theme, e.notes, Math.max(e.maxTables, Array.isArray(b.tables) ? b.tables.length : 0), now, who?.user?.id || null]);
       const ev = { id, start: e.start, end: e.end };
       const tables = Array.isArray(b.tables) ? b.tables.slice(0, 30) : [];
       for (let i = 0; i < tables.length; i++) await insertTable(x, ev, tables[i], int(tables[i].n, 1, 99, i + 1), keep);
@@ -797,13 +801,24 @@ const ADMIN = {
     return { ok: true };
   },
   async "users.list"() {
-    const rows = await q(`SELECT u.id, u.nick, u.in_ranking, u.created_at,
+    const rows = await q(`SELECT u.id, u.nick, u.in_ranking, u.created_at, u.role,
       (SELECT count(*)::int FROM players p WHERE p.user_id = u.id) AS seats,
       (SELECT count(*)::int FROM games g WHERE g.owner_user_id = u.id) AS games
       FROM users u ORDER BY u.nick`);
-    return { users: rows.map((u) => ({ id: u.id, nick: u.nick, inRanking: u.in_ranking, createdAt: Number(u.created_at), seats: u.seats, games: u.games })) };
+    return { users: rows.map((u) => ({ id: u.id, nick: u.nick, inRanking: u.in_ranking, createdAt: Number(u.created_at), seats: u.seats, games: u.games, role: u.role })) };
   },
   // Libera un apodo (p. ej. si alguien reservó el de otra persona): desvincula sus datos sin borrar la cuenta de Identity.
+  async "users.role"(b, who) {
+    const role = ["", "event", "main"].includes(b.role) ? b.role : null;
+    if (role === null || !okUserId(b.id)) throw new E("role");
+    if (role !== "main") {
+      const { n } = (await q("SELECT count(*)::int AS n FROM users WHERE role = 'main' AND id <> $1", [b.id]))[0];
+      if (!n) throw new E("lastmain", 409);
+    }
+    const r = await q("UPDATE users SET role = $2 WHERE id = $1 RETURNING id", [b.id, role]);
+    if (!r.length) throw new E("notfound", 404);
+    return { ok: true };
+  },
   async "users.release"(b) {
     await tx(async (x) => {
       await x("UPDATE players SET user_id = NULL, guest = true WHERE user_id = $1", [b.id]);
@@ -1251,7 +1266,8 @@ export default async (req) => {
     if (req.method === "GET") {
       if (path === "state") {
         const user = await currentUser(req);
-        return json(await state(req, user, await profile(user), isAdmin(req)));
+        const prof = await profile(user);
+        return json(await state(req, user, prof, !!roleOf(prof)));
       }
       if (path.startsWith("img/")) return await serveImg(path.slice(4));
       if (path === "bgg/search") return json(await bggSearch(url.searchParams.get("q")));
@@ -1260,29 +1276,44 @@ export default async (req) => {
     }
     if (req.method !== "POST") return json({ error: "method" }, 405);
     if (!originOk(req)) return json({ error: "forbidden" }, 403);
-    const user = await currentUser(req), prof = await profile(user);
-    if (path === "upload") return json(await upload(req, url, user, prof, isAdmin(req)));
+    const user = await currentUser(req), prof = await profile(user), role = roleOf(prof), staff = !!role;
+    if (path === "upload") return json(await upload(req, url, user, prof, staff));
     let b;
     try { b = await req.json(); } catch { return json({ error: "json" }, 400); }
     if (!b || typeof b !== "object") return json({ error: "json" }, 400);
-    if (["join", "request", "review", "bring", "me/bring", "me/result", "rate-night"].includes(path) && b.eventId) await evGuard(req, user, b.eventId);
+    if (["join", "request", "review", "bring", "me/bring", "me/result", "rate-night"].includes(path) && b.eventId) await evGuard(req, user, b.eventId, staff);
     switch (path) {
       case "unlock": return json(await unlock(b));
       case "join": return json(await join(b, user, prof));
-      case "leave": return json(await leave(b, isAdmin(req), user));
+      case "leave": return json(await leave(b, staff, user));
       case "request": return json(await request(b, user, prof));
       case "review": return json(await review(b, prof));
       case "bring": return json(await bringOwn(b, user, prof));
       case "propose": return json(await propose(b, user, prof));
       case "rate-night": return json(await rateNight(b, user));
-      case "admin/login":
+      // Llave de emergencia: con el PIN correcto, la cuenta con sesión iniciada pasa a ser Main Admin.
+      case "admin/claim":
         if (!String(env("ADMIN_PIN") || "").trim()) return json({ error: "nopin" }, 503);
-        return pinOk(String(b.pin || "")) ? json({ ok: true }) : json({ error: "badpin" }, 401);
+        if (!prof) return json({ error: "needlogin" }, 401);
+        if (!pinOk(String(b.pin || ""))) return json({ error: "badpin" }, 401);
+        await q("UPDATE users SET role = 'main' WHERE id = $1", [user.id]);
+        return json({ ok: true, role: "main" });
       case "admin": {
-        if (!isAdmin(req)) return json({ error: "forbidden" }, 401);
+        if (!staff) return json({ error: "forbidden" }, 401);
         const fn = ADMIN[b.action];
         if (!fn) return json({ error: "action" }, 400);
-        return json(await fn(b));
+        if (role !== "main") {
+          if (MAIN_ONLY.has(b.action)) return json({ error: "forbidden" }, 403);
+          // Un Event Admin solo edita o borra los eventos que creó o que organiza con su cuenta.
+          if (b.action === "event.update" || b.action === "event.delete") {
+            const id = b.action === "event.update" ? b.id ?? b.event?.id : b.id;
+            const e = okId(id) && (await q("SELECT creator_user_id, host_user_id, status FROM events WHERE id = $1", [id]))[0];
+            // Las propuestas pendientes sí las puede retocar antes de aprobarlas.
+            const pendingEdit = e && e.status === "pending" && b.action === "event.update";
+            if (!e || (!pendingEdit && e.creator_user_id !== user.id && e.host_user_id !== user.id)) return json({ error: "notyours" }, 403);
+          }
+        }
+        return json(await fn(b, { user, prof, role }));
       }
     }
     if (path.startsWith("me/")) {

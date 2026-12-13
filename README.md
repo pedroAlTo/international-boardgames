@@ -56,9 +56,22 @@ Qué puede hacer cada uno:
 - **Eliminar cuenta:** anonimiza los resultados, libera las plazas futuras, borra los juegos que añadió y elimina el usuario de Netlify Identity.
 - **Privacidad:** la nota está en el pie de página y al registrarse. En la base de datos no se guardan emails, solo el id de Identity y el apodo.
 
-## 🔑 Modo organizador
+## 🔑 Administración por roles
 
-En el menú de usuario (arriba a la derecha) → **Entrar como admin** e introduce el `ADMIN_PIN`. El PIN se comprueba en el servidor y no se guarda en la base de datos. Para cambiarlo, edita la variable en Netlify y vuelve a desplegar.
+La administración va con las cuentas registradas (`users.role`):
+
+| | Main Admin | Event Admin |
+|---|---|---|
+| Eventos: crear, mesas, jugadores, resultados | ✅ | ✅ |
+| Editar o borrar un evento | Todos | Solo los que creó u organiza (las propuestas pendientes sí las puede retocar) |
+| Peticiones de juegos y propuestas de noches | ✅ | ✅ |
+| Catálogo de juegos y BGG | ✅ | ✅ |
+| Campañas (añadir jugadores, borrar) | ✅ | ✅ |
+| Configuración del portal y temas, locales | ✅ | — |
+| Usuarios: roles y liberar apodos | ✅ | — |
+
+- Los roles se asignan en **Ajustes → Usuarios registrados** (solo Main Admin). Siempre tiene que quedar al menos un Main Admin.
+- **Llave de emergencia:** el `ADMIN_PIN` ya no abre el modo admin. Con la sesión iniciada, menú de usuario → **Llave de emergencia** → PIN, y esa cuenta pasa a ser Main Admin. Sirve para el primer Main Admin o para recuperar el acceso. Los permisos se comprueban siempre en el servidor.
 
 ## 🔎 Búsqueda en BoardGameGeek
 
