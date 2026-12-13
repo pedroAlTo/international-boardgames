@@ -227,6 +227,8 @@ async function state(req, user, prof, adminMode) {
     id: x.id, name: x.name, year: x.year, bggId: x.bgg_id, image: x.image, description: x.description, descI18n: x.desc_i18n || {}, owned: x.owned,
   }));
   const U = {}; users.forEach((u) => (U[u.id] = u));
+  // Avatar por apodo de cuenta registrada, para el propietario y quien explica reglas en cada mesa.
+  const AV = {}; users.forEach((u) => { if (u.avatar) AV[nrm(u.nick)] = u.avatar; });
   const today = todayWaw(), evDate = {}; events.forEach((e) => (evDate[e.id] = e.date));
   const ctx = { admin: adminMode, user, keys: evKeys(req), mineEv: new Set(players.filter((p) => user && p.user_id === user.id).map((p) => p.event_id)) };
   const shut = new Set(events.filter((e) => !evOpen(e, ctx)).map((e) => e.id));
@@ -249,7 +251,7 @@ async function state(req, user, prof, adminMode) {
   const byEvent = {};
   tables.forEach((t) => (byEvent[t.event_id] ||= []).push({
     id: t.id, n: t.n, gameId: t.game_id, owner: t.owner, min: t.min_p, max: t.max_p, cx: t.cx,
-    start: t.start_t, end: t.end_t, rules: t.rules, expIds: Array.isArray(t.exp_ids) ? t.exp_ids : null, players: byTable[t.id] || [],
+    start: t.start_t, end: t.end_t, rules: t.rules, ownerAv: AV[nrm(t.owner)] || "", rulesAv: AV[nrm(t.rules)] || "", expIds: Array.isArray(t.exp_ids) ? t.exp_ids : null, players: byTable[t.id] || [],
   }));
   const reqByEvent = {};
   requests.forEach((r) => (reqByEvent[r.event_id] ||= []).push({
@@ -287,6 +289,7 @@ async function state(req, user, prof, adminMode) {
     campaigns: camps,
     admin: adminMode,
     members: adminMode ? users.map((u) => u.nick).sort() : undefined,
+    memberAv: adminMode ? Object.fromEntries(users.map((u) => [u.nick, u.avatar || ""])) : undefined,
   };
 }
 
