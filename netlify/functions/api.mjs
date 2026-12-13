@@ -2,7 +2,6 @@
 // Rutas:
 //   GET  /api/state                 → todo el estado público
 //   POST /api/join | leave | request | review | bring | propose | unlock
-//   POST /api/admin/login           → comprueba el PIN (variable ADMIN_PIN)
 //   POST /api/admin                 → acciones de organizador (cabecera x-admin-pin)
 //   GET  /api/bgg/search?q=…        → búsqueda en BoardGameGeek (variable BGG_TOKEN)
 //   GET  /api/bgg/thing?id=…        → ficha de un juego en BoardGameGeek
@@ -97,6 +96,7 @@ const sha = (s) => createHash("sha256").update(String(s)).digest("hex");
 const str = (v, max = 200) => String(v ?? "").trim().slice(0, max);
 const int = (v, min, max, def) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def; };
 const numOrNull = (v, min, max) => { if (v === "" || v == null) return null; const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n * 100) / 100)) : null; };
+const okUserId = (v) => typeof v === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(v);
 const okId = (v) => typeof v === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(v);
 const DATE = /^\d{4}-\d{2}-\d{2}$/, TIME = /^\d{2}:\d{2}$/;
 const tm = (v, def) => (TIME.test(String(v ?? "")) ? String(v) : def);
@@ -104,13 +104,38 @@ const todayWaw = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Wars
 const pts = (v) => (v === "" || v == null ? null : int(v, 0, 999, null));
 const rate = (v) => (v == null || v === "" || +v < 1 ? null : int(v, 1, 5, null));
 
-function pinOk(pin) {
-  const real = String(env("ADMIN_PIN") || "").trim();
-  pin = String(pin || "").trim();
-  if (!real || !pin) return false;
-  return timingSafeEqual(Buffer.from(sha(real)), Buffer.from(sha(pin)));
+// Roles en la cuenta (users.role): "main" lo puede todo; "event" gestiona eventos, catálogo y campañas.
+// Main Admin solo se asigna en Netlify Identity (app_metadata.roles: «Main Admin»), que solo puede tocar el
+// equipo de Netlify. Event Admin puede venir de Identity o del portal (users.role = 'event', lo pone un Main Admin).
+function idRole(user) {
+  const rs = (Array.isArray(user?.roles) ? user.roles : []).map((r) => String(r).toLowerCase().replace(/[\s_-]+/g, ""));
+  return rs.some((r) => r === "mainadmin" || r === "main" || r === "admin") ? "main" : rs.some((r) => r === "eventadmin" || r === "event") ? "event" : "";
 }
-const isAdmin = (req) => pinOk(req.headers.get("x-admin-pin") || "");
+const roleOf = (prof, user) => {
+  if (!prof || prof.status === "banned") return "";
+  const b = idRole(user);
+  return b === "main" ? "main" : prof.role === "event" || b === "event" ? "event" : "";
+};
+// Cuentas con Main Admin en Identity (para marcarlas en la lista y protegerlas de bloqueos).
+async function identityMains(ids) {
+  if (typeof globalThis.__IBG_TEST_IDMAINS__ === "function") return globalThis.__IBG_TEST_IDMAINS__(ids);
+  const out = new Set();
+  try {
+    for (let page = 1; page <= 20; page++) {
+      const l = await identityAdmin.listUsers({ page, perPage: 100 });
+      l.forEach((u) => { if (idRole(u) === "main") out.add(u.id); });
+      if (l.length < 100) break;
+    }
+  } catch (e) { console.error("identity list", e); }
+  return out;
+}
+// Solo Main Admin: configuración del portal, locales y gestión de usuarios y roles.
+const MAIN_ONLY = new Set(["portal.save", "place.save", "place.delete", "users.list", "users.release", "users.role", "users.status", "users.resetpw"]);
+// Acciones que crean contenido nuevo: no las puede usar una cuenta bloqueada.
+const CREATES = new Set(["propose", "me/camp", "me/game-save"]);
+// Contraseña temporal legible (sin 0/O ni 1/l).
+const tempPass = () => { const A = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", b = randomBytes(12);
+  let o = ""; for (let i = 0; i < 12; i++) o += A[b[i] % A.length]; return o.slice(0, 4) + "-" + o.slice(4, 8) + "-" + o.slice(8); };
 
 // Usuario de Netlify Identity (cookie nf_jwt). Solo se consulta si hay cookie de sesión.
 async function currentUser(req) {
@@ -152,11 +177,11 @@ function evOpen(e, ctx) {
   if (ctx.user && (e.host_user_id === ctx.user.id || e.proposer_user_id === ctx.user.id || ctx.mineEv.has(e.id))) return true;
   return ctx.keys[e.id] === evTok(e);
 }
-async function evGuard(req, user, eventId) {
+async function evGuard(req, user, eventId, staff) {
   const e = (await q("SELECT id, pass_hash, host_user_id, proposer_user_id FROM events WHERE id = $1", [eventId]))[0];
   if (!e || !e.pass_hash) return;
   const mine = user ? (await q("SELECT 1 FROM players WHERE event_id = $1 AND user_id = $2", [e.id, user.id])).length > 0 : false;
-  if (!evOpen(e, { admin: isAdmin(req), user, keys: evKeys(req), mineEv: new Set(mine ? [e.id] : []) })) throw new E("locked", 403);
+  if (!evOpen(e, { admin: !!staff, user, keys: evKeys(req), mineEv: new Set(mine ? [e.id] : []) })) throw new E("locked", 403);
 }
 async function unlock(b) {
   const e = (await q("SELECT id, pass_hash FROM events WHERE id = $1 AND status = 'approved'", [b.eventId]))[0];
@@ -186,18 +211,24 @@ async function state(req, user, prof, adminMode) {
     q("SELECT * FROM places ORDER BY sort, name"),
     q("SELECT * FROM events ORDER BY date"),
     q("SELECT * FROM event_tables ORDER BY n"),
-    q("SELECT id, table_id, event_id, name, points, rating, pos, game_stars, guest, user_id, anon FROM players ORDER BY created_at"),
+    q("SELECT id, table_id, event_id, name, points, rating, pos, game_stars, guest, user_id, anon, rating_note, note_status FROM players ORDER BY created_at"),
     q("SELECT * FROM requests ORDER BY created_at"),
     q("SELECT * FROM reviews ORDER BY created_at"),
     q("SELECT value FROM settings WHERE key = 'portal'"),
     q("SELECT id, nick, in_ranking, created_at, avatar FROM users"),
     q("SELECT * FROM game_expansions ORDER BY sort, name"),
   ]);
+  const camps = await campState(user, adminMode, users);
+  const nr = await q("SELECT event_id, player_id, stars, comment FROM event_ratings");
+  const myPl = new Set(players.filter((p) => user && p.user_id === user.id).map((p) => p.id)), NR = {};
+  nr.forEach((r) => (NR[r.event_id] ||= []).push({ ...r, user_id: myPl.has(r.player_id) ? "me" : "x" }));
   const expBy = {};
   exps.forEach((x) => (expBy[x.game_id] ||= []).push({
     id: x.id, name: x.name, year: x.year, bggId: x.bgg_id, image: x.image, description: x.description, descI18n: x.desc_i18n || {}, owned: x.owned,
   }));
   const U = {}; users.forEach((u) => (U[u.id] = u));
+  // Avatar por apodo de cuenta registrada, para el propietario y quien explica reglas en cada mesa.
+  const AV = {}; users.forEach((u) => { if (u.avatar) AV[nrm(u.nick)] = u.avatar; });
   const today = todayWaw(), evDate = {}; events.forEach((e) => (evDate[e.id] = e.date));
   const ctx = { admin: adminMode, user, keys: evKeys(req), mineEv: new Set(players.filter((p) => user && p.user_id === user.id).map((p) => p.event_id)) };
   const shut = new Set(events.filter((e) => !evOpen(e, ctx)).map((e) => e.id));
@@ -211,12 +242,16 @@ async function state(req, user, prof, adminMode) {
       id: p.id, name: p.anon || hidden ? "" : p.name, points: p.points, rating: p.rating, pos: p.pos, gameStars: mine ? p.game_stars : null, place: null,
       guest: p.guest, member: !!p.user_id, mine, anon: p.anon, private: hidden, inRank: optedIn && !p.anon,
       avatar: p.user_id && !hidden && U[p.user_id] ? U[p.user_id].avatar || "" : "",
+      // Texto de la valoración: público solo si está aprobado; su autor y el staff lo ven con su estado.
+      // Con estadísticas privadas el texto aprobado se ve igual, pero sin nombre («Jugador privado»).
+      note: p.rating_note && (p.note_status === "approved" || mine || adminMode) ? p.rating_note : "",
+      noteStatus: p.rating_note && (mine || adminMode) ? p.note_status : "",
     });
   });
   const byEvent = {};
   tables.forEach((t) => (byEvent[t.event_id] ||= []).push({
     id: t.id, n: t.n, gameId: t.game_id, owner: t.owner, min: t.min_p, max: t.max_p, cx: t.cx,
-    start: t.start_t, end: t.end_t, rules: t.rules, expIds: Array.isArray(t.exp_ids) ? t.exp_ids : null, players: byTable[t.id] || [],
+    start: t.start_t, end: t.end_t, rules: t.rules, ownerAv: AV[nrm(t.owner)] || "", rulesAv: AV[nrm(t.rules)] || "", expIds: Array.isArray(t.exp_ids) ? t.exp_ids : null, players: byTable[t.id] || [],
   }));
   const reqByEvent = {};
   requests.forEach((r) => (reqByEvent[r.event_id] ||= []).push({
@@ -238,8 +273,8 @@ async function state(req, user, prof, adminMode) {
     } : ({
       id: e.id, date: e.date, organizer: e.organizer, placeId: e.place_id, start: e.start_t, end: e.end_t,
       src: e.src, theme: e.theme, notes: e.notes, maxTables: e.max_tables, status: e.status, title: e.title, hasPass: !!e.pass_hash, proposer: e.status === "pending" ? e.proposer : "",
-      proposalNote: adminMode ? e.proposal_note : "", myProposal: !!(user && e.proposer_user_id === user.id), createdAt: Number(e.created_at), updatedAt: Number(e.updated_at),
-      tables: byEvent[e.id] || [], requests: reqByEvent[e.id] || [],
+      proposalNote: adminMode ? e.proposal_note : "", ownEv: !!(user && (e.creator_user_id === user.id || e.host_user_id === user.id)), myProposal: !!(user && e.proposer_user_id === user.id), createdAt: Number(e.created_at), updatedAt: Number(e.updated_at),
+      tables: byEvent[e.id] || [], requests: reqByEvent[e.id] || [], nightRates: adminMode || ctx.mineEv.has(e.id) || (user && e.host_user_id === user.id) ? campRates({ n: NR[e.id] || [] }, "me").n || { n: 0, avg: null, comments: [], mine: null } : null,
     })),
     reviews: reviews.filter((r) => !shut.has(r.event_id)).map((r) => ({
       id: r.id, eventId: r.event_id, gameId: r.game_id, author: r.author, stars: r.stars, text: r.body,
@@ -248,11 +283,13 @@ async function state(req, user, prof, adminMode) {
     })),
     portal: settings[0] ? settings[0].value : null,
     me: user ? (prof
-      ? { id: user.id, email: user.email || "", nick: prof.nick, inRanking: prof.in_ranking, createdAt: Number(prof.created_at), avatar: prof.avatar || "" }
+      ? { id: user.id, email: user.email || "", nick: prof.nick, inRanking: prof.in_ranking, createdAt: Number(prof.created_at), avatar: prof.avatar || "", role: roleOf(prof, user), status: prof.status || "", mustChangePw: !!prof.must_change_pw }
       : { id: user.id, email: user.email || "", needsNick: true, suggested: str(user.userMetadata?.nick || user.name || "", 24) })
       : null,
+    campaigns: camps,
     admin: adminMode,
     members: adminMode ? users.map((u) => u.nick).sort() : undefined,
+    memberAv: adminMode ? Object.fromEntries(users.map((u) => [u.nick, u.avatar || ""])) : undefined,
   };
 }
 
@@ -293,6 +330,22 @@ async function leave(b, admin, user) {
 
 // Juegos del host: los vinculados a su cuenta o, si no tiene, los que llevan su nombre como propietario.
 // Si el host no tiene ninguno, se ofrece todo el catálogo.
+// Valorar una noche ya pasada: quien jugó, con su cuenta o con el token de invitado de su plaza.
+async function rateNight(b, user) {
+  const p = (await q("SELECT p.*, e.date AS ev_date, e.end_t AS ev_end FROM players p JOIN events e ON e.id = p.event_id WHERE p.id = $1", [b.playerId]))[0];
+  if (!p || p.event_id !== b.eventId) throw new E("notfound", 404);
+  const owner = user && p.user_id === user.id;
+  if (!owner && (!p.token_hash || p.token_hash !== sha(b.token || ""))) throw new E("forbidden", 403);
+  if (b.remove) { await q("DELETE FROM event_ratings WHERE event_id = $1 AND player_id = $2", [p.event_id, p.id]); return { ok: true }; }
+  const today = todayWaw(), nowT = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
+  if (p.ev_date > today || (p.ev_date === today && nowT < (p.ev_end || "23:59"))) throw new E("notyet", 409);
+  const stars = int(b.stars, 1, 5, null);
+  if (!stars) throw new E("stars");
+  await q(`INSERT INTO event_ratings (event_id, player_id, stars, comment, created_at) VALUES ($1,$2,$3,$4,$5)
+           ON CONFLICT (event_id, player_id) DO UPDATE SET stars = EXCLUDED.stars, comment = EXCLUDED.comment`,
+    [p.event_id, p.id, stars, str(b.comment, 500), Date.now()]);
+  return { ok: true };
+}
 async function hostGameIds(ev) {
   const rows = await q("SELECT id FROM games WHERE status = 'approved' AND (($1::text IS NOT NULL AND owner_user_id = $1) OR lower(trim(owner)) = $2)", [ev.host_user_id || null, nrm(ev.organizer)]);
   if (rows.length) return new Set(rows.map((r) => r.id));
@@ -520,13 +573,22 @@ async function placeGame(x, ev, data) {
   return { id, n };
 }
 const ADMIN = {
-  async "event.create"(b) {
+  async "camp.add"(b) {
+    if (!okId(b.id)) throw new E("notfound", 404);
+    return campAdd(b.id, b.nick);
+  },
+  async "camp.del"(b) {
+    if (!okId(b.id)) throw new E("notfound", 404);
+    await q("DELETE FROM campaigns WHERE id = $1", [b.id]);
+    return { ok: true };
+  },
+  async "event.create"(b, who) {
     const keep = !!b.keepIds, e = cleanEvent(b.event), now = Date.now();
     const id = keep && okId(b.event?.id) ? b.event.id : uid();
     return tx(async (x) => {
       await x(
-        "INSERT INTO events (id, date, organizer, place_id, start_t, end_t, src, theme, notes, max_tables, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11)",
-        [id, e.date, e.organizer, e.placeId, e.start, e.end, keep ? e.src : "new", e.theme, e.notes, Math.max(e.maxTables, Array.isArray(b.tables) ? b.tables.length : 0), now]);
+        "INSERT INTO events (id, date, organizer, place_id, start_t, end_t, src, theme, notes, max_tables, created_at, updated_at, creator_user_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11,$12)",
+        [id, e.date, e.organizer, e.placeId, e.start, e.end, keep ? e.src : "new", e.theme, e.notes, Math.max(e.maxTables, Array.isArray(b.tables) ? b.tables.length : 0), now, who?.user?.id || null]);
       const ev = { id, start: e.start, end: e.end };
       const tables = Array.isArray(b.tables) ? b.tables.slice(0, 30) : [];
       for (let i = 0; i < tables.length; i++) await insertTable(x, ev, tables[i], int(tables[i].n, 1, 99, i + 1), keep);
@@ -585,7 +647,24 @@ const ADMIN = {
   async "player.add"(b) {
     const t = (await q("SELECT id, event_id FROM event_tables WHERE id = $1 AND event_id = $2", [b.tableId, b.eventId]))[0];
     if (!t) throw new E("notfound", 404);
+    // Alta manual por apodo (también en noches pasadas): si es una cuenta registrada, la plaza queda vinculada a ella.
+    if (b.nick != null) {
+      const name = str(b.nick, 30), key = nrm(name);
+      if (key.length < 2) throw new E("name");
+      if ((await q("SELECT 1 FROM players WHERE event_id = $1 AND name_key = $2", [t.event_id, key])).length) throw new E("inevent", 409);
+      const u = (await q("SELECT id, nick FROM users WHERE nick_key = $1", [key]))[0];
+      if (u && (await q("SELECT 1 FROM players WHERE event_id = $1 AND user_id = $2", [t.event_id, u.id])).length) throw new E("inevent", 409);
+      await q("INSERT INTO players (id, table_id, event_id, name, name_key, guest, user_id, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+        [uid(), t.id, t.event_id, u ? u.nick : name, key, !u, u ? u.id : null, Date.now()]);
+      return { ok: true, member: !!u, nick: u ? u.nick : name };
+    }
     await tx((x) => insertPlayer(x, t.event_id, t.id, b.player || {}, true));
+    return { ok: true };
+  },
+  async "note.review"(b) {
+    if (!okId(b.playerId)) throw new E("notfound", 404);
+    const r = await q("UPDATE players SET note_status = $2 WHERE id = $1 AND rating_note <> '' RETURNING id", [b.playerId, b.ok ? "approved" : "rejected"]);
+    if (!r.length) throw new E("notfound", 404);
     return { ok: true };
   },
   async "results.save"(b) {
@@ -767,13 +846,45 @@ const ADMIN = {
     return { ok: true };
   },
   async "users.list"() {
-    const rows = await q(`SELECT u.id, u.nick, u.in_ranking, u.created_at,
+    const rows = await q(`SELECT u.id, u.nick, u.in_ranking, u.created_at, u.role, u.status, u.avatar, u.must_change_pw,
       (SELECT count(*)::int FROM players p WHERE p.user_id = u.id) AS seats,
       (SELECT count(*)::int FROM games g WHERE g.owner_user_id = u.id) AS games
       FROM users u ORDER BY u.nick`);
-    return { users: rows.map((u) => ({ id: u.id, nick: u.nick, inRanking: u.in_ranking, createdAt: Number(u.created_at), seats: u.seats, games: u.games })) };
+    const mains = await identityMains(rows.map((u) => u.id));
+    return { users: rows.map((u) => ({ id: u.id, nick: u.nick, inRanking: u.in_ranking, createdAt: Number(u.created_at), seats: u.seats, games: u.games, role: u.role === "event" ? "event" : "", netlifyMain: mains.has(u.id), status: u.status, avatar: u.avatar || "", mustChangePw: u.must_change_pw })) };
   },
   // Libera un apodo (p. ej. si alguien reservó el de otra persona): desvincula sus datos sin borrar la cuenta de Identity.
+  // Desde el portal solo se da o se quita Event Admin; Main Admin se asigna en Netlify.
+  async "users.role"(b, who) {
+    const role = ["", "event"].includes(b.role) ? b.role : null;
+    if (role === null || !okUserId(b.id)) throw new E("role");
+    const r = await q("UPDATE users SET role = $2 WHERE id = $1 RETURNING id", [b.id, role]);
+    if (!r.length) throw new E("notfound", 404);
+    return { ok: true };
+  },
+  async "users.status"(b, who) {
+    const st = ["", "blocked", "banned"].includes(b.status) ? b.status : null;
+    if (st === null || !okUserId(b.id)) throw new E("role");
+    const u = (await q("SELECT id, role FROM users WHERE id = $1", [b.id]))[0];
+    if (!u) throw new E("notfound", 404);
+    // Nadie se bloquea a sí mismo ni a un Main Admin (primero hay que quitarle el rol en Netlify).
+    if (st && (u.id === who.user.id || (await identityMains([u.id])).has(u.id))) throw new E("protected", 409);
+    await q("UPDATE users SET status = $2 WHERE id = $1", [b.id, st]);
+    return { ok: true };
+  },
+  // Pone una contraseña temporal en Netlify Identity; la persona tendrá que cambiarla al entrar.
+  async "users.resetpw"(b, who) {
+    if (!okUserId(b.id)) throw new E("role");
+    const u = (await q("SELECT id FROM users WHERE id = $1", [b.id]))[0];
+    if (!u) throw new E("notfound", 404);
+    if (u.id === who.user.id || (await identityMains([u.id])).has(u.id)) throw new E("protected", 409);
+    const password = tempPass();
+    if (!globalThis.__IBG_TEST_USER__) {
+      try { await identityAdmin.updateUser(u.id, { password }); } catch (e) { console.error("identity resetpw", e); throw new E("identity", 502); }
+    }
+    await q("UPDATE users SET must_change_pw = true WHERE id = $1", [u.id]);
+    return { ok: true, password };
+  },
   async "users.release"(b) {
     await tx(async (x) => {
       await x("UPDATE players SET user_id = NULL, guest = true WHERE user_id = $1", [b.id]);
@@ -801,7 +912,187 @@ async function anonymizePast(x, userId) {
      FROM events e WHERE e.id = p.event_id AND p.user_id = $1 AND e.date < $2`, [userId, todayWaw()]);
   await x("UPDATE reviews SET user_id = NULL, author = 'Guest', guest = true WHERE user_id = $1", [userId]);
 }
+// ───────────── campañas de rol ─────────────
+// Visibles para su máster, sus jugadores y el admin; las que reclutan con plazas libres, para todo el mundo.
+// La ubicación libre (puede ser una casa) solo la ven los de dentro.
+async function campState(user, adminMode, users) {
+  const [cs, cps, sk, mv, rt] = await Promise.all([
+    q("SELECT * FROM campaigns ORDER BY start_date, created_at"),
+    q("SELECT campaign_id, user_id, joined_at FROM campaign_players ORDER BY joined_at"),
+    q("SELECT campaign_id, day FROM campaign_skips ORDER BY day"),
+    q("SELECT * FROM campaign_moves ORDER BY day"),
+    q("SELECT campaign_id, day, user_id, stars, comment FROM campaign_ratings"),
+  ]);
+  const U = {}; users.forEach((u) => (U[u.id] = u));
+  const P = {}, S = {}, M = {};
+  mv.forEach((r) => (M[r.campaign_id] ||= []).push(r));
+  const R = {}; rt.forEach((r) => ((R[r.campaign_id] ||= {})[r.day] ||= []).push(r));
+  cps.forEach((r) => (P[r.campaign_id] ||= []).push(r));
+  sk.forEach((r) => (S[r.campaign_id] ||= []).push(r.day));
+  const me = user ? user.id : null;
+  return cs.flatMap((c) => {
+    const ps = P[c.id] || [], gm = me === c.gm_user_id, joined = !!me && ps.some((p) => p.user_id === me);
+    const open = Math.max(0, c.seats - ps.length), inside = gm || joined || adminMode;
+    if (!inside && !(c.status === "active" && c.recruiting && open > 0)) return [];
+    return [{
+      id: c.id, gameId: c.game_id, title: c.title, gm: U[c.gm_user_id] ? U[c.gm_user_id].nick : "", gmAvatar: U[c.gm_user_id]?.avatar || "",
+      mine: gm, joined, inside, pitch: c.pitch, safety: c.safety, level: c.level, lang: c.lang, seats: c.seats, open, recruiting: c.recruiting,
+      everyWeeks: c.every_weeks, start: c.start_date, startT: c.start_t, endT: c.end_t, sessions: c.sessions,
+      placeId: c.place_id, location: inside ? c.location : "", hasLocation: !!c.location, status: c.status,
+      players: ps.map((p) => ({ id: gm || adminMode ? p.user_id : undefined, nick: U[p.user_id] ? U[p.user_id].nick : "", avatar: U[p.user_id]?.avatar || "", mine: p.user_id === me })),
+      skips: S[c.id] || [], createdAt: Number(c.created_at),
+      rates: inside ? campRates(R[c.id] || {}, me) : {},
+      moves: (M[c.id] || []).map((m) => ({ day: m.day, newDay: m.new_day, startT: m.start_t, endT: m.end_t, note: inside ? m.note : "" })),
+    }];
+  });
+}
+// Resumen anónimo por sesión. Media y comentarios solo con 2 votos o más (con uno se sabría quién fue);
+// los comentarios van en orden alfabético para que el orden no delate a nadie.
+const RATE_MIN = 2;
+function campRates(byDay, me) {
+  const out = {};
+  for (const [day, l] of Object.entries(byDay)) {
+    const mine = l.find((r) => r.user_id === me), show = l.length >= RATE_MIN;
+    out[day] = {
+      n: l.length, avg: show ? Math.round((l.reduce((a, r) => a + r.stars, 0) / l.length) * 10) / 10 : null,
+      comments: show ? l.map((r) => r.comment).filter(Boolean).sort((a, b) => a.localeCompare(b)) : [],
+      mine: mine ? { stars: mine.stars, comment: mine.comment } : null,
+    };
+  }
+  return out;
+}
+function cleanCamp(c = {}) {
+  return {
+    title: str(c.title, 80), gameId: okId(c.gameId) ? c.gameId : null, pitch: str(c.pitch, 1500), safety: str(c.safety, 800),
+    level: ["new", "any", "exp"].includes(c.level) ? c.level : "any", lang: str(c.lang, 10),
+    seats: int(c.seats, 1, 12, 4), recruiting: c.recruiting !== false, everyWeeks: int(c.everyWeeks, 1, 8, 1),
+    start: DATE.test(String(c.start || "")) ? c.start : null, startT: tm(c.startT, "18:00"), endT: tm(c.endT, "22:00"),
+    sessions: c.sessions === "" || c.sessions == null ? null : int(c.sessions, 1, 200, null),
+    placeId: okId(c.placeId) ? c.placeId : null, location: str(c.location, 200),
+    status: ["active", "paused", "ended"].includes(c.status) ? c.status : "active",
+  };
+}
+async function campMine(id, user, lock) {
+  if (!okId(id)) throw new E("notfound", 404);
+  const c = (await q("SELECT * FROM campaigns WHERE id = $1" + (lock ? " FOR UPDATE" : ""), [id]))[0];
+  if (!c) throw new E("notfound", 404);
+  if (user && c.gm_user_id !== user.id) throw new E("forbidden", 403);
+  return c;
+}
+// Añade un usuario registrado (por apodo) a una campaña: lo usan el máster y el admin.
+async function campAdd(id, nick) {
+  const key = nrm(str(nick, 30));
+  const u = key && (await q("SELECT id, nick FROM users WHERE nick_key = $1", [key]))[0];
+  if (!u) throw new E("nouser", 404);
+  return tx(async (x) => {
+    const c = (await x("SELECT * FROM campaigns WHERE id = $1 FOR UPDATE", [id]))[0];
+    if (!c) throw new E("notfound", 404);
+    if (c.gm_user_id === u.id) throw new E("campgm", 409);
+    const ps = await x("SELECT user_id FROM campaign_players WHERE campaign_id = $1", [id]);
+    if (ps.some((p) => p.user_id === u.id)) return { ok: true, nick: u.nick };
+    if (ps.length >= c.seats) throw new E("full", 409);
+    await x("INSERT INTO campaign_players (campaign_id, user_id, joined_at) VALUES ($1,$2,$3)", [id, u.id, Date.now()]);
+    return { ok: true, nick: u.nick };
+  });
+}
+const CAMP = {
+  async "camp-add"(b, user) { await campMine(b.id, user); return campAdd(b.id, b.nick); },
+  async camp(b, user, prof) {
+    needProfile(prof);
+    const c = cleanCamp(b.camp), now = Date.now();
+    if (c.title.length < 2) throw new E("name");
+    if (!c.start) throw new E("date");
+    const g = c.gameId && (await q("SELECT kind FROM games WHERE id = $1", [c.gameId]))[0];
+    if (!g || g.kind !== "rpg") throw new E("campgame");
+    if (c.placeId && !(await q("SELECT 1 FROM places WHERE id = $1", [c.placeId])).length) c.placeId = null;
+    const vals = [c.gameId, c.title, c.pitch, c.safety, c.level, c.lang, c.seats, c.recruiting, c.everyWeeks, c.start, c.startT, c.endT, c.sessions, c.placeId, c.location, c.status, now];
+    if (b.camp && b.camp.id) {
+      await campMine(b.camp.id, user);
+      const { n } = (await q("SELECT count(*)::int AS n FROM campaign_players WHERE campaign_id = $1", [b.camp.id]))[0];
+      if (c.seats < n) throw new E("campseats", 409, { n });
+      await q(`UPDATE campaigns SET game_id=$2, title=$3, pitch=$4, safety=$5, level=$6, lang=$7, seats=$8, recruiting=$9, every_weeks=$10,
+               start_date=$11, start_t=$12, end_t=$13, sessions=$14, place_id=$15, location=$16, status=$17, updated_at=$18 WHERE id=$1`, [b.camp.id, ...vals]);
+      return { id: b.camp.id };
+    }
+    const id = uid();
+    await q(`INSERT INTO campaigns (id, game_id, title, pitch, safety, level, lang, seats, recruiting, every_weeks, start_date, start_t, end_t, sessions,
+             place_id, location, status, created_at, updated_at, gm_user_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$18,$19)`,
+      [id, ...vals, user.id]);
+    return { id, created: true };
+  },
+  async "camp-join"(b, user, prof) {
+    needProfile(prof);
+    return tx(async (x) => {
+      if (!okId(b.id)) throw new E("notfound", 404);
+      const c = (await x("SELECT * FROM campaigns WHERE id = $1 FOR UPDATE", [b.id]))[0];
+      if (!c) throw new E("notfound", 404);
+      if (c.gm_user_id === user.id) throw new E("campgm", 409);
+      const ps = await x("SELECT user_id FROM campaign_players WHERE campaign_id = $1", [b.id]);
+      if (ps.some((p) => p.user_id === user.id)) return { ok: true };
+      if (c.status !== "active" || !c.recruiting) throw new E("campclosed", 409);
+      if (ps.length >= c.seats) throw new E("full", 409);
+      await x("INSERT INTO campaign_players (campaign_id, user_id, joined_at) VALUES ($1,$2,$3)", [b.id, user.id, Date.now()]);
+      return { ok: true };
+    });
+  },
+  async "camp-leave"(b, user) {
+    if (!okId(b.id)) throw new E("notfound", 404);
+    await q("DELETE FROM campaign_players WHERE campaign_id = $1 AND user_id = $2", [b.id, user.id]);
+    return { ok: true };
+  },
+  async "camp-kick"(b, user) {
+    await campMine(b.id, user);
+    await q("DELETE FROM campaign_players WHERE campaign_id = $1 AND user_id = $2", [b.id, str(b.userId, 80)]);
+    return { ok: true };
+  },
+  async "camp-skip"(b, user) {
+    await campMine(b.id, user);
+    if (!DATE.test(String(b.day || ""))) throw new E("date");
+    if (b.on === false) await q("DELETE FROM campaign_skips WHERE campaign_id = $1 AND day = $2", [b.id, b.day]);
+    else await q("INSERT INTO campaign_skips (campaign_id, day) VALUES ($1,$2) ON CONFLICT DO NOTHING", [b.id, b.day]);
+    return { ok: true };
+  },
+  async "camp-move"(b, user) {
+    const c = await campMine(b.id, user);
+    if (!DATE.test(String(b.day || ""))) throw new E("date");
+    if (b.reset) { await q("DELETE FROM campaign_moves WHERE campaign_id = $1 AND day = $2", [b.id, b.day]); return { ok: true }; }
+    if (!DATE.test(String(b.newDay || ""))) throw new E("date");
+    await q(`INSERT INTO campaign_moves (campaign_id, day, new_day, start_t, end_t, note) VALUES ($1,$2,$3,$4,$5,$6)
+             ON CONFLICT (campaign_id, day) DO UPDATE SET new_day = EXCLUDED.new_day, start_t = EXCLUDED.start_t, end_t = EXCLUDED.end_t, note = EXCLUDED.note`,
+      [b.id, b.day, b.newDay, tm(b.startT, c.start_t), tm(b.endT, c.end_t), str(b.note, 200)]);
+    return { ok: true };
+  },
+  async "camp-rate"(b, user, prof) {
+    needProfile(prof);
+    if (!okId(b.id) || !DATE.test(String(b.day || ""))) throw new E("date");
+    const c = (await q("SELECT * FROM campaigns WHERE id = $1", [b.id]))[0];
+    if (!c) throw new E("notfound", 404);
+    if (!(await q("SELECT 1 FROM campaign_players WHERE campaign_id = $1 AND user_id = $2", [b.id, user.id])).length) throw new E("forbidden", 403);
+    if (b.remove) { await q("DELETE FROM campaign_ratings WHERE campaign_id = $1 AND day = $2 AND user_id = $3", [b.id, b.day, user.id]); return { ok: true }; }
+    // La fecha tiene que ser una sesión de la campaña, no cancelada y ya jugada (o de hoy, ya terminada).
+    const diff = Math.round((Date.parse(b.day + "T12:00:00Z") - Date.parse(c.start_date + "T12:00:00Z")) / 864e5);
+    if (diff < 0 || diff % (7 * c.every_weeks)) throw new E("date");
+    if ((await q("SELECT 1 FROM campaign_skips WHERE campaign_id = $1 AND day = $2", [b.id, b.day])).length) throw new E("date");
+    const mv = (await q("SELECT new_day, end_t FROM campaign_moves WHERE campaign_id = $1 AND day = $2", [b.id, b.day]))[0];
+    const when = mv ? mv.new_day : b.day, endT = mv ? mv.end_t : c.end_t, today = todayWaw();
+    const nowT = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
+    if (when > today || (when === today && nowT < endT)) throw new E("notyet", 409);
+    const stars = int(b.stars, 1, 5, null);
+    if (!stars) throw new E("stars");
+    await q(`INSERT INTO campaign_ratings (campaign_id, day, user_id, stars, comment, created_at) VALUES ($1,$2,$3,$4,$5,$6)
+             ON CONFLICT (campaign_id, day, user_id) DO UPDATE SET stars = EXCLUDED.stars, comment = EXCLUDED.comment`,
+      [b.id, b.day, user.id, stars, str(b.comment, 500), Date.now()]);
+    return { ok: true };
+  },
+  async "camp-del"(b, user) {
+    await campMine(b.id, user);
+    await q("DELETE FROM campaigns WHERE id = $1", [b.id]);
+    return { ok: true };
+  },
+};
+
 const ME = {
+  ...CAMP,
   async nick(b, user, prof) {
     const nick = str(b.nick, 30), key = nrm(nick);
     if (key.length < 2 || !/^[\p{L}\p{N} ._-]+$/u.test(nick)) throw new E("nickbad");
@@ -856,6 +1147,11 @@ const ME = {
       const pos = b.pos == null || b.pos === "" ? null : int(b.pos, 1, Math.max(c, 1), null);
       const gs = rate(b.gameStars);
       await x("UPDATE players SET points = $2, pos = $3, rating = $4, game_stars = $5 WHERE id = $1", [p.id, pts(b.points), pos, rate(b.stars), gs]);
+      if (b.note !== undefined) {
+        const note = str(b.note, 200);
+        // Un texto nuevo o cambiado vuelve a quedar pendiente de aprobación.
+        if (note !== (p.rating_note || "")) await x("UPDATE players SET rating_note = $2, note_status = $3 WHERE id = $1", [p.id, note, note ? "pending" : ""]);
+      }
       const t = (await x("SELECT game_id FROM event_tables WHERE id = $1", [p.table_id]))[0];
       if (t && t.game_id) {
         // La valoración del juego también cuenta como reseña: una por usuario, noche y juego (se conserva el comentario).
@@ -1041,7 +1337,8 @@ export default async (req) => {
     if (req.method === "GET") {
       if (path === "state") {
         const user = await currentUser(req);
-        return json(await state(req, user, await profile(user), isAdmin(req)));
+        const prof = await profile(user);
+        return json(await state(req, user, prof, !!roleOf(prof, user)));
       }
       if (path.startsWith("img/")) return await serveImg(path.slice(4));
       if (path === "bgg/search") return json(await bggSearch(url.searchParams.get("q")));
@@ -1050,32 +1347,48 @@ export default async (req) => {
     }
     if (req.method !== "POST") return json({ error: "method" }, 405);
     if (!originOk(req)) return json({ error: "forbidden" }, 403);
-    const user = await currentUser(req), prof = await profile(user);
-    if (path === "upload") return json(await upload(req, url, user, prof, isAdmin(req)));
+    const user = await currentUser(req), prof = await profile(user), role = roleOf(prof, user), staff = !!role;
+    // Una cuenta baneada no puede usar nada salvo borrar su propia cuenta (derecho a eliminar sus datos).
+    if (prof && prof.status === "banned" && path !== "me/delete") return json({ error: "banned" }, 403);
+    if (prof && prof.must_change_pw && path !== "me/pw-done" && path !== "me/delete") return json({ error: "mustpw" }, 403);
+    if (prof && prof.status === "blocked" && CREATES.has(path) && !(path === "me/camp" || path === "me/game-save")) return json({ error: "blocked" }, 403);
+    if (path === "upload") return json(await upload(req, url, user, prof, staff));
     let b;
     try { b = await req.json(); } catch { return json({ error: "json" }, 400); }
     if (!b || typeof b !== "object") return json({ error: "json" }, 400);
-    if (["join", "request", "review", "bring", "me/bring", "me/result"].includes(path) && b.eventId) await evGuard(req, user, b.eventId);
+    if (["join", "request", "review", "bring", "me/bring", "me/result", "rate-night"].includes(path) && b.eventId) await evGuard(req, user, b.eventId, staff);
     switch (path) {
       case "unlock": return json(await unlock(b));
       case "join": return json(await join(b, user, prof));
-      case "leave": return json(await leave(b, isAdmin(req), user));
+      case "leave": return json(await leave(b, staff, user));
       case "request": return json(await request(b, user, prof));
       case "review": return json(await review(b, prof));
       case "bring": return json(await bringOwn(b, user, prof));
       case "propose": return json(await propose(b, user, prof));
-      case "admin/login":
-        if (!String(env("ADMIN_PIN") || "").trim()) return json({ error: "nopin" }, 503);
-        return pinOk(String(b.pin || "")) ? json({ ok: true }) : json({ error: "badpin" }, 401);
+      case "rate-night": return json(await rateNight(b, user));
       case "admin": {
-        if (!isAdmin(req)) return json({ error: "forbidden" }, 401);
+        if (!staff) return json({ error: "forbidden" }, 401);
         const fn = ADMIN[b.action];
         if (!fn) return json({ error: "action" }, 400);
-        return json(await fn(b));
+        if (role !== "main") {
+          if (MAIN_ONLY.has(b.action)) return json({ error: "forbidden" }, 403);
+          // Un Event Admin solo edita o borra los eventos que creó o que organiza con su cuenta.
+          if (b.action === "event.update" || b.action === "event.delete") {
+            const id = b.action === "event.update" ? b.id ?? b.event?.id : b.id;
+            const e = okId(id) && (await q("SELECT creator_user_id, host_user_id, status FROM events WHERE id = $1", [id]))[0];
+            // Las propuestas pendientes sí las puede retocar antes de aprobarlas.
+            const pendingEdit = e && e.status === "pending" && b.action === "event.update";
+            if (!e || (!pendingEdit && e.creator_user_id !== user.id && e.host_user_id !== user.id)) return json({ error: "notyours" }, 403);
+          }
+        }
+        return json(await fn(b, { user, prof, role }));
       }
     }
     if (path.startsWith("me/")) {
       if (!user) return json({ error: "needlogin" }, 401);
+      // Bloqueo: no puede crear campañas ni juegos nuevos (sí editar lo que ya tenía).
+      if (prof && prof.status === "blocked" && (path === "me/camp" ? !b.camp?.id : path === "me/game-save" ? !b.game?.id : false)) return json({ error: "blocked" }, 403);
+      if (path === "me/pw-done") { await q("UPDATE users SET must_change_pw = false WHERE id = $1", [user.id]); return json({ ok: true }); }
       const fn = ME[path.slice(3)];
       if (!fn) return json({ error: "notfound" }, 404);
       return json(await fn(b, user, prof));

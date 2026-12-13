@@ -24,7 +24,6 @@ Todo el mundo ve los mismos datos. Para apuntarse no hace falta cuenta, solo un 
 
 1. En Netlify: **Add new project → Import an existing project → GitHub** y elige este repositorio. Netlify lee el `netlify.toml`, así que no tienes que configurar nada más.
 2. Antes del primer deploy (o justo después), ve a **Project configuration → Environment variables** y crea:
-   - `ADMIN_PIN` → el PIN de organizador (obligatorio para crear y editar eventos).
    - `BGG_TOKEN` → token de BoardGameGeek (opcional, para la búsqueda de juegos).
 3. **Deploys → Trigger deploy**. En el deploy, Netlify crea la base de datos y aplica la migración automáticamente.
 4. Comparte la URL. La gente entra, pulsa **UNIRME**, escribe su apodo y elige mesa.
@@ -56,9 +55,24 @@ Qué puede hacer cada uno:
 - **Eliminar cuenta:** anonimiza los resultados, libera las plazas futuras, borra los juegos que añadió y elimina el usuario de Netlify Identity.
 - **Privacidad:** la nota está en el pie de página y al registrarse. En la base de datos no se guardan emails, solo el id de Identity y el apodo.
 
-## 🔑 Modo organizador
+## 🔑 Administración por roles
 
-En el menú de usuario (arriba a la derecha) → **Entrar como admin** e introduce el `ADMIN_PIN`. El PIN se comprueba en el servidor y no se guarda en la base de datos. Para cambiarlo, edita la variable en Netlify y vuelve a desplegar.
+La administración va con las cuentas registradas (`users.role`):
+
+| | Main Admin | Event Admin |
+|---|---|---|
+| Eventos: crear, mesas, jugadores, resultados | ✅ | ✅ |
+| Editar o borrar un evento | Todos | Solo los que creó u organiza (las propuestas pendientes sí las puede retocar) |
+| Peticiones de juegos y propuestas de noches | ✅ | ✅ |
+| Catálogo de juegos y BGG | ✅ | ✅ |
+| Campañas (añadir jugadores, borrar) | ✅ | ✅ |
+| Configuración del portal y temas, locales | ✅ | — |
+| Usuarios: roles y liberar apodos | ✅ | — |
+
+- **Main Admin solo se asigna en Netlify:** Identity → usuario → *Edit settings* → Roles → `Main Admin`. Después, esa persona tiene que cerrar sesión y volver a entrar. En el portal aparece como «Main Admin · Netlify» y no se le puede bloquear, banear ni poner contraseña temporal.
+- **Event Admin** lo da o lo quita un Main Admin en **Usuarios** (también vale poner `Event Admin` en Netlify).
+- **Usuarios** (menú de usuario o Ajustes, solo Main Admin): lista con avatar, rol, **contraseña temporal** (se muestra una vez; al entrar hay que cambiarla), **bloquear** (ve y se apunta, pero no crea eventos, campañas ni juegos) y **banear** (no puede usar ninguna función salvo borrar su cuenta).
+- El `ADMIN_PIN` ya no se usa: puedes borrar esa variable en Netlify. Los permisos se comprueban siempre en el servidor.
 
 ## 🔎 Búsqueda en BoardGameGeek
 
@@ -93,6 +107,16 @@ Además, cada ficha enlaza a la página del juego en BGG y el formulario muestra
 - Colores: Dark Green `#08312A` y Accent Green `#00E47C` (tokens en `THEMES` y en el bloque CSS `body[data-theme="bi"]` de `index.html`).
 - **Logo:** sube tu archivo a `public/assets/bi-logo.svg`. Aparece en el banner, en la tarjeta del evento y en su ficha. Si usas PNG, cambia la propiedad `logo` del tema `bi` en `index.html`. Mientras no haya archivo, simplemente no se muestra.
 
+## 🎲 Campañas de rol (rama `campaigns`)
+
+Pestaña **Campañas**: partidas de un juego de rol del catálogo (tipo *rpg*) con un grupo fijo y sesiones cada 1–8 semanas.
+
+- Crear y unirse exige cuenta con apodo. Quien la crea es el máster: edita, cancela o recupera fechas concretas, quita jugadores y la borra.
+- **Visibilidad:** una campaña solo la ven su máster, sus jugadores y el admin. Si está activa, recluta y tiene plazas libres, la ve todo el mundo.
+- La dirección libre (p. ej. una casa) solo la ven los inscritos; los demás ven el local si se eligió uno.
+- Las sesiones canceladas no cuentan para el total de sesiones. En *Eventos* aparecen tus sesiones de los próximos 14 días.
+- Tablas: `campaigns`, `campaign_players`, `campaign_skips` (migración `20261213140000_campaigns.sql`).
+
 ## 🗂️ Catálogo
 
 La migración `20261210203000_catalog_cleanup.sql` deja el catálogo inicial así: los juegos de otros dueños siguen en el catálogo sin propietario; Betrayal, Karnak + expansiones y los que no tenían dueño (salvo Skull) pasan a Pedro, y se corrigen los nombres mal escritos.
@@ -104,7 +128,7 @@ npm install
 npm install -g netlify-cli
 netlify link                 # vincula con tu proyecto de Netlify
 netlify database migrations apply
-ADMIN_PIN=1234 netlify dev   # http://localhost:8888
+netlify dev                  # http://localhost:8888
 ```
 
 `netlify dev` arranca un Postgres local junto al servidor.
