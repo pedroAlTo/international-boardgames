@@ -112,7 +112,17 @@ function pinOk(pin) {
   return timingSafeEqual(Buffer.from(sha(real)), Buffer.from(sha(pin)));
 }
 // Roles en la cuenta (users.role): "main" lo puede todo; "event" gestiona eventos, catálogo y campañas.
-const roleOf = (prof) => (prof && prof.status !== "banned" && ["main", "event"].includes(prof.role) ? prof.role : "");
+// También vale el rol puesto en Netlify Identity (app_metadata.roles: «Main Admin» / «Event Admin»), que solo
+// puede asignar el equipo de Netlify. Se usa el más alto de los dos.
+function idRole(user) {
+  const rs = (Array.isArray(user?.roles) ? user.roles : []).map((r) => String(r).toLowerCase().replace(/[\s_-]+/g, ""));
+  return rs.some((r) => r === "mainadmin" || r === "main" || r === "admin") ? "main" : rs.some((r) => r === "eventadmin" || r === "event") ? "event" : "";
+}
+const roleOf = (prof, user) => {
+  if (!prof || prof.status === "banned") return "";
+  const a = ["main", "event"].includes(prof.role) ? prof.role : "", b = idRole(user);
+  return a === "main" || b === "main" ? "main" : a || b;
+};
 // Solo Main Admin: configuración del portal, locales y gestión de usuarios y roles.
 const MAIN_ONLY = new Set(["portal.save", "place.save", "place.delete", "users.list", "users.release", "users.role", "users.status", "users.resetpw"]);
 // Acciones que crean contenido nuevo: no las puede usar una cuenta bloqueada.
@@ -261,7 +271,7 @@ async function state(req, user, prof, adminMode) {
     })),
     portal: settings[0] ? settings[0].value : null,
     me: user ? (prof
-      ? { id: user.id, email: user.email || "", nick: prof.nick, inRanking: prof.in_ranking, createdAt: Number(prof.created_at), avatar: prof.avatar || "", role: roleOf(prof), status: prof.status || "", mustChangePw: !!prof.must_change_pw }
+      ? { id: user.id, email: user.email || "", nick: prof.nick, inRanking: prof.in_ranking, createdAt: Number(prof.created_at), avatar: prof.avatar || "", role: roleOf(prof, user), status: prof.status || "", mustChangePw: !!prof.must_change_pw }
       : { id: user.id, email: user.email || "", needsNick: true, suggested: str(user.userMetadata?.nick || user.name || "", 24) })
       : null,
     campaigns: camps,
@@ -1295,7 +1305,7 @@ export default async (req) => {
       if (path === "state") {
         const user = await currentUser(req);
         const prof = await profile(user);
-        return json(await state(req, user, prof, !!roleOf(prof)));
+        return json(await state(req, user, prof, !!roleOf(prof, user)));
       }
       if (path.startsWith("img/")) return await serveImg(path.slice(4));
       if (path === "bgg/search") return json(await bggSearch(url.searchParams.get("q")));
@@ -1304,7 +1314,7 @@ export default async (req) => {
     }
     if (req.method !== "POST") return json({ error: "method" }, 405);
     if (!originOk(req)) return json({ error: "forbidden" }, 403);
-    const user = await currentUser(req), prof = await profile(user), role = roleOf(prof), staff = !!role;
+    const user = await currentUser(req), prof = await profile(user), role = roleOf(prof, user), staff = !!role;
     // Una cuenta baneada no puede usar nada salvo borrar su propia cuenta (derecho a eliminar sus datos).
     if (prof && prof.status === "banned" && path !== "me/delete") return json({ error: "banned" }, 403);
     if (prof && prof.must_change_pw && path !== "me/pw-done" && path !== "me/delete") return json({ error: "mustpw" }, 403);

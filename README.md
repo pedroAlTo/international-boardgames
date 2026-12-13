@@ -72,6 +72,7 @@ La administración va con las cuentas registradas (`users.role`):
 
 - **Usuarios** (menú de usuario o Ajustes, solo Main Admin): lista con avatar, rol, **contraseña temporal** (se muestra una vez; al entrar hay que cambiarla), **bloquear** (ve y se apunta, pero no crea eventos, campañas ni juegos) y **banear** (no puede usar ninguna función salvo borrar su cuenta). A un Main Admin hay que quitarle el rol antes de bloquearlo.
 - Los roles se asignan en **Usuarios** (solo Main Admin). Siempre tiene que quedar al menos un Main Admin.
+- **Roles desde Netlify:** también vale poner el rol en Netlify → Identity → usuario → *Edit settings* → Roles (`Main Admin` o `Event Admin`). Se usa el más alto entre ese y el del portal. Tras cambiarlo, la persona tiene que cerrar sesión y volver a entrar.
 - **Llave de emergencia:** el `ADMIN_PIN` ya no abre el modo admin. Con la sesión iniciada, menú de usuario → **Llave de emergencia** → PIN, y esa cuenta pasa a ser Main Admin. Sirve para el primer Main Admin o para recuperar el acceso. Los permisos se comprueban siempre en el servidor.
 
 ## 🔎 Búsqueda en BoardGameGeek
