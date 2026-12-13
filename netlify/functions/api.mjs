@@ -181,7 +181,7 @@ function ownsGame(g, user, prof) {
 
 // ───────────── lectura ─────────────
 async function state(req, user, prof, adminMode) {
-  const [games, places, events, tables, players, requests, reviews, settings, users] = await Promise.all([
+  const [games, places, events, tables, players, requests, reviews, settings, users, exps] = await Promise.all([
     q("SELECT * FROM games ORDER BY sort, created_at"),
     q("SELECT * FROM places ORDER BY sort, name"),
     q("SELECT * FROM events ORDER BY date"),
@@ -191,7 +191,12 @@ async function state(req, user, prof, adminMode) {
     q("SELECT * FROM reviews ORDER BY created_at"),
     q("SELECT value FROM settings WHERE key = 'portal'"),
     q("SELECT id, nick, in_ranking, created_at, avatar FROM users"),
+    q("SELECT * FROM game_expansions ORDER BY sort, name"),
   ]);
+  const expBy = {};
+  exps.forEach((x) => (expBy[x.game_id] ||= []).push({
+    id: x.id, name: x.name, year: x.year, bggId: x.bgg_id, image: x.image, description: x.description, descI18n: x.desc_i18n || {}, owned: x.owned,
+  }));
   const U = {}; users.forEach((u) => (U[u.id] = u));
   const today = todayWaw(), evDate = {}; events.forEach((e) => (evDate[e.id] = e.date));
   const ctx = { admin: adminMode, user, keys: evKeys(req), mineEv: new Set(players.filter((p) => user && p.user_id === user.id).map((p) => p.event_id)) };
@@ -211,11 +216,11 @@ async function state(req, user, prof, adminMode) {
   const byEvent = {};
   tables.forEach((t) => (byEvent[t.event_id] ||= []).push({
     id: t.id, n: t.n, gameId: t.game_id, owner: t.owner, min: t.min_p, max: t.max_p, cx: t.cx,
-    start: t.start_t, end: t.end_t, rules: t.rules, players: byTable[t.id] || [],
+    start: t.start_t, end: t.end_t, rules: t.rules, expIds: Array.isArray(t.exp_ids) ? t.exp_ids : null, players: byTable[t.id] || [],
   }));
   const reqByEvent = {};
   requests.forEach((r) => (reqByEvent[r.event_id] ||= []).push({
-    id: r.id, gameId: r.game_id, name: r.name, note: r.note, status: r.status, createdAt: Number(r.created_at),
+    id: r.id, gameId: r.game_id, name: r.name, note: r.note, status: r.status, createdAt: Number(r.created_at), expIds: Array.isArray(r.exp_ids) ? r.exp_ids : null,
   }));
   return {
     games: games.filter((g) => g.status !== "pending" || adminMode || (user && g.owner_user_id === user.id)).map((g) => ({
@@ -223,7 +228,7 @@ async function state(req, user, prof, adminMode) {
       cx: g.cx, notes: g.notes, src: g.src, bggId: g.bgg_id, image: g.image, year: g.year,
       member: !!g.owner_user_id, mine: ownsGame(g, user, prof), status: g.status,
       cover: g.cover, description: g.description, descI18n: g.desc_i18n || {}, lang: g.lang || "", playMin: g.play_min, playMax: g.play_max, rating: g.rating,
-      ratingVotes: g.rating_votes, poll: g.poll, bggName: g.bgg_name,
+      ratingVotes: g.rating_votes, poll: g.poll, bggName: g.bgg_name, kind: g.kind || "board", exps: expBy[g.id] || [],
       createdAt: Number(g.created_at), updatedAt: Number(g.updated_at),
     })),
     places: places.map((p) => ({ id: p.id, name: p.name, address: p.address, city: p.city, map: p.map })),
@@ -310,8 +315,8 @@ async function request(b, user, prof) {
   if (dup.length) throw new E("reqdup", 409);
   const { c } = (await q("SELECT count(*)::int AS c FROM requests WHERE event_id = $1 AND status = 'pending'", [e.id]))[0];
   if (c >= 40) throw new E("limit", 429);
-  await q("INSERT INTO requests (id, event_id, game_id, name, name_key, note, status, user_id, created_at) VALUES ($1,$2,$3,$4,$5,$6,'pending',$7,$8)",
-    [uid(), e.id, g.id, name, nrm(name), note, prof ? prof.id : null, Date.now()]);
+  await q("INSERT INTO requests (id, event_id, game_id, name, name_key, note, status, user_id, created_at, exp_ids) VALUES ($1,$2,$3,$4,$5,$6,'pending',$7,$8,$9::jsonb)",
+    [uid(), e.id, g.id, name, nrm(name), note, prof ? prof.id : null, Date.now(), await expFor(q, g.id, b.expIds)]);
   return { ok: true };
 }
 
@@ -392,10 +397,10 @@ async function bringOwn(b, user, prof) {
 }
 
 // Juego aún sin aprobar: la mesa no se monta todavía; queda una petición que el admin aprueba junto con el juego.
-async function pendingBring(x, ev, g, player, prof) {
+async function pendingBring(x, ev, g, player, prof, expIds) {
   const dup = await x("SELECT 1 FROM requests WHERE event_id = $1 AND game_id = $2 AND status = 'pending'", [ev.id, g.id]);
-  if (!dup.length) await x("INSERT INTO requests (id, event_id, game_id, name, name_key, note, status, user_id, created_at) VALUES ($1,$2,$3,$4,$5,$6,'pending',$7,$8)",
-    [uid(), ev.id, g.id, player, nrm(player), "bring", prof ? prof.id : null, Date.now()]);
+  if (!dup.length) await x("INSERT INTO requests (id, event_id, game_id, name, name_key, note, status, user_id, created_at, exp_ids) VALUES ($1,$2,$3,$4,$5,$6,'pending',$7,$8,$9::jsonb)",
+    [uid(), ev.id, g.id, player, nrm(player), "bring", prof ? prof.id : null, Date.now(), await expFor(x, g.id, expIds)]);
   return { pending: true, gameId: g.id };
 }
 
@@ -412,9 +417,36 @@ function cleanTable(t = {}, ev = {}) {
   let mn = int(t.min, 1, 12, 2), mx = int(t.max, 1, 12, 4);
   if (mn > mx) [mn, mx] = [mx, mn];
   return {
-    gameId: okId(t.gameId) ? t.gameId : null, owner: str(t.owner, 30), min: mn, max: mx, cx: numOrNull(t.cx, 0, 5),
+    gameId: okId(t.gameId) ? t.gameId : null, owner: str(t.owner, 30), min: mn, max: mx, cx: numOrNull(t.cx, 0, 5), expIds: cleanExpIds(t.expIds),
     start: tm(t.start, ev.start_t || ev.start || "18:00"), end: tm(t.end, ev.end_t || ev.end || "23:00"), rules: str(t.rules, 30),
   };
+}
+// Expansiones elegidas para una mesa: sin lista = todas las disponibles; con lista = solo las disponibles de esa lista.
+const cleanExpIds = (v) => (Array.isArray(v) ? [...new Set(v.filter(okId))].slice(0, 30) : undefined);
+async function expFor(x, gameId, ids) {
+  if (!gameId) return null;
+  const own = (await x("SELECT id FROM game_expansions WHERE game_id = $1 AND owned ORDER BY sort, name", [gameId])).map((r) => r.id);
+  if (!own.length) return null;
+  const want = cleanExpIds(ids);
+  return JSON.stringify(want ? own.filter((id) => want.includes(id)) : own);
+}
+async function saveExps(x, gameId, list) {
+  const keep = [];
+  for (const [i, e] of list.slice(0, 30).entries()) {
+    const name = str(e?.name, 80);
+    if (name.length < 2) continue;
+    const id = okId(e.id) ? e.id : uid(), img = str(e.image, 400);
+    keep.push(id);
+    await x(`INSERT INTO game_expansions (id, game_id, name, year, bgg_id, image, description, owned, sort, created_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+             ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, year=EXCLUDED.year, bgg_id=EXCLUDED.bgg_id, image=EXCLUDED.image,
+               desc_i18n = CASE WHEN game_expansions.description IS DISTINCT FROM EXCLUDED.description THEN '{}'::jsonb ELSE game_expansions.desc_i18n END,
+               description=EXCLUDED.description, owned=EXCLUDED.owned, sort=EXCLUDED.sort
+             WHERE game_expansions.game_id = EXCLUDED.game_id`,
+      [id, gameId, name, e.year ? int(e.year, 1900, 3000, null) : null, e.bggId ? int(e.bggId, 1, 1e9, null) : null,
+        /^https:\/\//.test(img) || isImgUrl(img) ? img : "", str(e.description, 600), e.owned !== false, i + 1, Date.now()]);
+  }
+  await x("DELETE FROM game_expansions WHERE game_id = $1 AND NOT (id = ANY($2::text[]))", [gameId, keep]);
 }
 const GAME_LANGS = ["en", "es", "pl", "de", "fr", "it", "pt", "nl", "cs", "uk", "ja", "zh", "ko", "xx"];
 function cleanGame(g = {}) {
@@ -429,6 +461,7 @@ function cleanGame(g = {}) {
     cx: numOrNull(g.cx, 0, 5), notes: str(g.notes, 600), bggId: g.bggId ? int(g.bggId, 1, 1e9, null) : null,
     image: /^https:\/\//.test(img) || isImgUrl(img) ? img : "", year: g.year ? int(g.year, -5000, 3000, null) : null,
     lang: g.lang === undefined ? undefined : GAME_LANGS.includes(String(g.lang)) ? String(g.lang) : "",
+    kind: g.kind === "rpg" ? "rpg" : g.kind === "board" ? "board" : undefined,
     ...cleanBgg(g),
   };
 }
@@ -460,8 +493,8 @@ async function insertPlayer(x, eventId, tableId, p, keep) {
 async function insertTable(x, ev, tb, n, keep) {
   const T = cleanTable(tb, ev), id = keep && okId(tb.id) ? tb.id : uid();
   await x(
-    "INSERT INTO event_tables (id, event_id, n, game_id, owner, min_p, max_p, cx, start_t, end_t, rules) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
-    [id, ev.id, n, T.gameId, T.owner, T.min, T.max, T.cx, T.start, T.end, T.rules]);
+    "INSERT INTO event_tables (id, event_id, n, game_id, owner, min_p, max_p, cx, start_t, end_t, rules, exp_ids) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb)",
+    [id, ev.id, n, T.gameId, T.owner, T.min, T.max, T.cx, T.start, T.end, T.rules, await expFor(x, T.gameId, T.expIds)]);
   if (Array.isArray(tb.players)) for (const p of tb.players.slice(0, 12)) await insertPlayer(x, ev.id, id, p, keep);
   return id;
 }
@@ -477,7 +510,8 @@ async function placeGame(x, ev, data) {
     AND NOT EXISTS (SELECT 1 FROM players p WHERE p.table_id = t.id) ORDER BY t.n LIMIT 1 FOR UPDATE`, [ev.id]))[0];
   if (empty) {
     const T = cleanTable(data, ev);
-    await x("UPDATE event_tables SET game_id=$2, owner=$3, min_p=$4, max_p=$5, cx=$6, rules=$7 WHERE id=$1", [empty.id, T.gameId, T.owner, T.min, T.max, T.cx, T.rules]);
+    await x("UPDATE event_tables SET game_id=$2, owner=$3, min_p=$4, max_p=$5, cx=$6, rules=$7, exp_ids=$8::jsonb WHERE id=$1",
+      [empty.id, T.gameId, T.owner, T.min, T.max, T.cx, T.rules, await expFor(x, T.gameId, T.expIds)]);
     return { id: empty.id, n: empty.n };
   }
   const { c, n } = (await x("SELECT count(*)::int AS c, coalesce(max(n),0)+1 AS n FROM event_tables WHERE event_id = $1", [ev.id]))[0];
@@ -534,8 +568,8 @@ const ADMIN = {
     const exists = okId(tb.id) && (await q("SELECT 1 FROM event_tables WHERE id = $1 AND event_id = $2", [tb.id, ev.id])).length;
     if (exists) {
       const T = cleanTable(tb, ev);
-      await q("UPDATE event_tables SET game_id=$2, owner=$3, min_p=$4, max_p=$5, cx=$6, start_t=$7, end_t=$8, rules=$9 WHERE id=$1",
-        [tb.id, T.gameId, T.owner, T.min, T.max, T.cx, T.start, T.end, T.rules]);
+      await q("UPDATE event_tables SET game_id=$2, owner=$3, min_p=$4, max_p=$5, cx=$6, start_t=$7, end_t=$8, rules=$9, exp_ids=$10::jsonb WHERE id=$1",
+        [tb.id, T.gameId, T.owner, T.min, T.max, T.cx, T.start, T.end, T.rules, await expFor(q, T.gameId, T.expIds)]);
       return { id: tb.id };
     }
     return tx(async (x) => {
@@ -572,14 +606,16 @@ const ADMIN = {
       if (!ev || !g) throw new E("notfound", 404);
       let tid, n;
       if (!b.target || b.target === "new") {
-        const pl = await placeGame(x, ev, { gameId: g.id, owner: g.owner, min: Math.min(g.min_p || 2, 12), max: Math.min(g.max_p || 4, 12), cx: g.cx, rules: g.owner });
+        const pl = await placeGame(x, ev, { gameId: g.id, owner: g.owner, min: Math.min(g.min_p || 2, 12), max: Math.min(g.max_p || 4, 12), cx: g.cx, rules: g.owner,
+          expIds: Array.isArray(r.exp_ids) ? r.exp_ids : undefined });
         tid = pl.id; n = pl.n;
       } else {
         const t = (await x("SELECT * FROM event_tables WHERE id = $1 AND event_id = $2 FOR UPDATE", [b.target, ev.id]))[0];
         if (!t) throw new E("notfound", 404);
         tid = t.id; n = t.n;
-        await x("UPDATE event_tables SET game_id=$2, owner=$3, min_p=$4, max_p=$5, cx=$6, rules=$7 WHERE id=$1",
-          [t.id, g.id, g.owner || t.owner, Math.min(g.min_p || t.min_p, 12), Math.min(g.max_p || t.max_p, 12), g.cx, g.owner || t.rules]);
+        await x("UPDATE event_tables SET game_id=$2, owner=$3, min_p=$4, max_p=$5, cx=$6, rules=$7, exp_ids=$8::jsonb WHERE id=$1",
+          [t.id, g.id, g.owner || t.owner, Math.min(g.min_p || t.min_p, 12), Math.min(g.max_p || t.max_p, 12), g.cx, g.owner || t.rules,
+            await expFor(x, g.id, Array.isArray(r.exp_ids) ? r.exp_ids : undefined)]);
       }
       await insertPlayer(x, ev.id, tid, { name: r.name }, false);
       if (r.user_id) await x("UPDATE players SET user_id = $3, guest = false WHERE event_id = $1 AND name_key = $2 AND user_id IS NULL", [ev.id, r.name_key, r.user_id]);
@@ -613,6 +649,8 @@ const ADMIN = {
     // El propietario se vincula a la cuenta cuyo apodo coincida (o se desvincula si no hay ninguna).
     await q("UPDATE games SET owner_user_id = (SELECT id FROM users WHERE nick_key = $2) WHERE id = $1", [id, nrm(G.owner)]);
     await saveBgg(q, id, G, G.bggId);
+    if (G.kind) await q("UPDATE games SET kind = $2 WHERE id = $1", [id, G.kind]);
+    if (Array.isArray(b.game?.exps)) await tx((x) => saveExps(x, id, b.game.exps));
     return { id };
   },
   async "game.restore"(b) {
@@ -665,7 +703,7 @@ const ADMIN = {
   // Busca por nombre (primero exacto), elige la mejor coincidencia y trae los detalles en una sola consulta.
   async "bgg.sync"(b) {
     const limit = int(b.limit, 1, 8, 4), force = !!b.force;
-    const todo = await q(`SELECT id, name, bgg_id FROM games WHERE ${force ? "true" : "bgg_at IS NULL"} AND id <> ALL($1::text[]) ORDER BY sort LIMIT $2`,
+    const todo = await q(`SELECT id, name, bgg_id FROM games WHERE ${force ? "true" : "bgg_at IS NULL"} AND kind = 'board' AND id <> ALL($1::text[]) ORDER BY sort LIMIT $2`,
       [Array.isArray(b.skip) ? b.skip.filter(okId) : [], limit]);
     const done = [];
     for (const g of todo) {
@@ -848,8 +886,8 @@ const ME = {
       if (!ownsGame(g, user, prof)) throw new E("forbidden", 403);
       if (!g.owner_user_id) await x("UPDATE games SET owner_user_id = $2 WHERE id = $1 AND owner_user_id IS NULL", [g.id, user.id]);
       if ((await x("SELECT 1 FROM event_tables WHERE event_id = $1 AND game_id = $2", [ev.id, g.id])).length) throw new E("inevent", 409);
-      if (g.status === "pending") return pendingBring(x, ev, g, prof.nick, prof);
-      const { id: tid, n } = await placeGame(x, ev, { gameId: g.id, owner: prof.nick, min: Math.min(g.min_p || 2, 12), max: Math.min(g.max_p || 4, 12), cx: g.cx, rules: prof.nick });
+      if (g.status === "pending") return pendingBring(x, ev, g, prof.nick, prof, b.expIds);
+      const { id: tid, n } = await placeGame(x, ev, { gameId: g.id, owner: prof.nick, min: Math.min(g.min_p || 2, 12), max: Math.min(g.max_p || 4, 12), cx: g.cx, rules: prof.nick, expIds: b.expIds });
       const seated = (await x("SELECT 1 FROM players WHERE event_id = $1 AND user_id = $2", [ev.id, user.id])).length > 0;
       if (!seated) await x("INSERT INTO players (id, table_id, event_id, name, name_key, guest, user_id, created_at) VALUES ($1,$2,$3,$4,$5,false,$6,$7) ON CONFLICT DO NOTHING",
         [uid(), tid, ev.id, prof.nick, nrm(prof.nick), user.id, Date.now()]);
