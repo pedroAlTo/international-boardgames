@@ -940,7 +940,17 @@ const xmlDecode = (s) => String(s ?? "").replace(/&#(\d+);/g, (_, n) => String.f
   .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 const attr = (tag, name) => { const m = tag.match(new RegExp("\\b" + name + '="([^"]*)"')); return m ? xmlDecode(m[1]) : null; };
 
+// Caché en memoria de la instancia (BGG pide cachear y minimizar peticiones).
+const BGG_CACHE = new Map(), BGG_TTL = 6 * 3600e3;
 async function bggFetch(path) {
+  const hit = BGG_CACHE.get(path);
+  if (hit && Date.now() - hit.t < BGG_TTL) return hit.x;
+  const x = await bggFetchRaw(path);
+  if (BGG_CACHE.size > 300) BGG_CACHE.delete(BGG_CACHE.keys().next().value);
+  BGG_CACHE.set(path, { t: Date.now(), x });
+  return x;
+}
+async function bggFetchRaw(path) {
   const token = env("BGG_TOKEN");
   if (!token) throw new E("bggtoken", 503);
   const r = await fetch(BGG + path, { headers: { Authorization: "Bearer " + token, Accept: "application/xml" } });

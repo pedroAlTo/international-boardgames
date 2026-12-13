@@ -72,7 +72,19 @@ Al elegir un resultado se guardan también la **portada**, la **descripción**, 
 
 **Catálogo existente:** como admin, en *Juegos → Sincronizar con BGG*, el portal busca cada juego (primero por nombre exacto) y rellena todos esos datos. Al terminar muestra con qué ficha de BGG se ha emparejado cada juego; si alguno no cuadra, pulsa *Desvincular* o edítalo y elige el resultado correcto.
 
-Las condiciones de BGG piden citar la fuente: el formulario ya muestra "Datos: BoardGameGeek" y cada ficha enlaza a la página del juego en BGG.
+### Cumplimiento de las condiciones de la API de BGG
+
+| Requisito de BGG | Cómo lo cumple el portal |
+|---|---|
+| Aplicación registrada y aprobada | Solicitud «BI board games meeting» en <https://boardgamegeek.com/applications> (uso **no comercial**) |
+| Cabecera `Authorization: Bearer <token>` y token propio de la app | `BGG_TOKEN` solo vive en las variables de entorno de Netlify; nunca se sube al repositorio ni se pide a los usuarios |
+| Llamadas desde servidor, no desde el navegador | Todas las peticiones a BGG salen de `netlify/functions/api.mjs`; el navegador nunca habla con la API |
+| Cachear y pedir lo mínimo | Los datos se guardan en la base de datos (`bgg_at`) y las respuestas de BGG se cachean 6 h en memoria; la sincronización solo pide juegos sin datos o caducados, por lotes de 20 ids. Sin token no se hace ninguna llamada |
+| Logo «Powered by BGG» enlazado a BoardGameGeek, legible | En el pie de página de todas las vistas, a 22 px de alto, enlazado a <https://boardgamegeek.com>. Sube el archivo oficial (lo descargas desde la página de BGG *Using the XML API*) a `public/assets/powered-by-bgg.svg`; mientras no esté, se muestra un distintivo de texto «Powered by BGG» con el mismo enlace |
+| No ofrecer los datos a terceros | No hay ningún endpoint que reexponga datos de BGG para otras aplicaciones |
+| Sin publicidad ni cobros | El portal es gratuito y sin anuncios |
+
+Además, cada ficha enlaza a la página del juego en BGG y el formulario muestra «Datos: BoardGameGeek». Los datos de BGG no se usan para entrenar modelos de IA.
 
 ## 🎨 Tema de evento: Boehringer Ingelheim
 
@@ -108,3 +120,20 @@ No edites una migración que ya esté desplegada: crea una nueva en `netlify/dat
 - Las operaciones de unirse son atómicas: dos personas no pueden ocupar la última plaza a la vez.
 - Las acciones de admin exigen el PIN en cada petición.
 - Las peticiones con sesión iniciada solo se aceptan desde el propio dominio (protección CSRF).
+
+## 🌍 Código abierto
+
+- **Licencia:** [MIT](LICENSE) para el código. Las ilustraciones propias (puerta, sello de Umbra Syndicate, lente), los logos de terceros y los datos e imágenes de BoardGameGeek **no** están cubiertos por la MIT (detalle al final de `LICENSE`).
+- **Código de conducta:** [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), enlazado también en el pie del portal.
+- **Contribuir:** [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Alojamiento:** [This site is powered by Netlify](https://www.netlify.com) — enlace visible en el pie de la página principal.
+
+### Terceros
+
+| Componente | Licencia |
+|---|---|
+| [SheetJS Community Edition](https://sheetjs.com) (`public/vendor/xlsx.mini.min.js`) | Apache-2.0 |
+| [@netlify/identity](https://www.npmjs.com/package/@netlify/identity), `@netlify/database`, `@netlify/blobs` | MIT |
+| Fuentes Figtree, Bricolage Grotesque y Cormorant Garamond (`public/fonts`, `public/hq`) | SIL Open Font License 1.1 |
+| Datos e imágenes de juegos | © BoardGameGeek y sus editoriales, vía la API XML de BGG |
+
