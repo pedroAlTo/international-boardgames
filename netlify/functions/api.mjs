@@ -194,6 +194,9 @@ async function state(req, user, prof, adminMode) {
     q("SELECT * FROM game_expansions ORDER BY sort, name"),
   ]);
   const camps = await campState(user, adminMode, users);
+  const nr = await q("SELECT event_id, player_id, stars, comment FROM event_ratings");
+  const myPl = new Set(players.filter((p) => user && p.user_id === user.id).map((p) => p.id)), NR = {};
+  nr.forEach((r) => (NR[r.event_id] ||= []).push({ ...r, user_id: myPl.has(r.player_id) ? "me" : "x" }));
   const expBy = {};
   exps.forEach((x) => (expBy[x.game_id] ||= []).push({
     id: x.id, name: x.name, year: x.year, bggId: x.bgg_id, image: x.image, description: x.description, descI18n: x.desc_i18n || {}, owned: x.owned,
@@ -240,7 +243,7 @@ async function state(req, user, prof, adminMode) {
       id: e.id, date: e.date, organizer: e.organizer, placeId: e.place_id, start: e.start_t, end: e.end_t,
       src: e.src, theme: e.theme, notes: e.notes, maxTables: e.max_tables, status: e.status, title: e.title, hasPass: !!e.pass_hash, proposer: e.status === "pending" ? e.proposer : "",
       proposalNote: adminMode ? e.proposal_note : "", myProposal: !!(user && e.proposer_user_id === user.id), createdAt: Number(e.created_at), updatedAt: Number(e.updated_at),
-      tables: byEvent[e.id] || [], requests: reqByEvent[e.id] || [],
+      tables: byEvent[e.id] || [], requests: reqByEvent[e.id] || [], nightRates: adminMode || ctx.mineEv.has(e.id) || (user && e.host_user_id === user.id) ? campRates({ n: NR[e.id] || [] }, "me").n || { n: 0, avg: null, comments: [], mine: null } : null,
     })),
     reviews: reviews.filter((r) => !shut.has(r.event_id)).map((r) => ({
       id: r.id, eventId: r.event_id, gameId: r.game_id, author: r.author, stars: r.stars, text: r.body,
@@ -295,6 +298,22 @@ async function leave(b, admin, user) {
 
 // Juegos del host: los vinculados a su cuenta o, si no tiene, los que llevan su nombre como propietario.
 // Si el host no tiene ninguno, se ofrece todo el catálogo.
+// Valorar una noche ya pasada: quien jugó, con su cuenta o con el token de invitado de su plaza.
+async function rateNight(b, user) {
+  const p = (await q("SELECT p.*, e.date AS ev_date, e.end_t AS ev_end FROM players p JOIN events e ON e.id = p.event_id WHERE p.id = $1", [b.playerId]))[0];
+  if (!p || p.event_id !== b.eventId) throw new E("notfound", 404);
+  const owner = user && p.user_id === user.id;
+  if (!owner && (!p.token_hash || p.token_hash !== sha(b.token || ""))) throw new E("forbidden", 403);
+  if (b.remove) { await q("DELETE FROM event_ratings WHERE event_id = $1 AND player_id = $2", [p.event_id, p.id]); return { ok: true }; }
+  const today = todayWaw(), nowT = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
+  if (p.ev_date > today || (p.ev_date === today && nowT < (p.ev_end || "23:59"))) throw new E("notyet", 409);
+  const stars = int(b.stars, 1, 5, null);
+  if (!stars) throw new E("stars");
+  await q(`INSERT INTO event_ratings (event_id, player_id, stars, comment, created_at) VALUES ($1,$2,$3,$4,$5)
+           ON CONFLICT (event_id, player_id) DO UPDATE SET stars = EXCLUDED.stars, comment = EXCLUDED.comment`,
+    [p.event_id, p.id, stars, str(b.comment, 500), Date.now()]);
+  return { ok: true };
+}
 async function hostGameIds(ev) {
   const rows = await q("SELECT id FROM games WHERE status = 'approved' AND (($1::text IS NOT NULL AND owner_user_id = $1) OR lower(trim(owner)) = $2)", [ev.host_user_id || null, nrm(ev.organizer)]);
   if (rows.length) return new Set(rows.map((r) => r.id));
@@ -1246,7 +1265,7 @@ export default async (req) => {
     let b;
     try { b = await req.json(); } catch { return json({ error: "json" }, 400); }
     if (!b || typeof b !== "object") return json({ error: "json" }, 400);
-    if (["join", "request", "review", "bring", "me/bring", "me/result"].includes(path) && b.eventId) await evGuard(req, user, b.eventId);
+    if (["join", "request", "review", "bring", "me/bring", "me/result", "rate-night"].includes(path) && b.eventId) await evGuard(req, user, b.eventId);
     switch (path) {
       case "unlock": return json(await unlock(b));
       case "join": return json(await join(b, user, prof));
@@ -1255,6 +1274,7 @@ export default async (req) => {
       case "review": return json(await review(b, prof));
       case "bring": return json(await bringOwn(b, user, prof));
       case "propose": return json(await propose(b, user, prof));
+      case "rate-night": return json(await rateNight(b, user));
       case "admin/login":
         if (!String(env("ADMIN_PIN") || "").trim()) return json({ error: "nopin" }, 503);
         return pinOk(String(b.pin || "")) ? json({ ok: true }) : json({ error: "badpin" }, 401);
