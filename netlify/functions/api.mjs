@@ -640,6 +640,17 @@ const ADMIN = {
   async "player.add"(b) {
     const t = (await q("SELECT id, event_id FROM event_tables WHERE id = $1 AND event_id = $2", [b.tableId, b.eventId]))[0];
     if (!t) throw new E("notfound", 404);
+    // Alta manual por apodo (también en noches pasadas): si es una cuenta registrada, la plaza queda vinculada a ella.
+    if (b.nick != null) {
+      const name = str(b.nick, 30), key = nrm(name);
+      if (key.length < 2) throw new E("name");
+      if ((await q("SELECT 1 FROM players WHERE event_id = $1 AND name_key = $2", [t.event_id, key])).length) throw new E("inevent", 409);
+      const u = (await q("SELECT id, nick FROM users WHERE nick_key = $1", [key]))[0];
+      if (u && (await q("SELECT 1 FROM players WHERE event_id = $1 AND user_id = $2", [t.event_id, u.id])).length) throw new E("inevent", 409);
+      await q("INSERT INTO players (id, table_id, event_id, name, name_key, guest, user_id, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+        [uid(), t.id, t.event_id, u ? u.nick : name, key, !u, u ? u.id : null, Date.now()]);
+      return { ok: true, member: !!u, nick: u ? u.nick : name };
+    }
     await tx((x) => insertPlayer(x, t.event_id, t.id, b.player || {}, true));
     return { ok: true };
   },
