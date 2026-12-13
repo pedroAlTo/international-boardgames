@@ -522,6 +522,10 @@ async function placeGame(x, ev, data) {
   return { id, n };
 }
 const ADMIN = {
+  async "camp.add"(b) {
+    if (!okId(b.id)) throw new E("notfound", 404);
+    return campAdd(b.id, b.nick);
+  },
   async "camp.del"(b) {
     if (!okId(b.id)) throw new E("notfound", 404);
     await q("DELETE FROM campaigns WHERE id = $1", [b.id]);
@@ -812,13 +816,17 @@ async function anonymizePast(x, userId) {
 // Visibles para su máster, sus jugadores y el admin; las que reclutan con plazas libres, para todo el mundo.
 // La ubicación libre (puede ser una casa) solo la ven los de dentro.
 async function campState(user, adminMode, users) {
-  const [cs, cps, sk] = await Promise.all([
+  const [cs, cps, sk, mv, rt] = await Promise.all([
     q("SELECT * FROM campaigns ORDER BY start_date, created_at"),
     q("SELECT campaign_id, user_id, joined_at FROM campaign_players ORDER BY joined_at"),
     q("SELECT campaign_id, day FROM campaign_skips ORDER BY day"),
+    q("SELECT * FROM campaign_moves ORDER BY day"),
+    q("SELECT campaign_id, day, user_id, stars, comment FROM campaign_ratings"),
   ]);
   const U = {}; users.forEach((u) => (U[u.id] = u));
-  const P = {}, S = {};
+  const P = {}, S = {}, M = {};
+  mv.forEach((r) => (M[r.campaign_id] ||= []).push(r));
+  const R = {}; rt.forEach((r) => ((R[r.campaign_id] ||= {})[r.day] ||= []).push(r));
   cps.forEach((r) => (P[r.campaign_id] ||= []).push(r));
   sk.forEach((r) => (S[r.campaign_id] ||= []).push(r.day));
   const me = user ? user.id : null;
@@ -833,8 +841,25 @@ async function campState(user, adminMode, users) {
       placeId: c.place_id, location: inside ? c.location : "", hasLocation: !!c.location, status: c.status,
       players: ps.map((p) => ({ id: gm || adminMode ? p.user_id : undefined, nick: U[p.user_id] ? U[p.user_id].nick : "", avatar: U[p.user_id]?.avatar || "", mine: p.user_id === me })),
       skips: S[c.id] || [], createdAt: Number(c.created_at),
+      rates: inside ? campRates(R[c.id] || {}, me) : {},
+      moves: (M[c.id] || []).map((m) => ({ day: m.day, newDay: m.new_day, startT: m.start_t, endT: m.end_t, note: inside ? m.note : "" })),
     }];
   });
+}
+// Resumen anónimo por sesión. Media y comentarios solo con 2 votos o más (con uno se sabría quién fue);
+// los comentarios van en orden alfabético para que el orden no delate a nadie.
+const RATE_MIN = 2;
+function campRates(byDay, me) {
+  const out = {};
+  for (const [day, l] of Object.entries(byDay)) {
+    const mine = l.find((r) => r.user_id === me), show = l.length >= RATE_MIN;
+    out[day] = {
+      n: l.length, avg: show ? Math.round((l.reduce((a, r) => a + r.stars, 0) / l.length) * 10) / 10 : null,
+      comments: show ? l.map((r) => r.comment).filter(Boolean).sort((a, b) => a.localeCompare(b)) : [],
+      mine: mine ? { stars: mine.stars, comment: mine.comment } : null,
+    };
+  }
+  return out;
 }
 function cleanCamp(c = {}) {
   return {
@@ -854,7 +879,24 @@ async function campMine(id, user, lock) {
   if (user && c.gm_user_id !== user.id) throw new E("forbidden", 403);
   return c;
 }
+// Añade un usuario registrado (por apodo) a una campaña: lo usan el máster y el admin.
+async function campAdd(id, nick) {
+  const key = nrm(str(nick, 30));
+  const u = key && (await q("SELECT id, nick FROM users WHERE nick_key = $1", [key]))[0];
+  if (!u) throw new E("nouser", 404);
+  return tx(async (x) => {
+    const c = (await x("SELECT * FROM campaigns WHERE id = $1 FOR UPDATE", [id]))[0];
+    if (!c) throw new E("notfound", 404);
+    if (c.gm_user_id === u.id) throw new E("campgm", 409);
+    const ps = await x("SELECT user_id FROM campaign_players WHERE campaign_id = $1", [id]);
+    if (ps.some((p) => p.user_id === u.id)) return { ok: true, nick: u.nick };
+    if (ps.length >= c.seats) throw new E("full", 409);
+    await x("INSERT INTO campaign_players (campaign_id, user_id, joined_at) VALUES ($1,$2,$3)", [id, u.id, Date.now()]);
+    return { ok: true, nick: u.nick };
+  });
+}
 const CAMP = {
+  async "camp-add"(b, user) { await campMine(b.id, user); return campAdd(b.id, b.nick); },
   async camp(b, user, prof) {
     needProfile(prof);
     const c = cleanCamp(b.camp), now = Date.now();
@@ -908,6 +950,38 @@ const CAMP = {
     if (!DATE.test(String(b.day || ""))) throw new E("date");
     if (b.on === false) await q("DELETE FROM campaign_skips WHERE campaign_id = $1 AND day = $2", [b.id, b.day]);
     else await q("INSERT INTO campaign_skips (campaign_id, day) VALUES ($1,$2) ON CONFLICT DO NOTHING", [b.id, b.day]);
+    return { ok: true };
+  },
+  async "camp-move"(b, user) {
+    const c = await campMine(b.id, user);
+    if (!DATE.test(String(b.day || ""))) throw new E("date");
+    if (b.reset) { await q("DELETE FROM campaign_moves WHERE campaign_id = $1 AND day = $2", [b.id, b.day]); return { ok: true }; }
+    if (!DATE.test(String(b.newDay || ""))) throw new E("date");
+    await q(`INSERT INTO campaign_moves (campaign_id, day, new_day, start_t, end_t, note) VALUES ($1,$2,$3,$4,$5,$6)
+             ON CONFLICT (campaign_id, day) DO UPDATE SET new_day = EXCLUDED.new_day, start_t = EXCLUDED.start_t, end_t = EXCLUDED.end_t, note = EXCLUDED.note`,
+      [b.id, b.day, b.newDay, tm(b.startT, c.start_t), tm(b.endT, c.end_t), str(b.note, 200)]);
+    return { ok: true };
+  },
+  async "camp-rate"(b, user, prof) {
+    needProfile(prof);
+    if (!okId(b.id) || !DATE.test(String(b.day || ""))) throw new E("date");
+    const c = (await q("SELECT * FROM campaigns WHERE id = $1", [b.id]))[0];
+    if (!c) throw new E("notfound", 404);
+    if (!(await q("SELECT 1 FROM campaign_players WHERE campaign_id = $1 AND user_id = $2", [b.id, user.id])).length) throw new E("forbidden", 403);
+    if (b.remove) { await q("DELETE FROM campaign_ratings WHERE campaign_id = $1 AND day = $2 AND user_id = $3", [b.id, b.day, user.id]); return { ok: true }; }
+    // La fecha tiene que ser una sesión de la campaña, no cancelada y ya jugada (o de hoy, ya terminada).
+    const diff = Math.round((Date.parse(b.day + "T12:00:00Z") - Date.parse(c.start_date + "T12:00:00Z")) / 864e5);
+    if (diff < 0 || diff % (7 * c.every_weeks)) throw new E("date");
+    if ((await q("SELECT 1 FROM campaign_skips WHERE campaign_id = $1 AND day = $2", [b.id, b.day])).length) throw new E("date");
+    const mv = (await q("SELECT new_day, end_t FROM campaign_moves WHERE campaign_id = $1 AND day = $2", [b.id, b.day]))[0];
+    const when = mv ? mv.new_day : b.day, endT = mv ? mv.end_t : c.end_t, today = todayWaw();
+    const nowT = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
+    if (when > today || (when === today && nowT < endT)) throw new E("notyet", 409);
+    const stars = int(b.stars, 1, 5, null);
+    if (!stars) throw new E("stars");
+    await q(`INSERT INTO campaign_ratings (campaign_id, day, user_id, stars, comment, created_at) VALUES ($1,$2,$3,$4,$5,$6)
+             ON CONFLICT (campaign_id, day, user_id) DO UPDATE SET stars = EXCLUDED.stars, comment = EXCLUDED.comment`,
+      [b.id, b.day, user.id, stars, str(b.comment, 500), Date.now()]);
     return { ok: true };
   },
   async "camp-del"(b, user) {
