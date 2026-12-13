@@ -112,9 +112,14 @@ function pinOk(pin) {
   return timingSafeEqual(Buffer.from(sha(real)), Buffer.from(sha(pin)));
 }
 // Roles en la cuenta (users.role): "main" lo puede todo; "event" gestiona eventos, catálogo y campañas.
-const roleOf = (prof) => (prof && ["main", "event"].includes(prof.role) ? prof.role : "");
+const roleOf = (prof) => (prof && prof.status !== "banned" && ["main", "event"].includes(prof.role) ? prof.role : "");
 // Solo Main Admin: configuración del portal, locales y gestión de usuarios y roles.
-const MAIN_ONLY = new Set(["portal.save", "place.save", "place.delete", "users.list", "users.release", "users.role"]);
+const MAIN_ONLY = new Set(["portal.save", "place.save", "place.delete", "users.list", "users.release", "users.role", "users.status", "users.resetpw"]);
+// Acciones que crean contenido nuevo: no las puede usar una cuenta bloqueada.
+const CREATES = new Set(["propose", "me/camp", "me/game-save"]);
+// Contraseña temporal legible (sin 0/O ni 1/l).
+const tempPass = () => { const A = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", b = randomBytes(12);
+  let o = ""; for (let i = 0; i < 12; i++) o += A[b[i] % A.length]; return o.slice(0, 4) + "-" + o.slice(4, 8) + "-" + o.slice(8); };
 
 // Usuario de Netlify Identity (cookie nf_jwt). Solo se consulta si hay cookie de sesión.
 async function currentUser(req) {
@@ -256,7 +261,7 @@ async function state(req, user, prof, adminMode) {
     })),
     portal: settings[0] ? settings[0].value : null,
     me: user ? (prof
-      ? { id: user.id, email: user.email || "", nick: prof.nick, inRanking: prof.in_ranking, createdAt: Number(prof.created_at), avatar: prof.avatar || "", role: roleOf(prof) }
+      ? { id: user.id, email: user.email || "", nick: prof.nick, inRanking: prof.in_ranking, createdAt: Number(prof.created_at), avatar: prof.avatar || "", role: roleOf(prof), status: prof.status || "", mustChangePw: !!prof.must_change_pw }
       : { id: user.id, email: user.email || "", needsNick: true, suggested: str(user.userMetadata?.nick || user.name || "", 24) })
       : null,
     campaigns: camps,
@@ -801,11 +806,11 @@ const ADMIN = {
     return { ok: true };
   },
   async "users.list"() {
-    const rows = await q(`SELECT u.id, u.nick, u.in_ranking, u.created_at, u.role,
+    const rows = await q(`SELECT u.id, u.nick, u.in_ranking, u.created_at, u.role, u.status, u.avatar, u.must_change_pw,
       (SELECT count(*)::int FROM players p WHERE p.user_id = u.id) AS seats,
       (SELECT count(*)::int FROM games g WHERE g.owner_user_id = u.id) AS games
       FROM users u ORDER BY u.nick`);
-    return { users: rows.map((u) => ({ id: u.id, nick: u.nick, inRanking: u.in_ranking, createdAt: Number(u.created_at), seats: u.seats, games: u.games, role: u.role })) };
+    return { users: rows.map((u) => ({ id: u.id, nick: u.nick, inRanking: u.in_ranking, createdAt: Number(u.created_at), seats: u.seats, games: u.games, role: u.role, status: u.status, avatar: u.avatar || "", mustChangePw: u.must_change_pw })) };
   },
   // Libera un apodo (p. ej. si alguien reservó el de otra persona): desvincula sus datos sin borrar la cuenta de Identity.
   async "users.role"(b, who) {
@@ -818,6 +823,29 @@ const ADMIN = {
     const r = await q("UPDATE users SET role = $2 WHERE id = $1 RETURNING id", [b.id, role]);
     if (!r.length) throw new E("notfound", 404);
     return { ok: true };
+  },
+  async "users.status"(b, who) {
+    const st = ["", "blocked", "banned"].includes(b.status) ? b.status : null;
+    if (st === null || !okUserId(b.id)) throw new E("role");
+    const u = (await q("SELECT id, role FROM users WHERE id = $1", [b.id]))[0];
+    if (!u) throw new E("notfound", 404);
+    // Nadie se bloquea a sí mismo ni a un Main Admin (primero hay que quitarle el rol).
+    if (st && (u.id === who.user.id || u.role === "main")) throw new E("protected", 409);
+    await q("UPDATE users SET status = $2 WHERE id = $1", [b.id, st]);
+    return { ok: true };
+  },
+  // Pone una contraseña temporal en Netlify Identity; la persona tendrá que cambiarla al entrar.
+  async "users.resetpw"(b, who) {
+    if (!okUserId(b.id)) throw new E("role");
+    const u = (await q("SELECT id FROM users WHERE id = $1", [b.id]))[0];
+    if (!u) throw new E("notfound", 404);
+    if (u.id === who.user.id) throw new E("protected", 409);
+    const password = tempPass();
+    if (!globalThis.__IBG_TEST_USER__) {
+      try { await identityAdmin.updateUser(u.id, { password }); } catch (e) { console.error("identity resetpw", e); throw new E("identity", 502); }
+    }
+    await q("UPDATE users SET must_change_pw = true WHERE id = $1", [u.id]);
+    return { ok: true, password };
   },
   async "users.release"(b) {
     await tx(async (x) => {
@@ -1277,6 +1305,10 @@ export default async (req) => {
     if (req.method !== "POST") return json({ error: "method" }, 405);
     if (!originOk(req)) return json({ error: "forbidden" }, 403);
     const user = await currentUser(req), prof = await profile(user), role = roleOf(prof), staff = !!role;
+    // Una cuenta baneada no puede usar nada salvo borrar su propia cuenta (derecho a eliminar sus datos).
+    if (prof && prof.status === "banned" && path !== "me/delete") return json({ error: "banned" }, 403);
+    if (prof && prof.must_change_pw && path !== "me/pw-done" && path !== "me/delete") return json({ error: "mustpw" }, 403);
+    if (prof && prof.status === "blocked" && CREATES.has(path) && !(path === "me/camp" || path === "me/game-save")) return json({ error: "blocked" }, 403);
     if (path === "upload") return json(await upload(req, url, user, prof, staff));
     let b;
     try { b = await req.json(); } catch { return json({ error: "json" }, 400); }
@@ -1318,6 +1350,9 @@ export default async (req) => {
     }
     if (path.startsWith("me/")) {
       if (!user) return json({ error: "needlogin" }, 401);
+      // Bloqueo: no puede crear campañas ni juegos nuevos (sí editar lo que ya tenía).
+      if (prof && prof.status === "blocked" && (path === "me/camp" ? !b.camp?.id : path === "me/game-save" ? !b.game?.id : false)) return json({ error: "blocked" }, 403);
+      if (path === "me/pw-done") { await q("UPDATE users SET must_change_pw = false WHERE id = $1", [user.id]); return json({ ok: true }); }
       const fn = ME[path.slice(3)];
       if (!fn) return json({ error: "notfound" }, 404);
       return json(await fn(b, user, prof));

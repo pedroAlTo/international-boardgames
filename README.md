@@ -70,7 +70,8 @@ La administración va con las cuentas registradas (`users.role`):
 | Configuración del portal y temas, locales | ✅ | — |
 | Usuarios: roles y liberar apodos | ✅ | — |
 
-- Los roles se asignan en **Ajustes → Usuarios registrados** (solo Main Admin). Siempre tiene que quedar al menos un Main Admin.
+- **Usuarios** (menú de usuario o Ajustes, solo Main Admin): lista con avatar, rol, **contraseña temporal** (se muestra una vez; al entrar hay que cambiarla), **bloquear** (ve y se apunta, pero no crea eventos, campañas ni juegos) y **banear** (no puede usar ninguna función salvo borrar su cuenta). A un Main Admin hay que quitarle el rol antes de bloquearlo.
+- Los roles se asignan en **Usuarios** (solo Main Admin). Siempre tiene que quedar al menos un Main Admin.
 - **Llave de emergencia:** el `ADMIN_PIN` ya no abre el modo admin. Con la sesión iniciada, menú de usuario → **Llave de emergencia** → PIN, y esa cuenta pasa a ser Main Admin. Sirve para el primer Main Admin o para recuperar el acceso. Los permisos se comprueban siempre en el servidor.
 
 ## 🔎 Búsqueda en BoardGameGeek
