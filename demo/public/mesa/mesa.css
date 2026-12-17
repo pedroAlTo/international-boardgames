@@ -1,4 +1,4 @@
-/* Presentación local de mesas, sin alterar los controles de reserva. */
+.preview-notice{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut);margin:0 0 16px}
 #main .tbl.set3d{gap:12px;padding:17px 0 15px;overflow:hidden;border:1px solid var(--line);margin:4px 0 12px}
 #main .set3d>.tnum{margin-left:18px}
 #main .set3d>.thumb,#main .set3d .avs{display:none}

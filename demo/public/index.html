@@ -1635,7 +1635,8 @@ if(!READY){$('#main').innerHTML=statusHtml();renderBulk();return;}
 var mm=$('#main');mm.classList.toggle('still',UI.lastTab===UI.tab);UI.lastTab=UI.tab;
 if(UI.tab==='users'&&!isMain())UI.tab='events';
 var page=UI.tab==='users'?usersPage():UI.tab==='events'?eventsPage():UI.tab==='games'?gamesPage():UI.tab==='camps'?campsPage():UI.tab==='places'?placesPage():rankPage();
-$('#main').innerHTML=acctNotice()+bannerHtml()+page;renderBulk();
+var previewNotice=webDemo?'<p class="preview-notice">'+ic('info','xs')+({es:'Vista previa · Datos de Netlify. Las pruebas de mesa y las reservas se descartan al recargar.',en:'Preview · Netlify data. Test tables and bookings reset on reload.',pl:'Podgląd · Dane z Netlify. Odświeżenie usuwa testowe stoły i rezerwacje.'})[LANG]+'</p>':'';
+$('#main').innerHTML=previewNotice+acctNotice()+bannerHtml()+page;renderBulk();
 var stamp=++previewStamp;
 preview3d.then(function(m){
  if(stamp!==previewStamp)return;
@@ -1744,7 +1745,7 @@ return '<div class="tbl felt'+(isMine?' mine':'')+(!past&&g?' set3d':'')+'">'+
 (tb.owner?'<span class="pill pav">'+(tb.ownerAv?avatarHtml(tb.owner,tb.ownerAv,'xs'):ic('user','xs'))+esc(tb.owner)+'</span>':'')+cxPill(tb.cx)+xChips(tb)+'</div>'+
 '<div class="tmeta"><span>'+ic('clock','xs')+esc(tb.start)+'–'+esc(tb.end)+'</span><span>'+ic('users','xs')+tb.min+'–'+tb.max+'</span>'+
 (tb.rules?'<span class="pav" title="'+esc(t('rules'))+'">'+(tb.rulesAv?avatarHtml(tb.rules,tb.rulesAv,'xs'):ic('info','xs'))+esc(tb.rules)+'</span>':'')+'</div></div>'+
-'<div class="tact">'+(tb.players.length?avatars(tb.players):'<span class="t-xs t-dim">'+t('noPlayers')+'</span>')+seatPips(tb)+action+
+'<div class="tact">'+(tb.players.length?avatars(tb.players):'<span class="t-xs t-dim">'+t('noPlayers')+'</span>')+seatPips(tb)+(webDemo&&!past?'<span class="pill info">'+({es:'Reserva de prueba',en:'Test booking',pl:'Rezerwacja testowa'})[LANG]+'</span>':'')+action+
 (!past&&g&&tableGames(tb).length<3?'<button class="btn btn-g btn-sm" data-act="append-game" data-ev="'+esc(e.id)+'" data-tb="'+esc(tb.id)+'">'+ic('plus','xs')+({es:'Añadir juego',en:'Add game',pl:'Dodaj grę'})[LANG]+'</button>':'')+
 (tb.demoCreated&&!tb.players.length?'<button class="btn btn-g btn-sm" data-act="remove-scene" data-ev="'+esc(e.id)+'" data-tb="'+esc(tb.id)+'">'+({es:'Desmontar',en:'Clear table',pl:'Zwolnij stół'})[LANG]+'</button>':'')+
 (isAdmin()?'<button class="ib sm" data-act="table-edit" data-ev="'+e.id+'" data-tb="'+tb.id+'" title="'+t('edit')+'">'+ic('pencil','xs')+'</button>':'')+

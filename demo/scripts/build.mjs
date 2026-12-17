@@ -9,11 +9,11 @@ await cp(join(demo,'../public'),out,{recursive:true});
 const source=process.env.HEAD||process.env.BRANCH;
 if(!process.env.NETLIFY||source==='codex/mesas-3d'||process.env.REVIEW_ID==='3'){
   await cp(join(demo,'public'),out,{recursive:true});
-  for(const name of ['simulation.mjs','catalog.json','web-preview.js']){
+  for(const name of ['table-actions.mjs','web-preview.js']){
     await copyFile(join(demo,'scripts',name),join(out,'mesa',name));
   }
   const page=join(out,'index.html');
   const html=await readFile(page,'utf8');
   await writeFile(page,html.replace('<head>','<head>\n<meta name="ibg-preview" content="mesas-3d">'));
-  console.log('Demo 3D con simulación por pestaña');
+  console.log('Mesas 3D con datos de /api/state y pruebas en esta pestaña');
 }

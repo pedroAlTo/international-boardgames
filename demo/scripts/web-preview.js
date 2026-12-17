@@ -1,26 +1,59 @@
-// La previsualización no solicita credenciales ni escribe en la API del portal.
-import {simulation} from './simulation.mjs';
-const catalog=await fetch(new URL('./catalog.json',import.meta.url)).then(r=>r.json());
-const {state,editTable,register,tokens}=simulation(catalog,()=>crypto.randomUUID());
-const event=state.events[0],key='ibg.preview.tables.v1';
-event.title='Noche de juegos · Demo 3D';
-try{
-  const saved=JSON.parse(sessionStorage.getItem(key));
-  if(saved?.date===event.date){
-    event.tables.splice(0,event.tables.length,...saved.tables);
-    for(const [id,value] of saved.tokens)tokens.set(id,value);
-  }
-}catch{}
-export async function request(path,data){
-  if(path==='state')return structuredClone(state);
-  const send=(status,result)=>{
-    if(status!==200)throw Object.assign(new Error(result.error),{status,code:result.error,data:result});
-    try{
-      sessionStorage.setItem(key,JSON.stringify({date:event.date,tables:event.tables,tokens:[...tokens]}));
-    }catch{}
+// Netlify sirve los datos públicos. Solo las acciones de prueba viven en la pestaña.
+// En cada sincronización se vuelven a aplicar sobre los datos nuevos del portal.
+import {tableActions} from './table-actions.mjs';
+
+let state, edits=[], revision=0, changed=false;
+const tokens=new Map();
+const paths=new Set(['join','leave','table/create','table/remove','table/append']);
+
+function fail(status,error){
+  throw Object.assign(new Error(error),{status,code:error,data:{error}});
+}
+function apply({path,data,ids}){
+  const event=state.events.find(e=>e.id===data.eventId&&!e.locked);
+  if(!event||!Array.isArray(event.tables))return fail(404,'notfound');
+  let i=0;
+  const uuid=()=>ids[i++]??=crypto.randomUUID();
+  const actions=tableActions(event,state.games,tokens,uuid);
+  const handle=path.startsWith('table/')?actions.editTable:actions.register;
+  return handle('/api/'+path,data,(status,result)=>{
+    if(status!==200)return fail(status,result.error);
     return result;
-  };
-  if(['table/create','table/remove','table/append'].includes(path))return editTable('/api/'+path,data,send);
-  if(['join','leave'].includes(path))return register('/api/'+path,data,send);
-  return send(403,{error:'forbidden'});
+  });
+}
+
+async function refresh(){
+  // Un cambio local ya ha modificado la copia que necesita el siguiente repintado.
+  if(changed){changed=false;return structuredClone(state)}
+  const current=++revision;
+  const response=await fetch('/api/state',{cache:'no-store',credentials:'omit'});
+  if(!response.ok)return fail(response.status,'server');
+  const next=await response.json();
+  if(!Array.isArray(next.games)||!Array.isArray(next.events)||!Array.isArray(next.places))
+    return fail(502,'server');
+  if(current<revision&&state)return structuredClone(state);
+  state=next;
+  tokens.clear();
+  edits=edits.filter(edit=>{
+    try{apply(edit);return true}
+    catch(error){
+      if(!error.status)throw error;
+      // Una plaza ocupada o una mesa eliminada en el portal tienen preferencia.
+      return false;
+    }
+  });
+  return structuredClone(state);
+}
+export async function request(path,data){
+  if(path==='state')return refresh();
+  if(!state||!paths.has(path))return fail(403,'forbidden');
+  if(path==='leave'){
+    const event=state.events.find(e=>e.tables?.some(t=>t.players.some(p=>p.id===data.playerId)));
+    data={...data,eventId:event?.id};
+  }
+  const edit={path,data,ids:[]};
+  const result=apply(edit);
+  edits.push(edit);
+  changed=true;
+  return result;
 }
