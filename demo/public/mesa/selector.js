@@ -39,7 +39,13 @@ function thumbnail(game) {
 export function chooseGames(games, ids, lang, onApply, opener, create=false) {
   if (document.querySelector('.box-picker[open]')) return
   const t = {...(copy[lang] || copy.es)}
-  if(create)Object.assign(t,{
+  const append=create==='append',limit=append?1:3;
+  if(append)Object.assign(t,{
+    es:{title:'Añadir juego',label:'Misma mesa',note:'La caja anterior se tumbará sobre la pila. Se conservan las plazas y las reservas.',apply:'Añadir juego'},
+    en:{title:'Add game',label:'Same table',note:'The previous box will lie flat on the stack. Seats and reservations stay the same.',apply:'Add game'},
+    pl:{title:'Dodaj grę',label:'Ten sam stół',note:'Poprzednie pudełko trafi na stos. Liczba miejsc i rezerwacje pozostają bez zmian.',apply:'Dodaj grę'}
+  }[lang]);
+  else if(create)Object.assign(t,{
     es:{title:'Montar mesa',label:'Mesa libre',note:'Elige hasta tres juegos. El primero determina el número de plazas. Podrás apuntarte después.',apply:'Montar mesa'},
     en:{title:'Set up table',label:'Free table',note:'Choose up to three games. The first sets the seat count. You can join afterwards.',apply:'Set up table'},
     pl:{title:'Przygotuj stół',label:'Wolny stół',note:'Wybierz do trzech gier. Pierwsza określa liczbę miejsc. Potem możesz dołączyć.',apply:'Przygotuj stół'}
@@ -95,17 +101,18 @@ export function chooseGames(games, ids, lang, onApply, opener, create=false) {
   function toggle(id) {
     const index = draft.indexOf(id)
     if (index >= 0) draft.splice(index, 1)
-    else if (draft.length < 3) draft.push(id)
+    else if (append) draft.splice(0,draft.length,id)
+    else if (draft.length < limit) draft.push(id)
     update()
   }
 
   function update() {
     apply.disabled = draft.length === 0
-    $('.bp-total').textContent = draft.length + ' / 3'
+    $('.bp-total').textContent = draft.length + ' / ' + limit
     for (const { id, item, mark } of entries) {
       const rank = draft.indexOf(id)
       item.setAttribute('aria-pressed', String(rank >= 0))
-      item.disabled = rank < 0 && draft.length === 3
+      item.disabled = !append && rank < 0 && draft.length === limit
       item.title = item.disabled ? t.hint : ''
       mark.textContent = rank < 0 ? '+' : String(rank + 1)
     }

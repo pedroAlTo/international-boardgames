@@ -1409,7 +1409,9 @@ DB.campaigns=Array.isArray(s.campaigns)?s.campaigns:[];DB.memberAv=s.memberAv||{
 DB.events.forEach(function(e){if(!Array.isArray(e.requests))e.requests=[];if(!Array.isArray(e.tables))e.tables=[];e.tables.forEach(medals);});
 var ids={};DB.events.forEach(function(e){e.tables.forEach(function(tb){tb.players.forEach(function(p){ids[p.id]=1;});});});
 Object.keys(TOK).forEach(function(k){if(!ids[k])delete TOK[k];});saveToks();}
+var webDemo=document.querySelector('meta[name="ibg-preview"]')?import('./mesa/web-preview.js'):null;
 function api(path,body){
+if(webDemo)return webDemo.then(function(m){return m.request(path,body);});
 var h={'content-type':'application/json'};var ks=Object.keys(EVK||{}).filter(function(k){return /^[\w-]{1,40}$/.test(k)&&/^\w{1,64}$/.test(EVK[k]);}).slice(0,50).map(function(k){return k+'.'+EVK[k];});if(ks.length)h['x-ev-keys']=ks.join(',');
 return fetch('/api/'+path,{method:body?'POST':'GET',headers:h,body:body?JSON.stringify(body):undefined,cache:'no-store'})
 .then(function(r){return r.json().catch(function(){return{};}).then(function(d){
@@ -1743,6 +1745,7 @@ return '<div class="tbl felt'+(isMine?' mine':'')+(!past&&g?' set3d':'')+'">'+
 '<div class="tmeta"><span>'+ic('clock','xs')+esc(tb.start)+'–'+esc(tb.end)+'</span><span>'+ic('users','xs')+tb.min+'–'+tb.max+'</span>'+
 (tb.rules?'<span class="pav" title="'+esc(t('rules'))+'">'+(tb.rulesAv?avatarHtml(tb.rules,tb.rulesAv,'xs'):ic('info','xs'))+esc(tb.rules)+'</span>':'')+'</div></div>'+
 '<div class="tact">'+(tb.players.length?avatars(tb.players):'<span class="t-xs t-dim">'+t('noPlayers')+'</span>')+seatPips(tb)+action+
+(!past&&g&&tableGames(tb).length<3?'<button class="btn btn-g btn-sm" data-act="append-game" data-ev="'+esc(e.id)+'" data-tb="'+esc(tb.id)+'">'+ic('plus','xs')+({es:'Añadir juego',en:'Add game',pl:'Dodaj grę'})[LANG]+'</button>':'')+
 (tb.demoCreated&&!tb.players.length?'<button class="btn btn-g btn-sm" data-act="remove-scene" data-ev="'+esc(e.id)+'" data-tb="'+esc(tb.id)+'">'+({es:'Desmontar',en:'Clear table',pl:'Zwolnij stół'})[LANG]+'</button>':'')+
 (isAdmin()?'<button class="ib sm" data-act="table-edit" data-ev="'+e.id+'" data-tb="'+tb.id+'" title="'+t('edit')+'">'+ic('pencil','xs')+'</button>':'')+
 '</div>'+(!past&&g?'<div class="mesa3d" data-stage="'+esc(tb.id)+'" data-event="'+esc(e.id)+'"></div>':'')+scores+'</div>';}
@@ -2765,6 +2768,7 @@ cv.toBlob(function(b){if(b&&b.size)res(b);else cv.toBlob(function(b2){b2?res(b2)
 img.onerror=function(){URL.revokeObjectURL(u);rej(new Error('decode'));};img.src=u;});}
 function uploadImg(kind,id,file){var max=kind==='avatar'?256:960;
 return shrink(file,max,kind==='avatar').then(function(blob){var h={'content-type':blob.type};
+if(webDemo)return Promise.reject(new Error('forbidden'));
 return fetch('/api/upload?kind='+kind+(id?'&id='+encodeURIComponent(id):''),{method:'POST',headers:h,body:blob}).then(function(r){
 return r.json().catch(function(){return{};}).then(function(d){if(!r.ok){var e=new Error(d.error||'server');e.code=d.error;e.status=r.status;throw e;}return d;});});});}
 function pickFile(cb){var i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=function(){if(i.files&&i.files[0])cb(i.files[0]);};i.click();}
@@ -3180,6 +3184,12 @@ case 'new-scene':
     m.chooseGames(availFor(EV(eid)),[],LANG,function(ids){
       act('table/create',{eventId:eid,gameIds:ids});
     },el,true);
+  });break;
+case 'append-game':
+  import('./mesa/selector.js').then(function(m){
+    m.chooseGames(availFor(EV(eid)),[],LANG,function(ids){
+      act('table/append',{eventId:eid,tableId:tbid,gameIds:ids});
+    },el,'append');
   });break;
 case 'remove-scene':
   askConfirm(({es:'Desmontar mesa',en:'Clear table',pl:'Zwolnij stół'})[LANG],gName(findTb(EV(eid),tbid)),function(){

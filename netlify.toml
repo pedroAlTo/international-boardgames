@@ -9,6 +9,14 @@
 [functions]
   node_bundler = "esbuild"
 
+[context.deploy-preview]
+  command = "node demo/scripts/build.mjs"
+  publish = "demo/dist"
+
+[context."codex/mesas-3d"]
+  command = "node demo/scripts/build.mjs"
+  publish = "demo/dist"
+
 [[headers]]
   for = "/*"
   [headers.values]
