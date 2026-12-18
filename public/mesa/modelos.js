@@ -159,7 +159,7 @@ function roundBox(w,h,d,r){
   }
   return g;
 }
-function block(w,h,d,r,m,x,y,z){
+export function block(w,h,d,r,m,x,y,z){
   const o=mesh(roundBox(w,h,d,r),m);
   o.position.set(x,y,z);o.receiveShadow=true;o.castShadow=true;
   return o;

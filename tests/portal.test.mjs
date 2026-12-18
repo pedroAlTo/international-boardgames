@@ -1,4 +1,6 @@
 import { test, before, after } from 'node:test';
+import { createHash } from 'node:crypto';
+import { classify, suggestion } from '../netlify/lib/results.mjs';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
@@ -382,6 +384,165 @@ test('Montar una mesa con votación reserva las plazas y permite al dueño propo
   await call('poll/start',{...proposal,targets:destinations(['existing',tableId])},'owner');
   assert.equal((await tables('owner')).filter(t=>t.poll&&!t.poll.closed).length,2);
   await call('table/remove',{eventId,tableId},'owner');
+});
+
+test('Un apunte provisional no da una victoria y un empate comparte el puesto',()=>{
+  const score=values=>classify({scoring:'points',provisional:true,
+    entries:values.map((points,i)=>({playerId:String(i),points}))}).entries.map(v=>v.place);
+  assert.deepEqual(score([8]),[null]);
+  assert.deepEqual(score([7,null]),[null,null]);
+  assert.deepEqual(score([2,0,2]),[1,3,1]);
+});
+
+const finished={eventId:'scores',tableId:'played'};
+const roundData={...finished,gameId:'test-7',entries:[{playerId:'ax',points:0},{playerId:'bx',points:-3.5},{playerId:'cx',points:0}]};
+const history=async()=> (await call('state',null,'owner')).events.find(e=>e.id===finished.eventId).tables.find(t=>t.id===finished.tableId);
+test('El sistema de puntuación pertenece a la ficha y las sugerencias BGG admiten casos ambiguos',async()=>{
+  assert.deepEqual(suggestion(['Cooperative Game']),{scoring:'coop'});
+  assert.deepEqual(suggestion(['Team-Based Game']),{teams:true});
+  assert.equal(suggestion(['Cooperative Game','Traitor Game']),null);
+  for(const [id,scoring,teams,lowScore] of [
+    ['test-7','points',false,true],['test-8','rank',true,false],['test-9','coop',false,false],
+    ['test-10','play',false,false],['test-11','points',true,true],['test-12','rank',false,false]
+  ]){
+    const game={id,name:'Game '+id,min:1,max:10,teams,scoring,lowScore};
+    await call('admin',{action:'game.save',game},'admin');
+    const saved=(await call('state')).games.find(g=>g.id===id);
+    assert.deepEqual([saved.scoring,saved.teams,saved.lowScore],[scoring,teams,lowScore]);
+  }
+  await call('admin',{action:'game.save',game:{name:'Example',scoring:'unsupported'}},'admin',400);
+  await db.exec(`
+    INSERT INTO events (id,date,organizer,max_tables,created_at,updated_at) VALUES ('scores','2020-02-20','Owner',8,0,0);
+    INSERT INTO event_tables (id,event_id,n,game_id,extra_game_ids,owner_user_id) VALUES
+      ('played','scores',1,'test-7',ARRAY['test-8','test-9','test-10','test-11','test-12'],'owner'),
+      ('elsewhere','scores',2,'test-1','{}','org');
+    INSERT INTO players(id,table_id,event_id,name,name_key,user_id,guest,created_at) VALUES
+      ('ax','played','scores','Owner','owner','owner',false,0),
+      ('bx','played','scores','Other','other','guest',false,1),
+      ('cx','played','scores','Visitor','visitor',null,true,2),
+      ('else','elsewhere','scores','Organizer','organizer','org',false,2);`);
+  await db.query("UPDATE players SET token_hash=$1 WHERE id='cx'",[createHash('sha256').update('reservation').digest('hex')]);
+});
+test('Solo se puede valorar después de la hora de cierre en Polonia y con una plaza propia',async()=>{
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Warsaw'}).format(new Date());
+  const request={...finished,playerId:'ax',stars:4,note:'Nice'};
+  await db.query("UPDATE events SET date=$1,end_t='23:59' WHERE id='scores'",[today]);
+  const late=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Warsaw',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date())==='23:59';
+  if(!late)await call('table/result',request,'owner',409);
+  await db.exec("UPDATE events SET date='2099-12-01' WHERE id='scores'");
+  await call('table/result',request,'owner',409);
+  await call('table/round',roundData,'owner',409);
+  await call('review',{...request,gameId:'test-7'},'owner',409);
+  await call('me/result',request,'owner',409);
+  await db.exec("UPDATE events SET date='2020-02-20' WHERE id='scores'");
+  for(const who of ['admin','guest','org',null])await call('table/result',request,who,403);
+  await call('table/result',{...request,stars:6},'owner',400);
+  await call('table/result',{...request,playerId:'else'},'org',403);
+  await call('table/result',request,'owner');
+  await call('table/result',{...request,stars:5},'owner');
+  const tb=await history();
+  assert.equal(tb.players[0].rating,5);
+  assert.equal(tb.players[0].noteStatus,'pending');
+  assert.equal(tb.rounds.length,0);
+  assert.equal((await call('state')).events.find(e=>e.id==='scores').tables[0].players[0].note,'');
+  await call('table/result',{...request,playerId:'cx',token:'bad'},null,403);
+  await call('table/result',{...request,playerId:'cx',token:'reservation'},null);
+});
+test('Puntuaciones negativas y empates, participantes por partida, desempate manual y reglas históricas',async()=>{
+  await call('table/round',roundData,'guest',403);
+  await call('table/round',{...roundData,gameId:'test-0'},'owner',400);
+  for(const entries of [[],[{playerId:'else'}],[{playerId:'ax'},{playerId:'ax'}],[{playerId:'ax',points:'abc'}]])
+    await call('table/round',{...roundData,entries},'owner',400);
+  const {id}=await call('table/round',{...roundData,scoring:'coop',lowScore:false},'owner');
+  const first=(await history()).rounds[0];
+  assert.equal(first.scoring,'points');
+  assert.equal(first.lowScore,true);
+  assert.deepEqual(first.entries.map(v=>v.place),[2,1,2]);
+  const edit={...roundData,id,version:first.version,entries:[{playerId:'ax',points:0,pos:3},...roundData.entries.slice(1)]};
+  await call('table/round',edit,'owner');
+  await call('table/round',edit,'owner',409);
+  assert.deepEqual((await history()).rounds[0].entries.map(v=>v.place),[3,1,2]);
+  await db.exec("UPDATE games SET low_score=false WHERE id='test-7'");
+  await call('table/round',{...roundData,previous:1,entries:roundData.entries.slice(1)},'admin');
+  const [a,b]= (await history()).rounds;
+  assert.equal(a.lowScore,true);
+  assert.equal(b.lowScore,false);
+  assert.deepEqual(b.entries.map(e=>e.place),[2,1]);
+  await call('table/round',{...roundData,previous:1},'owner',409);
+});
+test('Equipos, ganador sin puntos, cooperativo y participación sin clasificación',async()=>{
+  const team=[{playerId:'ax',team:1,pos:1},{playerId:'bx',team:2},{playerId:'cx',team:1,pos:1}];
+  await call('table/round',{...finished,gameId:'test-8',entries:[...team.slice(0,2),{...team[2],pos:2}]},'owner',400);
+  await call('table/round',{...finished,gameId:'test-8',entries:team},'owner');
+  await call('table/round',{...finished,gameId:'test-11',entries:team.map(v=>({...v,pos:null,points:v.team===1?10:4}))},'owner');
+  for(const gameId of ['test-9','test-10']){
+    await call('table/round',{...roundData,gameId,outcome:gameId==='test-9'?'win':'',score:40},'owner');
+  }
+  const byGame=Object.fromEntries((await history()).rounds.map(r=>[r.gameId,r]));
+  assert.deepEqual(byGame['test-8'].entries.map(v=>v.place),[1,null,1]);
+  assert.deepEqual(byGame['test-11'].entries.map(v=>v.place),[2,1,2]);
+  assert.equal(byGame['test-9'].score,40);
+  assert.equal(byGame['test-9'].outcome,'win');
+  assert.equal(byGame['test-10'].score,null);
+  assert.ok(byGame['test-10'].entries.every(e=>e.points===null&&e.place===null));
+  const result=await call('table/round',{...finished,gameId:'test-12',entries:[{playerId:'ax',pos:1},{playerId:'bx'}]},'owner');
+  const one=(await history()).rounds.find(r=>r.id===result.id);
+  assert.deepEqual(one.entries.map(e=>e.place),[1,null]);
+  await call('table/result',{...finished,playerId:'cx',token:'reservation',games:[{gameId:one.gameId,stars:3}]},null,403);
+  await call('table/round',{...finished,gameId:one.gameId,id:one.id,version:one.version,remove:true},'admin');
+  assert.ok(!(await history()).rounds.find(r=>r.id===one.id));
+});
+test('Una reseña por juego y plaza incluso con varias partidas, sin tocar las estrellas generales',async()=>{
+  const mine={...finished,playerId:'ax'};
+  await call('review',{...mine,gameId:'test-7',stars:3,text:'Great!'},'owner');
+  const r=(await history()).rounds.filter(v=>v.gameId==='test-7');
+  await call('table/result',{...mine,games:[{gameId:'test-7',stars:4,results:[{id:r[0].id,version:r[0].version,points:9}]},{gameId:'test-9',stars:2}]},'owner');
+  await call('table/result',{...mine,stars:1,games:[{gameId:'test-7',stars:1,results:[{id:r[1].id,version:r[1].version,points:31}]}]},'owner',403);
+  const data=await call('table/result',{...mine,read:true},'owner');
+  assert.equal(data.stars,5);
+  assert.equal(data.games.length,2);
+  assert.deepEqual(data.games.find(g=>g.gameId==='test-7'),{gameId:'test-7',stars:4,body:'Great!'});
+  const guest={...finished,playerId:'cx',token:'reservation'};
+  await call('table/result',{...guest,games:[{gameId:'test-7',stars:5}]},null);
+  await call('table/result',{...guest,games:[{gameId:'test-7',stars:1}]},null);
+  assert.equal((await call('table/result',{...guest,read:true},null)).games.length,1);
+  assert.equal((await history()).rounds.find(v=>v.id===r[0].id).entries[0].points,9);
+});
+
+test('El anonimato solicitado protege votos pasados y futuros por separado para cada juego y mesa',async()=>{
+  const member={...finished,playerId:'ax'};
+  const guest={...finished,playerId:'cx',token:'reservation'};
+  const protect={...guest,privacy:['test-7']};
+  await call('table/result',{...protect,token:'incorrect'},null,403);
+  await call('table/result',{...protect,privacy:['test-9','test-30']},null,400);
+  await call('table/result',protect,null);
+  const votes=async who=>(await call('state',null,who)).reviews.filter(r=>r.eventId===finished.eventId);
+  const first=(await votes('owner')).filter(v=>v.gameId==='test-7');
+  assert.equal(first.length,2);
+  assert.ok(first.every(v=>v.anonymous&&!v.author&&!v.avatar&&!v.text&&!v.id&&!v.mine&&!v.createdAt));
+  assert.equal((await votes('guest')).find(v=>v.gameId==='test-9').author,'Owner');
+  assert.deepEqual((await history()).privateRatings,['test-7']);
+  assert.equal((await history()).players[0].rating,5);
+  await call('table/result',{...finished,playerId:'bx',games:[{gameId:'test-7',stars:2,anonymous:false}]},'guest');
+  assert.ok((await votes('admin')).filter(v=>v.gameId==='test-7').every(v=>v.anonymous));
+  await call('table/result',{...member,anonymous:true,stars:4,note:'do not identify me'},'owner');
+  await call('table/result',{...guest,anonymous:false,stars:2},null);
+  for(const who of [null,'admin','owner']){
+    const tb=(await call('state',null,who)).events.find(e=>e.id===finished.eventId).tables.find(t=>t.id===finished.tableId);
+    assert.ok(tb.players.every(p=>!p.rating&&!p.note&&!p.noteStatus));
+    assert.deepEqual(tb.tableVotes,[{stars:4},{stars:2}]);
+    assert.ok(tb.privateRatings.includes(''));
+  }
+  assert.equal((await call('table/result',{...member,read:true},'owner')).stars,4);
+});
+
+test('La privacidad puede pedirse con antelación pero no adelanta el voto',async()=>{
+  const seat=await call('join',{eventId,tableId:'existing'},'guest');
+  const req={eventId,tableId:'existing',playerId:seat.playerId};
+  await call('table/result',{...req,privacy:[''],stars:5},'guest');
+  assert.equal((await tables())[0].tableVotes.length,0);
+  await call('table/result',{...req,stars:5},'guest',409);
+  await call('leave',seat,'guest');
 });
 
 test('Solo Main Admin puede guardar imágenes de lugares y se sirven desde Blobs',async t=>{

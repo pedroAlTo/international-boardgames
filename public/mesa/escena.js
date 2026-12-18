@@ -17,7 +17,7 @@ export function renderer(){
   return gl;
 }
 // Una sola superficie WebGL compartida. Las fichas inactivas conservan una instantánea.
-function paint(scene,cam,canvas,w,h){
+export function paint(scene,cam,canvas,w,h){
   const r=renderer();
   if(r.domElement.width!==w||r.domElement.height!==h)r.setSize(w,h,false);
   r.render(scene,cam);
