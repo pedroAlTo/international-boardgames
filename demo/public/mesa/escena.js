@@ -5,6 +5,8 @@ const clamp=v=>Math.min(1,Math.max(0,v));
 const smooth=v=>(v=clamp(v),v*v*(3-2*v));
 const mix=(a,b,t)=>a+(b-a)*t;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const landed=1150,interval=1800;
+const rotation=new T.Matrix4();
 let gl;
 export function renderer(){
   if(!gl){
@@ -24,15 +26,17 @@ function paint(scene,cam,canvas,w,h){
   ctx.clearRect(0,0,w,h);ctx.drawImage(r.domElement,0,0);
 }
 const portraits=new Map();
-export function portrait(style,tint){
-  if(portraits.get(style)?.tint!==tint||!portraits.has(style)){
-    const s=environment(false),cam=camera(),c=document.createElement('canvas'),p=figure(style,tint);
+export function portrait(style,tint,sticker){
+  const key=sticker?'profile':style;
+  const look=JSON.stringify([style,tint,sticker]);
+  if(portraits.get(key)?.look!==look){
+    const s=environment(false),cam=camera(),c=document.createElement('canvas'),p=figure(style,tint,sticker);
     cam.aspect=1;cam.position.set(1.72,2.77,13.4);cam.lookAt(0,1.46,0);cam.updateProjectionMatrix();
     s.children.forEach(o=>o.castShadow=false);
-    s.add(p.obj);paint(s,cam,c,156,156);portraits.set(style,{tint,url:c.toDataURL()});
+    s.add(p.obj);paint(s,cam,c,156,156);portraits.set(key,{look,url:c.toDataURL()});
     p.release();
   }
-  return portraits.get(style).url;
+  return portraits.get(key).url;
 }
 function slot(i,n){
   if(n===1)return {x:1.75,z:0,yaw:-.31,size:1.23};
@@ -104,57 +108,68 @@ export class Stage{
     this.host=el;el.append(this.canvas,this.note);
   }
   async games(list,drop=false){
-    const key=list.map(g=>g.id).join();
-    if(key===this.key){
+    const key=JSON.stringify(list.map(g=>[g.id,g.name,g.cover,g.image]));
+    if(key===this.key&&!this.box?.userData.retry){
       if(drop&&this.box&&this.boxKey===key)this.dropBoxes();
       return;
     }
     this.key=key;
     const set=await boxes(list);
     if(this.closed||key!==this.key){disposeGroup(set);return}
+    const previous=this.box?.children||[];
+    const append=previous.length>0&&previous.length<list.length&&previous.every((r,i)=>r.userData.id===list[i].id);
     this.finishBoxes?.();
     if(this.box){this.scene.remove(this.box);disposeGroup(this.box)}
     this.box=set;this.boxKey=key;this.scene.add(set);
     this.spreadBoxes(this.people.length?0:1);
-    if(drop)this.dropBoxes();else this.draw();
+    if(drop)this.dropBoxes(append?(previous.length-1)*interval+landed:0);else this.draw();
   }
-  spreadBoxes(open){
+  spreadBoxes(open,elapsed=Infinity){
     if(!this.box)return;
     const count=this.box.children.length;
+    let stack=0;
     this.box.children.forEach((rig,i)=>{
-      const {x,z,yaw,longEdge}=rig.userData;
-      const center=(i-(count-1)*.5)*(count===3?4.06:4.48);
-      const size=count===1?1:(count===3?3.29:3.74)/longEdge;
-      rig.scale.setScalar(mix(1,size,open));
-      const front=i===2?.35*Math.sin(Math.PI*open):0;
-      rig.position.set(mix(x,center,open),0,mix(z,z*.65,open)+front);
-      rig.rotation.y=mix(yaw,i%2?-.31:.34,open);
+      const {w,h,d}=rig.userData;
+      const [pack,shade]=rig.children;
+      const t=elapsed-i*interval;
+      rig.visible=t>=0;
+      if(!rig.visible)return;
+      const f=clamp(t/730),bounce=clamp((t-730)/(landed-730));
+      const lay=i===count-1?0:smooth((t-landed)/(interval-landed));
+      const fall=f<1?5.15*(1-f*f):.36*Math.abs(Math.sin(2.5*Math.PI*bounce))*(1-bounce)**2;
+      const roll=(i%2?1:-1)*(f<1?.095*(1-f):.061*Math.sin(4*Math.PI*bounce)*(1-bounce)**2);
+      // La caja de pie se mantiene delante y a la derecha de los títulos.
+      const flatScale=mix(2.68,3.54,open)/Math.max(w,h);
+      const standing=i?Math.min(mix(2.19,3.72,open)/w,mix(3.55,3.82,open)/h):1;
+      const scale=mix(standing,flatScale,lay);
+      const x=i?mix(-2.78,1.72,open):mix(-4.5,0,open);
+      const z=i?mix(1.38,1.03,open):mix(-.45,-.2,open);
+      rig.position.set(mix(x,mix(-5.48,-2.05,open),lay),0,mix(z,mix(-.68,-.25,open),lay));
+      rig.rotation.y=mix(i?mix(-.07,-.39,open):mix(.55,.34,open),.025,lay);
+      pack.scale.setScalar(scale);
+      const portrait=h>w*1.04;
+      pack.rotation.set(-lay*Math.PI/2,.27*(1-f),roll-(portrait?lay*Math.PI/2:0),'XYZ');
+      // La proyección de las semidimensiones da la altura de apoyo durante el giro.
+      const m=rotation.makeRotationFromEuler(pack.rotation).elements;
+      const floor=stack*smooth(2*lay);
+      const lift=fall+.55*Math.sin(Math.PI*lay);
+      pack.position.y=floor+lift+scale*(Math.abs(m[1])*w+Math.abs(m[5])*h+Math.abs(m[9])*d)/2;
+      shade.position.y=floor+.006;
+      shade.scale.set(scale*mix(1,Math.max(w,h)/w,lay),scale*mix(1,Math.min(w,h)/d,lay),1);
+      shade.material.opacity=.95*clamp(1-lift*.64);
+      stack+=d*flatScale;
     });
   }
-  dropBoxes(){
+  dropBoxes(offset=0){
     if(!this.box||this.moving)return;
     this.finishBoxes?.();this.resetGreeting();
     const bounds=this.host.getBoundingClientRect();
     if(bounds.top<115||bounds.bottom>innerHeight-20)this.host.scrollIntoView({block:'center',behavior:'instant'});
     if(reduced.matches){this.draw();return}
     this.host.dataset.motion='boxes';
-    const start=performance.now()+120;
-    // Pivotar sobre la esquina que toca la mesa. La sombra permanece sobre la madera.
-    const step=elapsed=>{
-      this.box.children.forEach((rig,i)=>{
-        const [pack,shade]=rig.children;
-        const t=elapsed-i*385;
-        const f=clamp(t/875),b=clamp((t-875)/615);
-        const sign=i%2?1:-1;
-        const angle=sign*(f<1?.155*(1-f)*Math.cos(3.2*f):.096*Math.sin(4*Math.PI*b)*(1-b)**2);
-        const height=f<1?5.15*(1-f*f):.5*Math.abs(Math.sin(2.5*Math.PI*b))*(1-b)**2;
-        pack.rotation.set(0,sign*.31*(1-f),angle,'YXZ');
-        pack.position.y=height+rig.userData.halfWidth*Math.abs(Math.sin(angle));
-        shade.scale.setScalar(1+height*.18);
-        shade.material.opacity=.95*clamp(1-height*.48);
-      });
-    };
-    const duration=1490+(this.box.children.length-1)*385;
+    const start=performance.now()+85;
+    const step=elapsed=>this.spreadBoxes(this.people.length?0:1,elapsed+offset);
+    const duration=landed+(this.box.children.length-1)*interval-offset;
     this.finishBoxes=()=>{
       cancelAnimationFrame(this.boxFrame);this.finishBoxes=null;
       this.host.removeAttribute('data-motion');
@@ -211,7 +226,7 @@ export class Stage{
     cancelAnimationFrame(this.greetFrame);
     this.lit=null;this.note.hidden=true;
     this.people.forEach((p,i)=>{
-      p.pose();p.mood();p.gaze=0;p.hand=0;p.raised=0;
+      p.pose();p.mood();p.gaze=0;p.hand=0;
       position(p,slot(i,this.people.length));
     });
   }
@@ -224,26 +239,23 @@ export class Stage{
     if(active)this.note.textContent=this.greeting+' · '+active.name;
     const start=performance.now();
     const poses=this.people.map((p,i)=>({
-      p,home:slot(i,this.people.length),gaze:p.gaze||0,hand:p.hand||0,
-      tilt:p.obj.rotation.z,raised:p.raised||0
+      p,home:slot(i,this.people.length),gaze:p.gaze||0,hand:p.hand||0
     }));
     const frame=now=>{
       const ms=reduced.matches?1500:Math.max(0,now-start);
       const done=ms>=(active?1420:360);
-      for(const {p,home,gaze,hand,tilt,raised} of poses){
+      for(const {p,home,gaze,hand} of poses){
         const selected=p===active;
         const ease=smooth(ms/(selected?425:360));
         p.gaze=mix(gaze,selected?1:0,ease);
         const cycle=clamp((ms-245)/1120);
         const lift=smooth(cycle*4)*(1-smooth((cycle-.74)/.26));
         const swing=Math.sin(4*Math.PI*cycle);
-        p.hand=hand*(1-ease)+(selected?lift*(.82+.18*swing):0);
-        p.raised=raised*(1-ease)+(selected?.075*Math.sin(Math.PI*clamp(ms/560))**2:0);
-        const rock=tilt*(1-ease)+(selected?lift*(.039+.046*swing):0);
+        p.hand=hand*(1-ease)+(selected?lift*(.71+.29*swing):0);
         const front=Math.atan2(-home.x,this.cam.position.z-home.z);
         p.pose(p.hand);
         p.mood(p.gaze>.46?(selected&&ms>555&&ms<755?'hello-wink':'hello'):null);
-        position(p,home,p.raised,rock,(front-home.yaw)*p.gaze,-.084*p.gaze);
+        position(p,home,0,0,(front-home.yaw)*p.gaze);
       }
       this.draw();
       if(active)this.locate(active);
@@ -314,7 +326,9 @@ export class Stage{
         const point={...p.from,z:mix(p.from.z,-4.95,u)};
         // El salto cruza el borde posterior antes de caer por debajo del tablero.
         const y=6.9*u-10.85*u*u;
-        position(p,point,y,t<.48?.155*Math.sin(t*8.33*Math.PI):-.26*Math.sin(Math.PI*u),Math.PI*smooth(u*1.52));
+        const wave=clamp(t/.48);
+        p.pose(Math.sin(Math.PI*wave)*(.73+.27*Math.sin(wave*4*Math.PI)));
+        position(p,point,y,-.26*Math.sin(Math.PI*u),Math.PI*smooth(u*1.52));
         this.note.textContent=bye;this.note.hidden=t>.48;
       }
       this.draw(true);

@@ -2,6 +2,7 @@ import * as T from './three.module.js';
 import {beech,walnut,room,expression,paper,shadow} from './texturas.js';
 import {outfit} from './vestuario.js';
 import {stickerCanvas} from './pegatinas.js';
+import {coverImage} from './portadas.js';
 
 export const styles=['galera','gafas','corona','aventura','fiesta','cosmos','bruja','libre'];
 export const colors=['#ef4e42','#ffc335','#ff9424','#27baa7','#ff6391','#4cacff','#bf7ef2','#94c53d'];
@@ -12,10 +13,10 @@ const wardrobe=new Map();
 const faceGeo=new T.PlaneGeometry(1,1);
 const patchGeo=new T.PlaneGeometry(.944,.551);
 
-// La silueta se talla simétricamente a ambos lados de la cabeza.
-function carving(){
+// El brazo es una pieza rígida. Ambas tallas comparten el dibujo de la veta en reposo.
+const shoulder=new T.Vector3(.435,1.175,0);
+function carving(arm=false){
   const profile=new T.Shape();
-  profile.moveTo(0,2.175);
   const half=[
     [ .346,2.175,.542,1.805,.337,1.51 ],
     [ .307,1.467,.321,1.434,.393,1.412 ],
@@ -27,15 +28,27 @@ function carving(){
     [ .593,.065,.409,.065,.341,.065 ],
     [ .174,.065,.152,.432,0,.432 ]
   ];
-  for(const p of half)profile.bezierCurveTo(...p);
-  for(let i=half.length-1;i>=0;i--){
-    const [a,b,c,d]=half[i];
-    const prev=half[i-1];
-    profile.bezierCurveTo(-c,d,-a,b,prev?-prev[4]:0,prev?prev[5]:2.175);
+  if(arm){
+    profile.moveTo(.393,1.412);
+    for(const p of half.slice(2,4))profile.bezierCurveTo(...p);
+    profile.bezierCurveTo(.54,.895,.392,.927,.314,.99);
+    profile.bezierCurveTo(.165,1.108,.198,1.37,.393,1.412);
+  }else{
+    profile.moveTo(0,2.175);
+    for(const p of half.slice(0,2))profile.bezierCurveTo(...p);
+    profile.bezierCurveTo(.49,1.374,.526,1.294,.519,1.19);
+    profile.bezierCurveTo(.51,1.03,.447,.973,.437,.892);
+    for(const p of half.slice(5))profile.bezierCurveTo(...p);
+    for(let i=half.length-1;i>=0;i--){
+      const [a,b,c,d]=half[i];
+      const prev=half[i-1];
+      profile.bezierCurveTo(-c,d,-a,b,prev?-prev[4]:0,prev?prev[5]:2.175);
+    }
   }
   profile.closePath();
-  const g=new T.ExtrudeGeometry(profile,{depth:.55,bevelSegments:6,bevelSize:.065,bevelThickness:.065,curveSegments:11});
-  g.translate(0,0,-.275);
+  const depth=arm?.542:.55;
+  const g=new T.ExtrudeGeometry(profile,{depth,bevelSegments:6,bevelSize:.065,bevelThickness:.065,curveSegments:11});
+  g.translate(0,0,-depth/2);
   const {position:p,uv,normal}=g.attributes;
   for(let i=0;i<p.count;i++){
     const x=p.getX(i), y=p.getY(i),z=p.getZ(i);
@@ -50,32 +63,24 @@ function carving(){
     normals.get(k).add(tmp.fromBufferAttribute(normal,i));
   }
   keys.forEach((k,i)=>{const n=normals.get(k).normalize();normal.setXYZ(i,n.x,n.y,n.z)});
-  // Tres poses de la misma talla. Conservar las UV mantiene la veta continua en movimiento.
+  if(arm)return g.translate(-shoulder.x,-shoulder.y,0);
+  // Solo se animan los pies al correr para dejar hueco.
   const ramp=(a,b,x)=>T.MathUtils.smoothstep(x,a,b);
   g.morphAttributes.position=[];
   g.morphAttributes.normal=[];
-  for(const side of [0,-1,1]){
+  for(const side of [-1,1]){
     const pose=p.clone(),normalsPose=normal.clone();
     for(let i=0;i<p.count;i++){
       const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-      if(side===0){
-        const weight=ramp(.405,.906,x)*ramp(.5,.79,y);
-        const a=1.38*weight,c=Math.cos(a),s=Math.sin(a);
-        const u=x-.5,v=y-1.17;
-        pose.setXYZ(i,.5+c*u-s*v+.065*weight,1.17+s*u+c*v+.134*weight,z);
-        const nx=normal.getX(i),ny=normal.getY(i);
-        normalsPose.setXY(i,c*nx-s*ny,s*nx+c*ny);
-      }else{
-        const weight=ramp(.01,.26,side*x)*(1-ramp(.075,.68,y));
-        pose.setXYZ(i,x+side*.096*weight,y+.165*weight,z+.1*weight);
-      }
+      const weight=ramp(.01,.26,side*x)*(1-ramp(.075,.68,y));
+      pose.setXYZ(i,x+side*.096*weight,y+.165*weight,z+.1*weight);
     }
     g.morphAttributes.position.push(pose);
     g.morphAttributes.normal.push(normalsPose);
   }
   return g;
 }
-const slab=carving();
+const slab=carving(),armShape=carving(true);
 export function figure(style,tint,sticker){
   const i=Math.max(0,styles.indexOf(style));
   if(!wardrobe.has(style)){
@@ -90,6 +95,8 @@ export function figure(style,tint,sticker){
     obj.children[0].material=obj.children[0].material.clone();
     obj.children[0].material.color.set(tint);
   }
+  const arm=mesh(armShape,obj.children[0].material);
+  arm.position.copy(shoulder);arm.castShadow=arm.receiveShadow=true;obj.add(arm);
   const shade=shadow(2.78,1.66,.94);
   let badge;
   if(sticker){
@@ -108,9 +115,9 @@ export function figure(style,tint,sticker){
       if(badge){badge.material.map.dispose();badge.material.dispose()}
     },
     pose(wave=0,stride=0){
-      joints[0]=wave;
-      joints[1]=Math.max(0,-stride);
-      joints[2]=Math.max(0,stride);
+      arm.rotation.z=wave*1.04;
+      joints[0]=Math.max(0,-stride);
+      joints[1]=Math.max(0,stride);
     }};
 }
 
@@ -143,50 +150,70 @@ const catalog=new Map();
 function canvasMap(canvas){
   const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;
 }
+function titleArt(cover,title){
+  const label=document.createElement('canvas');
+  label.width=900;label.height=180;
+  const ink=label.getContext('2d');
+  ink.drawImage(cover,0,0,cover.width,cover.height*.28,0,0,900,180);
+  const wash=ink.createLinearGradient(0,0,900,0);
+  wash.addColorStop(0,'#1c102476');wash.addColorStop(.24,'#180f22d8');wash.addColorStop(1,'#180f22bc');
+  ink.fillStyle=wash;ink.fillRect(0,0,900,180);
+  ink.strokeStyle='#ffdf9777';ink.lineWidth=3;ink.strokeRect(12,10,876,160);
+  ink.drawImage(cover,26,22,136,136);
+  ink.textAlign='center';ink.textBaseline='middle';
+  ink.font='bold 80px Georgia';ink.fillStyle='#ffedc5';ink.shadowColor='#080210';ink.shadowBlur=6;
+  const words=title.trim().split(/\s+/);
+  if(ink.measureText(title).width>810&&words.length>1){
+    let cut=1,best=Infinity;
+    for(let i=1;i<words.length;i++){
+      const width=Math.max(...[words.slice(0,i),words.slice(i)].map(part=>ink.measureText(part.join(' ')).width));
+      if(width<best){best=width;cut=i}
+    }
+    ink.font='bold 67px Georgia';
+    ink.fillText(words.slice(0,cut).join(' '),503,59,645);
+    ink.fillText(words.slice(cut).join(' '),503,126,645);
+  }else ink.fillText(title,503,94,645);
+  const vertical=document.createElement('canvas');vertical.width=180;vertical.height=900;
+  const side=vertical.getContext('2d');side.translate(0,900);side.rotate(-Math.PI/2);side.drawImage(label,0,0);
+  return {edge:canvasMap(vertical),bottom:canvasMap(label)};
+}
 function boxArt(game){
-  const src=game.cover||game.image;
-  if(catalog.has(game.id))return catalog.get(game.id);
+  const key=JSON.stringify([game.id,game.cover,game.image,game.name]);
+  if(catalog.has(key))return catalog.get(key);
   const request=(async()=>{
-    const img=new Image();img.crossOrigin='anonymous';img.src=src||'';
+    let retry=false;
     const canvas=document.createElement('canvas'),c=canvas.getContext('2d');
     try{
-      await img.decode();
+      const img=await coverImage(game);
       const f=Math.min(1,1024/Math.max(img.width,img.height));
       canvas.width=Math.round(img.width*f);canvas.height=Math.round(img.height*f);
       c.fillStyle='#242032';c.fillRect(0,0,canvas.width,canvas.height);
       c.drawImage(img,0,0,canvas.width,canvas.height);
     }catch{
+      retry=!!(game.cover||game.image);
+      if(retry)catalog.delete(key);
       canvas.width=canvas.height=512;c.fillStyle='#4b307d';c.fillRect(0,0,512,512);
       c.fillStyle='#fff4bd';c.font='bold 34px sans-serif';c.textAlign='center';c.fillText(game.name,256,266,456);
     }
-    const spine=document.createElement('canvas');spine.width=180;spine.height=768;
-    const edge=spine.getContext('2d');
-    edge.drawImage(canvas,0,0,canvas.width*.23,canvas.height,0,0,180,768);
-    edge.fillStyle='#160b2680';edge.fillRect(0,0,180,768);
-    edge.translate(90,384);edge.rotate(-Math.PI/2);edge.textAlign='center';edge.textBaseline='middle';
-    edge.font='bold 55px Georgia';edge.shadowColor='#000';edge.shadowBlur=9;
-    edge.fillStyle='#fff0c8';edge.fillText(game.name,0,0,663);
-    return {map:canvasMap(canvas),edge:canvasMap(spine),ratio:canvas.width/canvas.height};
+    return {map:canvasMap(canvas),...titleArt(canvas,game.name),ratio:canvas.width/canvas.height,retry};
   })();
-  catalog.set(game.id,request);return request;
+  catalog.set(key,request);return request;
 }
 export async function boxes(games){
   const arts=await Promise.all(games.map(boxArt));
   const group=new T.Group();
-  // Diferentes alturas y profundidades evitan que las cajas secundarias tapen la primera.
-  const layouts=[[],[[-4.51,-.48,4.35,4.14,.57]],[[-5.28,-.48,3.02,4.1,.54],[-3.14,.58,2.65,3.4,-.17]],
-    [[-5.28,-.92,2.75,4.14,.55],[-3.14,.38,2.43,2.9,-.15],[-4.84,1.31,1.53,2.1,-.17]]];
-  arts.forEach(({map,edge,ratio},i)=>{
-    const [x,z,maxW,maxH,yaw]=layouts[arts.length][i];
-    const h=Math.min(maxH,maxW/ratio),w=h*ratio,d=Math.min(.99,Math.max(w,h)*.222);
+  group.userData.retry=arts.some(art=>art.retry);
+  arts.forEach(({map,edge,bottom,ratio},i)=>{
+    const h=Math.min(4.05,4.2/ratio),w=h*ratio,d=Math.max(w,h)*.245;
     const o=new T.Group();
     const lid=mat({map,bumpMap:paper,bumpScale:.0026,roughness:.61});
     const side=mat({map:edge,bumpMap:paper,bumpScale:.002,roughness:.65});
-    const base=block(w-.04,h-.03,d*.2,.018,mat({color:0x493343}),0,h/2,-d*.40);
-    const front=block(w,h,d*.81,.032,[side,side,side,side,lid,side],0,h/2,d*.097);
+    const title=mat({map:bottom,bumpMap:paper,bumpScale:.002,roughness:.65});
+    const base=block(w-.04,h-.03,d*.17,.018,mat({color:0x493343}),0,0,-d*.415);
+    const front=block(w,h,d*.83,.032,[side,side,title,title,lid,side],0,0,d*.085);
     o.add(base,front);
     const rig=new T.Group();
-    rig.userData={x,z,yaw,halfWidth:w/2,longEdge:Math.max(w,h)};
+    rig.userData={id:games[i].id,w,h,d};
     const shade=shadow(w*1.6,d*2,.95);shade.position.z=.084;
     rig.add(o,shade);group.add(rig);
   });

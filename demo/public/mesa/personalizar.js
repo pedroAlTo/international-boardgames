@@ -50,7 +50,7 @@ export function customize({look,lang,nick,labels,opener,onSave}){
   const d=tag('dialog','closet3d'),top=tag('header',''),columns=tag('div','atelier3d');
   d.setAttribute('aria-labelledby','studioTitle');
   const title=tag('h3','',t[0]);title.id='studioTitle';
-  const close=btn('×','x3d',()=>d.close());close.setAttribute('aria-label',labels[3]);
+  const close=btn('×','x3d',()=>d.close());close.setAttribute('aria-label',labels.close);
   top.append(title,close);
   const preview=new Stage(true),room=tag('div','test3d'),left=tag('div','preview3d');
   preview.attach(room);
@@ -65,15 +65,15 @@ export function customize({look,lang,nick,labels,opener,onSave}){
   };
   function render(){
     clearTimeout(restore);
-    preview.update([figure()],labels[2],true);
+    preview.update([figure()],labels.bye,true);
     if(preview.moving)preview.finish();
     rotate();
-    c.setAttribute('aria-label',[t[21],labels[8+styles.indexOf(draft.style)],figure().sticker?.text].filter(Boolean).join(' · '));
+    c.setAttribute('aria-label',[t[21],labels.styles[styles.indexOf(draft.style)],figure().sticker?.text].filter(Boolean).join(' · '));
   }
   function play(){
     clearTimeout(restore);
-    preview.update([],labels[2],true);
-    preview.update([figure()],labels[2]);
+    preview.update([],labels.bye,true);
+    preview.update([figure()],labels.bye);
     restore=setTimeout(()=>{if(d.open)rotate()},2020);
   }
   c.style.touchAction='pan-y';
@@ -111,7 +111,7 @@ export function customize({look,lang,nick,labels,opener,onSave}){
     [...accessories.children].forEach((b,i)=>{b.firstChild.src=portrait(styles[i],draft.tint)});
   }
   styles.forEach((v,i)=>{
-    const b=btn(labels[8+i],'look3d',()=>{draft.style=v;selection(accessories,v);render()});
+    const b=btn(labels.styles[i],'look3d',()=>{draft.style=v;selection(accessories,v);render()});
     const img=tag('img','');img.alt='';b.prepend(img);b.value=v;accessories.append(b);
   });
   const decals=group(t[4],'patches3d');

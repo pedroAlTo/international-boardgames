@@ -62,4 +62,3 @@ function register(path, body, send) {
 }
 return {editTable,register,tokens};
 }
-

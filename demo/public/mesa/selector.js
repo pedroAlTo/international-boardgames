@@ -1,22 +1,16 @@
-// Selection is a draft until Apply. Only the caller decides how to present it.
+import {coverUrls} from './portadas.js'
 const copy = {
   es: {
-    title: 'Cajas sobre la mesa', label: 'Vista previa',
-    note: 'Elige de una a tres cajas. Tu reserva y el aforo no cambian.',
     search: 'Buscar un juego', empty: 'No hay juegos con ese nombre.',
     remove: 'Quitar', apply: 'Aplicar', cancel: 'Cancelar', selected: 'Cajas elegidas',
     hint: 'Quita una caja para elegir otra.'
   },
   en: {
-    title: 'Boxes on the table', label: 'Preview',
-    note: 'Choose one to three boxes. Your booking and table capacity stay the same.',
     search: 'Search for a game', empty: 'No matching games.',
     remove: 'Remove', apply: 'Apply', cancel: 'Cancel', selected: 'Selected boxes',
     hint: 'Remove a box to choose another.'
   },
   pl: {
-    title: 'Pudełka na stole', label: 'Podgląd',
-    note: 'Wybierz od jednego do trzech pudełek. Rezerwacja i liczba miejsc pozostaną bez zmian.',
     search: 'Szukaj gry', empty: 'Nie znaleziono pasujących gier.',
     remove: 'Usuń', apply: 'Zastosuj', cancel: 'Anuluj', selected: 'Wybrane pudełka',
     hint: 'Usuń pudełko, aby wybrać inne.'
@@ -32,26 +26,28 @@ function thumbnail(game) {
   image.alt = ''
   image.loading = 'lazy'
   image.decoding = 'async'
-  if (game.cover || game.image) image.src = game.cover || game.image
+  const urls = coverUrls(game,160)
+  image.onerror = () => { if (urls.length) image.src = urls.shift(); else image.hidden = true }
+  if (urls.length) image.src = urls.shift()
   return image
 }
 
-export function chooseGames(games, ids, lang, onApply, opener, create=false) {
+export function chooseGames(games, lang, onApply, opener, append=false) {
   if (document.querySelector('.box-picker[open]')) return
   const t = {...(copy[lang] || copy.es)}
-  const append=create==='append',limit=append?1:3;
+  const limit=append?1:3;
   if(append)Object.assign(t,{
     es:{title:'Añadir juego',label:'Misma mesa',note:'La caja anterior se tumbará sobre la pila. Se conservan las plazas y las reservas.',apply:'Añadir juego'},
     en:{title:'Add game',label:'Same table',note:'The previous box will lie flat on the stack. Seats and reservations stay the same.',apply:'Add game'},
     pl:{title:'Dodaj grę',label:'Ten sam stół',note:'Poprzednie pudełko trafi na stos. Liczba miejsc i rezerwacje pozostają bez zmian.',apply:'Dodaj grę'}
   }[lang]);
-  else if(create)Object.assign(t,{
+  else Object.assign(t,{
     es:{title:'Montar mesa',label:'Mesa libre',note:'Elige hasta tres juegos. El primero determina el número de plazas. Podrás apuntarte después.',apply:'Montar mesa'},
     en:{title:'Set up table',label:'Free table',note:'Choose up to three games. The first sets the seat count. You can join afterwards.',apply:'Set up table'},
     pl:{title:'Przygotuj stół',label:'Wolny stół',note:'Wybierz do trzech gier. Pierwsza określa liczbę miejsc. Potem możesz dołączyć.',apply:'Przygotuj stół'}
   }[lang]);
   const catalog = new Map(games.map(game => [game.id, game]))
-  const draft = [...new Set(ids)].filter(id => catalog.has(id)).slice(0, 3)
+  const draft = []
   const dialog = document.createElement('dialog')
   dialog.className = 'box-picker'
   dialog.setAttribute('aria-labelledby', 'box-picker-title')
