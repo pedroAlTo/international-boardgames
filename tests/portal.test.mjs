@@ -220,6 +220,87 @@ test('El dueño propone, solo las plazas de esa mesa votan y el cierre conserva 
   assert.deepEqual(await totals(),[0,0,0]);
 });
 
+const destinations=ids=>ids.map(tableId=>({eventId,tableId}));
+test('La misma propuesta puede abrirse en todas las mesas con permisos, recuentos y cierres independientes',async()=>{
+  const gameIds=['test-1','test-3','test-4'];
+  const proposal={eventId,gameIds};
+  const tableIds=['existing','unowned'];
+  const get=async id=>(await tables('owner')).find(t=>t.id===id);
+  const previous=(await get('existing')).poll.id;
+  const targets=destinations(tableIds);
+  for(const ids of [[],['existing','existing']])await call('poll/start',{...proposal,targets:destinations(ids)},'admin',400);
+  await call('poll/start',{...proposal,targets:destinations(['existing','missing'])},'admin',404);
+  await call('poll/start',{...proposal,targets},'owner',403);
+  assert.equal((await get('existing')).poll.id,previous);
+  assert.equal((await get('unowned')).poll,null);
+  const result=await call('poll/start',{...proposal,targets},'org');
+  assert.deepEqual(result.tableIds,tableIds);
+  const [a,b]=await tables('owner');
+  assert.notEqual(a.poll.id,b.poll.id);
+  assert.deepEqual(a.poll.options,b.poll.options);
+  const member=await call('join',{eventId,tableId:a.id},'guest');
+  const visitor=await call('join',{eventId,tableId:b.id,name:'Visitor'},null);
+  const refA={eventId,tableId:a.id,pollId:a.poll.id};
+  const refB={eventId,tableId:b.id,pollId:b.poll.id};
+  await call('poll/vote',{...refA,...member,gameId:gameIds[0]},'guest');
+  await call('poll/vote',{...refB,...member,gameId:gameIds[1]},'guest',403);
+  await call('poll/vote',{...refB,...visitor,pollId:a.poll.id,gameId:gameIds[1]},null,409);
+  await call('poll/close',refA,'owner');
+  await call('poll/start',{...proposal,targets},'admin',409);
+  await call('poll/vote',{...refB,...visitor,gameId:gameIds[1]},null);
+  const [afterA,afterB]=await tables('owner');
+  assert.equal(afterA.poll.closed,true);
+  assert.equal(afterB.poll.closed,false);
+  assert.deepEqual(afterA.poll.options.map(g=>g.votes),[1,0,0]);
+  assert.deepEqual(afterB.poll.options.map(g=>g.votes),[0,1,0]);
+  await call('poll/close',refB,'admin');
+  await call('leave',member,'guest');
+  await call('leave',visitor,null);
+});
+
+test('Dos mesas con el mismo número en fechas distintas respetan la privacidad de cada evento',async()=>{
+  await db.exec(`
+    INSERT INTO events (id,date,organizer,max_tables,pass_hash,created_at,updated_at)
+      VALUES ('other-night','2099-12-02','Organizer',8,'test-locked',0,0);
+    INSERT INTO event_tables (id,event_id,n,owner_user_id) VALUES ('other-table','other-night',1,'owner');
+  `);
+  const target={eventId:'other-night',tableId:'other-table'};
+  const proposal={eventId,gameIds:['test-1','test-3'],targets:[...destinations(['existing']),target]};
+  await call('poll/start',proposal,'owner',403);
+  assert.equal((await tables('owner'))[0].poll.closed,true);
+  await db.exec("UPDATE events SET pass_hash=NULL WHERE id='other-night'");
+  await call('poll/start',{...proposal,targets:[{eventId,tableId:target.tableId}]},'owner',404);
+  const result=await call('poll/start',proposal,'owner');
+  const state=await call('state',null,'owner');
+  const one=state.events.find(e=>e.id===eventId).tables[0];
+  const two=state.events.find(e=>e.id===target.eventId).tables[0];
+  assert.deepEqual(result.tableIds,[one.id,two.id]);
+  assert.notEqual(one.poll.id,two.poll.id);
+  assert.equal(one.n,two.n);
+  await call('poll/close',{eventId,tableId:one.id,pollId:one.poll.id},'owner');
+  await db.exec("DELETE FROM events WHERE id='other-night'");
+});
+
+test('Montar una mesa con votación reserva las plazas y permite al dueño proponer en varias mesas',async()=>{
+  const proposal={eventId,gameIds:['test-1','test-2']};
+  const create={...proposal,newTable:true,seats:7};
+  const count=(await tables()).length;
+  await call('poll/start',create,null,401);
+  await call('poll/start',{...create,seats:14},'owner',400);
+  await call('poll/start',{...create,gameIds:['test-1','unknown']},'owner',400);
+  assert.equal((await tables()).length,count);
+  const {id:pollId,tableId}=await call('poll/start',create,'owner');
+  const tb=(await tables('owner')).find(t=>t.id===tableId);
+  assert.equal(tb.canEditGames,true);
+  assert.equal(tb.max,7);
+  assert.deepEqual(tb.gameIds,[]);
+  assert.equal(tb.poll.id,pollId);
+  await call('poll/close',{eventId,tableId,pollId},'owner');
+  await call('poll/start',{...proposal,targets:destinations(['existing',tableId])},'owner');
+  assert.equal((await tables('owner')).filter(t=>t.poll&&!t.poll.closed).length,2);
+  await call('table/remove',{eventId,tableId},'owner');
+});
+
 test('Solo Main Admin puede guardar imágenes de lugares y se sirven desde Blobs',async t=>{
   const data = new Map();
   globalThis.__IBG_BLOBS__={

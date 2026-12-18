@@ -38,9 +38,9 @@ export function chooseGames(games, lang, onApply, opener, initial=null, poll=fal
   const t = {...(copy[lang] || copy.es)}
   const editing=Array.isArray(initial)
   if(poll)Object.assign(t,{
-    es:{title:'¿A qué jugamos?',label:'Votación de la mesa',note:'Propón al menos dos juegos. Cada jugador podrá elegir uno y cambiar su voto hasta el cierre.',apply:'Abrir votación'},
-    en:{title:'What shall we play?',label:'Table poll',note:'Propose at least two games. Each player can pick one and change their vote until the poll closes.',apply:'Start poll'},
-    pl:{title:'W co gramy?',label:'Głosowanie przy stole',note:'Zaproponuj co najmniej dwie gry. Każdy gracz może wybrać jedną grę i zmienić głos do końca głosowania.',apply:'Rozpocznij głosowanie'}
+    es:{title:'¿A qué jugamos?',label:'Votación',note:'Elige al menos dos juegos. Cada mesa tendrá su propia votación.',apply:'Abrir votación'},
+    en:{title:'What shall we play?',label:'Poll',note:'Choose at least two games. Each table gets its own poll.',apply:'Start poll'},
+    pl:{title:'W co gramy?',label:'Głosowanie',note:'Wybierz co najmniej dwie gry. Każdy stół głosuje osobno.',apply:'Rozpocznij'}
   }[lang]);
   else if(editing)Object.assign(t,{
     es:{title:'Añadir o quitar juegos',label:'Tu mesa',note:'Pulsa un juego para añadirlo o quitarlo. Se mantienen las plazas y las reservas.'},
@@ -87,6 +87,11 @@ export function chooseGames(games, lang, onApply, opener, initial=null, poll=fal
   const search = $('input')
   const xp = $('.bp-exps')
   const toggleXp = $('.bp-toggle')
+  if(poll){
+    search.before(poll.controls)
+    poll.controls.onchange=updateActions
+    if(poll.createLabel)apply.textContent=poll.createLabel
+  }
   function expansionGames(){
     return expansions ? draft.map(id=>catalog.get(id)).filter(g=>g.exps?.length) : []
   }
@@ -97,7 +102,7 @@ export function chooseGames(games, lang, onApply, opener, initial=null, poll=fal
     const same=editing && draft.length===initial.length && draft.every((id,i)=>initial[i]===id)
     const expandable=expansionGames()
     const changed=expandable.some(g=>JSON.stringify(selected(g))!==JSON.stringify(expansions.initial[g.id]))
-    apply.disabled=poll?draft.length<2:editing?same&&!changed:!draft.length
+    apply.disabled=dialog.hasAttribute('aria-busy') || (poll?draft.length<2||!poll.selection():editing?same&&!changed:!draft.length)
     toggleXp.hidden=!expandable.length
     if(expandable.length){
       const count=expandable.reduce((n,g)=>n+selected(g).length,0)
@@ -217,12 +222,12 @@ export function chooseGames(games, lang, onApply, opener, initial=null, poll=fal
     dialog.setAttribute('aria-busy','true')
     try {
       const expByGame=Object.fromEntries(expansionGames().map(g=>[g.id,selected(g)]))
-      if(await onApply([...draft],expByGame)){dialog.close();return}
+      if(await onApply([...draft],poll?poll.selection():expByGame)){dialog.close();return}
       if(!xp.hidden)toggleXp.click()
       $('#box-picker-note').textContent=t.error
     } finally {
       dialog.removeAttribute('aria-busy')
-      apply.disabled=false
+      updateActions()
     }
   }
   dialog.addEventListener('close', () => {

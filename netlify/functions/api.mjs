@@ -684,6 +684,56 @@ async function latestPolls(user) {
   return polls;
 }
 
+// Una propuesta puede abrir varias votaciones. Los votos y el cierre siempre
+// pertenecen a una única mesa. Si cambió algún destino se cancela todo el envío.
+async function startPoll(b, user, prof, staff, req) {
+  const ids=b.gameIds;
+  if (!Array.isArray(ids) || ids.length<2 || !ids.every(okId) || new Set(ids).size!==ids.length) throw new E("invalid");
+  const create=b.newTable===true;
+  const targets=b.targets===undefined?[{tableId:b.tableId,eventId:b.eventId}]:b.targets;
+  const eventIds=new Set([b.eventId]);
+  const destinations=new Map();
+  if (create) {
+    needProfile(prof);
+    if (!staff && prof.status==="blocked") throw new E("blocked",403);
+    if (b.targets!==undefined || b.tableId!==undefined || !Number.isInteger(b.seats) || b.seats<2 || b.seats>12) throw new E("invalid");
+  } else {
+    if (!Array.isArray(targets) || !targets.length) throw new E("invalid");
+    for (const target of targets) {
+      if (!okId(target?.tableId) || !okId(target.eventId) || destinations.has(target.tableId)) throw new E("invalid");
+      destinations.set(target.tableId,target.eventId);
+      eventIds.add(target.eventId);
+    }
+  }
+  return tx(async x => {
+    const events=await x(`SELECT e.*, EXISTS(SELECT 1 FROM players p WHERE p.event_id=e.id AND p.user_id=$2) AS joined
+      FROM events e WHERE e.id=ANY($1::text[]) AND e.status='approved' ORDER BY e.id FOR UPDATE OF e`,[[...eventIds],user?.id||null]);
+    if (events.length!==eventIds.size) throw new E("notfound",404);
+    const ctx={admin:!!staff,user,keys:evKeys(req),mineEv:new Set(events.filter(e=>e.joined).map(e=>e.id))};
+    if (events.some(e=>!evOpen(e,ctx))) throw new E("locked",403);
+    if (events.some(e=>e.date<todayWaw())) throw new E("past",409);
+    if (create) {
+      const {id}=await placeGame(x,events[0],{owner:prof.nick,min:2,max:b.seats});
+      await x("UPDATE event_tables SET owner_user_id=$2 WHERE id=$1",[id,user.id]);
+      destinations.set(id,b.eventId);
+    }
+    const tableIds=[...destinations.keys()];
+    const tables=await x("SELECT * FROM event_tables WHERE id=ANY($1::text[]) ORDER BY id FOR UPDATE",[tableIds]);
+    if (tables.length!==tableIds.length || tables.some(t=>destinations.get(t.id)!==t.event_id)) throw new E("notfound",404);
+    if (!tables.every(t=>canEditGames(t,user,prof,staff))) throw new E("forbidden",403);
+    const active=await x("SELECT 1 FROM table_polls WHERE table_id=ANY($1::text[]) AND closed_at IS NULL LIMIT 1",[tableIds]);
+    if (active.length) throw new E("stale",409);
+    const options=await x(`SELECT id,name,cover,image FROM games WHERE status='approved' AND id=ANY($1::text[])
+      ORDER BY array_position($1::text[],id)`,[ids]);
+    if (options.length!==ids.length) throw new E("invalid");
+    const pollIds=tableIds.map(()=>uid());
+    await x(`INSERT INTO table_polls (id,table_id,options,created_at)
+      SELECT poll_id,table_id,$3::jsonb,$4 FROM unnest($1::text[],$2::text[]) AS p(poll_id,table_id)`,
+      [pollIds,tableIds,JSON.stringify(options),Date.now()]);
+    return {id:pollIds[0],tableId:tableIds[0],tableIds};
+  });
+}
+
 async function pollAction(path, b, user, prof, staff) {
   if (!okId(b.eventId) || !okId(b.tableId)) throw new E("invalid");
   return tx(async x => {
@@ -693,17 +743,6 @@ async function pollAction(path, b, user, prof, staff) {
     if (table.date < todayWaw()) throw new E("past",409);
     if (path !== "poll/vote" && !canEditGames(table,user,prof,staff)) throw new E("forbidden",403);
     const [poll] = await x("SELECT * FROM table_polls WHERE table_id=$1 AND closed_at IS NULL FOR UPDATE",[table.id]);
-    if (path === "poll/start") {
-      if (poll) throw new E("stale",409);
-      const ids=b.gameIds;
-      if (!Array.isArray(ids) || ids.length<2 || !ids.every(okId) || new Set(ids).size!==ids.length) throw new E("invalid");
-      const options=await x(`SELECT id,name,cover,image FROM games WHERE status='approved' AND id=ANY($1::text[])
-        ORDER BY array_position($1::text[],id)`,[ids]);
-      if (options.length!==ids.length) throw new E("invalid");
-      const id=uid();
-      await x("INSERT INTO table_polls (id,table_id,options,created_at) VALUES ($1,$2,$3::jsonb,$4)",[id,table.id,JSON.stringify(options),Date.now()]);
-      return {id};
-    }
     if (!poll || b.pollId!==poll.id) throw new E("stale",409);
     if (path === "poll/close") {
       const totals=await x(`SELECT v.game_id,count(*)::int AS votes FROM table_votes v JOIN players p ON p.id=v.player_id
@@ -1553,6 +1592,7 @@ export default async (req) => {
       case "poll/vote":
       case "poll/close":
         if (!okId(b.eventId)) throw new E("invalid");
+        if (path==="poll/start") return json(await startPoll(b,user,prof,staff,req));
         await evGuard(req,user,b.eventId,staff);
         return json(await pollAction(path,b,user,prof,staff));
       case "table/create":
