@@ -209,7 +209,9 @@ test('El dueño propone, solo las plazas de esa mesa votan y el cierre conserva 
   await call('poll/start',proposal,'guest',403);
   for(const gameIds of [['test-0'],['test-0','test-0'],['test-0','unknown']])
     await call('poll/start',{...table,gameIds},'owner',400);
+  await call('poll/start',{...proposal,multiple:'false'},'owner',400);
   const {id:pollId}=await call('poll/start',proposal,'owner');
+  assert.equal((await poll()).multiple,false);
   await call('poll/start',proposal,'owner',409);
   const ref={...table,pollId};
   await call('poll/vote',{...ref,gameId:'test-1'},'owner',403);
@@ -226,7 +228,9 @@ test('El dueño propone, solo las plazas de esa mesa votan y el cierre conserva 
   assert.deepEqual(await totals(),[0,1,0]);
   assert.equal((await poll('guest')).mine,'test-1');
   assert.equal((await poll('owner')).mine,null);
-  await call('poll/vote',{...vote,gameId:'test-2'},'guest');
+  await call('poll/vote',{...ref,...member,gameIds:['test-1','test-2'],multiple:true},'guest',400);
+  assert.deepEqual((await poll('guest')).myChoices,['test-1']);
+  await call('poll/vote',{...ref,...member,gameIds:['test-2']},'guest');
   assert.deepEqual(await totals(),[0,0,1]);
   await call('poll/vote',{...vote,gameId:null},'guest');
   assert.deepEqual(await totals(),[0,0,0]);
@@ -251,6 +255,50 @@ test('El dueño propone, solo las plazas de esa mesa votan y el cierre conserva 
   await call('poll/close',ref,'owner',409);
   await call('poll/close',{...ref,pollId:next.id},'owner');
   assert.deepEqual(await totals(),[0,0,0]);
+  assert.equal((await poll()).voters,0);
+});
+
+test('El voto múltiple cuenta una vez cada plaza y cada juego seleccionado, incluso tras el cierre',async()=>{
+  const gameIds=['test-1','test-2','test-3'];
+  const {id:pollId,tableId}=await call('poll/start',{eventId,newTable:true,seats:6,gameIds,multiple:true},'owner');
+  const table={eventId,tableId};
+  const ref={...table,pollId};
+  const poll=async who=>(await tables(who)).find(t=>t.id===tableId).poll;
+  const check=async (voters,totals)=>{
+    const result=await poll();
+    assert.equal(result.voters,voters);
+    assert.deepEqual(result.options.map(g=>g.votes),totals);
+    assert.deepEqual(result.myChoices,[]);
+  };
+  assert.equal((await poll()).multiple,true);
+  const member=await call('join',table,'guest');
+  const visitor=await call('join',{...table,name:'Visitor'},null);
+  const vote=ids=>call('poll/vote',{...ref,...member,gameIds:ids},'guest');
+  const first=gameIds.slice(0,2);
+  await vote(first);
+  await vote(first);
+  await check(1,[1,1,0]);
+  assert.deepEqual((await poll('guest')).myChoices.sort(),first);
+  assert.deepEqual((await poll('owner')).myChoices,[]);
+  for(const ids of [[...first,'unknown'],['test-1','test-1'],null,'test-1'])
+    await call('poll/vote',{...ref,...member,gameIds:ids},'guest',400);
+  await call('poll/vote',{...ref,...member,gameIds:first,gameId:null},'guest',400);
+  await call('poll/vote',{...ref,...visitor,gameIds:first,token:'incorrect'},null,403);
+  await check(1,[1,1,0]);
+  await call('poll/vote',{...ref,...visitor,gameIds:gameIds.slice(1)},null);
+  await check(2,[1,2,1]);
+  await vote(['test-2']);
+  await check(2,[0,2,1]);
+  await vote([]);
+  await check(1,[0,1,1]);
+  await call('leave',visitor,null);
+  await check(0,[0,0,0]);
+  await vote(gameIds);
+  await call('poll/close',ref,'owner');
+  await call('poll/vote',{...ref,...member,gameIds:[]},'guest',409);
+  await call('leave',member,'guest');
+  await check(1,[1,1,1]);
+  await call('table/remove',table,'owner');
 });
 
 const destinations=ids=>ids.map(tableId=>({eventId,tableId}));
@@ -266,10 +314,12 @@ test('La misma propuesta puede abrirse en todas las mesas con permisos, recuento
   await call('poll/start',{...proposal,targets},'owner',403);
   assert.equal((await get('existing')).poll.id,previous);
   assert.equal((await get('unowned')).poll,null);
-  const result=await call('poll/start',{...proposal,targets},'org');
+  const result=await call('poll/start',{...proposal,targets,multiple:true},'org');
   assert.deepEqual(result.tableIds,tableIds);
   const [a,b]=await tables('owner');
   assert.notEqual(a.poll.id,b.poll.id);
+  assert.equal(a.poll.multiple,true);
+  assert.equal(b.poll.multiple,true);
   assert.deepEqual(a.poll.options,b.poll.options);
   const member=await call('join',{eventId,tableId:a.id},'guest');
   const visitor=await call('join',{eventId,tableId:b.id,name:'Visitor'},null);

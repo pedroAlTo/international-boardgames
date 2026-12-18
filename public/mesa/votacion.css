@@ -42,6 +42,9 @@ button.poll-game:hover,.poll-game[aria-pressed=true],.poll-game.winner{backgroun
 .poll-tables{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));max-height:min(120px,16dvh);overflow:auto;padding:2px}
 .poll-tables label,.poll-targets button,.poll-targets select{min-width:39px;min-height:36px;border-radius:10px;background:var(--card2);border:1px solid var(--line2);padding:5px 9px;justify-content:center;cursor:pointer;font:inherit;color:var(--ink)}
 .poll-targets input{width:15px;height:15px;accent-color:var(--btnA,var(--A));cursor:pointer}
+.poll-targets .poll-multiple{flex:1 0 100%;min-height:34px;padding:3px 4px;gap:9px;cursor:pointer;color:var(--ink)}
+.poll-multiple:has(:checked){color:var(--At)}
+.poll-multiple input{width:18px;height:18px;flex-shrink:0}
 .poll-tables label{justify-content:flex-start;gap:9px}
 .poll-tables label span{min-width:0}
 .poll-tables label :is(small,b){display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

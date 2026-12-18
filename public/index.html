@@ -1657,17 +1657,19 @@ function mountPoll(host,m){
   var seat=p&&(p.mine||(p.guest&&TOK[p.id]))?p:null;
   var ref={eventId:e.id,tableId:tb.id,pollId:tb.poll?.id};
   var guestKey=seat&&seat.guest?'ibg_vote_'+ref.pollId+'_'+seat.id:null;
+  var choices=guestKey?lsGet(guestKey,[]):tb.poll?.myChoices||tb.poll?.mine;
   m.renderPoll(host,{
     table:tb,lang:LANG,manager:canManageGames(tb),seat:seat,confirm:askConfirm,
     games:DB.games,initial:tableGames(tb).map(function(g){return g.id;}),
-    choice:guestKey?lsGet(guestKey,null):tb.poll?.mine,
+    choices:Array.isArray(choices)?choices:choices?[choices]:[],
     targets:function(){return pollTargets(e);},
     start:function(ids,selection){return pollProposal(e,ids,selection);},
     close:function(){return act('poll/close',ref);},
-    vote:function(id){
-      return api('poll/vote',Object.assign({},ref,{gameId:id,playerId:seat.id,token:guestKey?TOK[seat.id]:undefined}))
-        .then(function(){if(guestKey)lsSet(guestKey,id);return sync();})
-        .catch(function(err){toast(errMsg(err),{type:'warn'});return sync();});
+    refresh:sync,
+    vote:function(ids){
+      return api('poll/vote',Object.assign({},ref,{gameIds:ids,playerId:seat.id,token:guestKey?TOK[seat.id]:undefined}))
+        .then(function(result){if(guestKey)lsSet(guestKey,result.gameIds);return true;})
+        .catch(function(err){toast(errMsg(err),{type:'warn'});return false;});
     }
   });
 }
