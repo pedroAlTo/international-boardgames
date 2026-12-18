@@ -2,6 +2,7 @@
 // Rutas:
 //   GET  /api/state                 → todo el estado público
 //   POST /api/join | leave | request | review | bring | propose | unlock
+//   POST /api/poll/start | poll/vote | poll/close
 //   POST /api/admin                 → acciones de organizador (cabecera x-admin-pin)
 //   GET  /api/bgg/search?q=…        → búsqueda en BoardGameGeek (variable BGG_TOKEN)
 //   GET  /api/bgg/thing?id=…        → ficha de un juego en BoardGameGeek
@@ -11,6 +12,7 @@ import { getDatabase } from "@netlify/database";
 import { getUser, admin as identityAdmin } from "@netlify/identity";
 import { getStore } from "@netlify/blobs";
 import { canEditGames, gameIdsOf } from "../lib/table-access.mjs";
+import { styles, faces } from "../../public/mesa/opciones.js";
 import { createHash, randomBytes, timingSafeEqual, scryptSync } from "node:crypto";
 
 let DB = null;
@@ -251,10 +253,13 @@ async function state(req, user, prof, adminMode) {
     });
   });
   const byEvent = {};
+  const polls = await latestPolls(user);
   tables.forEach((t) => (byEvent[t.event_id] ||= []).push({
     id: t.id, n: t.n, gameId: t.game_id, owner: t.owner, min: t.min_p, max: t.max_p, cx: t.cx,
     gameIds: gameIdsOf(t), assigned: !!t.owner_user_id,
+    expByGame: Object.fromEntries(gameIdsOf(t).map(id=>[id, selectedExpansionIds(t,id,expBy[id]||[])])),
     canEditGames: canEditGames(t, user, prof, adminMode),
+    poll: polls.get(t.id) || null,
     start: t.start_t, end: t.end_t, rules: t.rules, ownerAv: AV[nrm(t.owner)] || "", rulesAv: AV[nrm(t.rules)] || "", expIds: Array.isArray(t.exp_ids) ? t.exp_ids : null, players: byTable[t.id] || [],
   }));
   const reqByEvent = {};
@@ -480,6 +485,31 @@ function cleanTable(t = {}, ev = {}) {
 }
 // Expansiones elegidas para una mesa: sin lista = todas las disponibles; con lista = solo las disponibles de esa lista.
 const cleanExpIds = (v) => (Array.isArray(v) ? [...new Set(v.filter(okId))].slice(0, 30) : undefined);
+function selectedExpansionIds(table,id,options) {
+  const saved = table?.game_id===id ? table.exp_ids : table?.extra_exp_ids?.[id];
+  return options.filter(x=>x.owned && (!Array.isArray(saved) || saved.includes(x.id))).map(x=>x.id);
+}
+
+// Comprobar las casillas de cada juego independientemente, incluida la lista vacía.
+async function tableExpansions(x,table,ids,body) {
+  const rows=await x("SELECT id,game_id,owned FROM game_expansions WHERE game_id=ANY($1::text[]) ORDER BY sort,name",[ids]);
+  const entries=[];
+  for (const id of ids) {
+    const options=rows.filter(r=>r.game_id===id);
+    const saved=selectedExpansionIds(table,id,options);
+    const before=body.previousExps?.[id];
+    if (Array.isArray(before) && JSON.stringify(saved)!==JSON.stringify(before)) throw new E("stale",409);
+    const chosen=body.expByGame?.[id] ?? saved;
+    if (!Array.isArray(chosen) || new Set(chosen).size!==chosen.length ||
+      !chosen.every(key=>options.some(x=>x.owned && x.id===key))) throw new E("invalid");
+    if (options.length) entries.push([id,chosen]);
+  }
+  const byGame=Object.fromEntries(entries);
+  const primary=byGame[ids[0]];
+  delete byGame[ids[0]];
+  return {primary,extra:JSON.stringify(byGame)};
+}
+
 async function expFor(x, gameId, ids) {
   if (!gameId) return null;
   const own = (await x("SELECT id FROM game_expansions WHERE game_id = $1 AND owned ORDER BY sort, name", [gameId])).map((r) => r.id);
@@ -566,7 +596,9 @@ async function linkHost(x, eventId, organizer) {
 // Mesa para un juego nuevo: reutiliza una mesa vacía (sin juego ni jugadores) o crea otra si no se supera el máximo.
 async function placeGame(x, ev, data) {
   const empty = (await x(`SELECT t.* FROM event_tables t WHERE t.event_id = $1 AND t.game_id IS NULL AND t.owner_user_id IS NULL AND cardinality(t.extra_game_ids)=0
-    AND NOT EXISTS (SELECT 1 FROM players p WHERE p.table_id = t.id) ORDER BY t.n LIMIT 1 FOR UPDATE`, [ev.id]))[0];
+    AND NOT EXISTS (SELECT 1 FROM players p WHERE p.table_id = t.id)
+    AND NOT EXISTS (SELECT 1 FROM table_polls f WHERE f.table_id = t.id AND f.closed_at IS NULL)
+    ORDER BY t.n LIMIT 1 FOR UPDATE`, [ev.id]))[0];
   if (empty) {
     const T = cleanTable(data, ev);
     await x("UPDATE event_tables SET game_id=$2, owner=$3, min_p=$4, max_p=$5, cx=$6, rules=$7, exp_ids=$8::jsonb, owner_user_id=(SELECT id FROM users WHERE nick_key=$9) WHERE id=$1",
@@ -613,18 +645,85 @@ async function manageTable(path, b, user, prof, staff) {
     if (games.length !== ids.length) throw new E("invalid");
     await checkAvailable(x, ev.id, ids, table?.id);
     const first = games.find(g => g.id === ids[0]);
+    const expansions=await tableExpansions(x,table,ids,b);
     if (create) {
-      const {id,n} = await placeGame(x, ev, {gameId:first.id, owner:prof.nick, min:first.min_p || 2, max:first.max_p || 4, cx:first.cx});
-      await x("UPDATE event_tables SET owner_user_id=$2,extra_game_ids=$3::text[] WHERE id=$1", [id,user.id,ids.slice(1)]);
+      const {id,n} = await placeGame(x, ev, {gameId:first.id, owner:prof.nick, min:first.min_p || 2, max:first.max_p || 4, cx:first.cx,expIds:expansions.primary});
+      await x("UPDATE event_tables SET owner_user_id=$2,extra_game_ids=$3::text[],extra_exp_ids=$4::jsonb WHERE id=$1", [id,user.id,ids.slice(1),expansions.extra]);
       return {tableId:id,n};
     }
     // El aforo, las reservas y el propietario pertenecen a la mesa.
     const primary = ids[0] || null;
     await x(`UPDATE event_tables SET game_id=$2,extra_game_ids=$3::text[],
       cx=CASE WHEN game_id IS NOT DISTINCT FROM $2 THEN cx ELSE $4 END,
-      exp_ids=CASE WHEN game_id IS NOT DISTINCT FROM $2 THEN exp_ids ELSE $5::jsonb END WHERE id=$1`,
-      [table.id,primary,ids.slice(1),first?.cx ?? null,await expFor(x,primary,[])]);
+      exp_ids=$5::jsonb,extra_exp_ids=$6::jsonb WHERE id=$1`,
+      [table.id,primary,ids.slice(1),first?.cx ?? null,JSON.stringify(expansions.primary)??null,expansions.extra]);
     return {tableId:table.id,n:table.n};
+  });
+}
+// El estado público incluye el recuento y solo la elección del propio usuario.
+async function latestPolls(user) {
+  const rows = await q(`WITH latest AS (
+    SELECT DISTINCT ON (table_id) * FROM table_polls ORDER BY table_id, created_at DESC, id DESC
+  )
+  SELECT l.id,l.table_id,l.options,l.closed_at,l.result,v.game_id,
+         count(p.id)::int AS votes, bool_or(p.user_id=$1) AS mine
+    FROM latest l LEFT JOIN table_votes v ON v.poll_id=l.id
+    LEFT JOIN players p ON p.id=v.player_id AND p.table_id=l.table_id
+    GROUP BY l.id,l.table_id,l.options,l.closed_at,l.result,v.game_id`, [user?.id || null]);
+  const polls = new Map();
+  for (const r of rows) {
+    if (!polls.has(r.table_id)) polls.set(r.table_id, {
+      id:r.id, closed:r.closed_at!==null, mine:null,
+      options:r.options.map(g=>({...g,votes:Number.isInteger(r.result?.[g.id])?r.result[g.id]:0}))
+    });
+    const poll=polls.get(r.table_id);
+    if (r.mine && r.game_id) poll.mine=r.game_id;
+    const option=poll.options.find(g=>g.id===r.game_id);
+    if (option && !poll.closed) option.votes=r.votes;
+  }
+  return polls;
+}
+
+async function pollAction(path, b, user, prof, staff) {
+  if (!okId(b.eventId) || !okId(b.tableId)) throw new E("invalid");
+  return tx(async x => {
+    const [table] = await x(`SELECT t.*,e.date FROM event_tables t JOIN events e ON e.id=t.event_id
+      WHERE t.id=$1 AND e.id=$2 AND e.status='approved' FOR UPDATE OF t`, [b.tableId,b.eventId]);
+    if (!table) throw new E("notfound",404);
+    if (table.date < todayWaw()) throw new E("past",409);
+    if (path !== "poll/vote" && !canEditGames(table,user,prof,staff)) throw new E("forbidden",403);
+    const [poll] = await x("SELECT * FROM table_polls WHERE table_id=$1 AND closed_at IS NULL FOR UPDATE",[table.id]);
+    if (path === "poll/start") {
+      if (poll) throw new E("stale",409);
+      const ids=b.gameIds;
+      if (!Array.isArray(ids) || ids.length<2 || !ids.every(okId) || new Set(ids).size!==ids.length) throw new E("invalid");
+      const options=await x(`SELECT id,name,cover,image FROM games WHERE status='approved' AND id=ANY($1::text[])
+        ORDER BY array_position($1::text[],id)`,[ids]);
+      if (options.length!==ids.length) throw new E("invalid");
+      const id=uid();
+      await x("INSERT INTO table_polls (id,table_id,options,created_at) VALUES ($1,$2,$3::jsonb,$4)",[id,table.id,JSON.stringify(options),Date.now()]);
+      return {id};
+    }
+    if (!poll || b.pollId!==poll.id) throw new E("stale",409);
+    if (path === "poll/close") {
+      const totals=await x(`SELECT v.game_id,count(*)::int AS votes FROM table_votes v JOIN players p ON p.id=v.player_id
+        WHERE v.poll_id=$1 AND p.table_id=$2 GROUP BY v.game_id`,[poll.id,table.id]);
+      const result=Object.fromEntries(totals.map(t=>[t.game_id,t.votes]));
+      await x("UPDATE table_polls SET closed_at=$2,result=$3::jsonb WHERE id=$1",[poll.id,Date.now(),JSON.stringify(result)]);
+      return {ok:true};
+    }
+    if (!okId(b.playerId)) throw new E("forbidden",403);
+    const [seat]=await x("SELECT id,user_id,token_hash FROM players WHERE table_id=$1 AND id=$2 FOR UPDATE",[table.id,b.playerId]);
+    const allowed=seat && (seat.user_id ? seat.user_id===user?.id : seat.token_hash && seat.token_hash===sha(b.token||""));
+    if (!allowed) throw new E("forbidden",403);
+    if (b.gameId===null) {
+      await x("DELETE FROM table_votes WHERE poll_id=$1 AND player_id=$2",[poll.id,seat.id]);
+    } else {
+      if (!poll.options.some(g=>g.id===b.gameId)) throw new E("invalid");
+      await x(`INSERT INTO table_votes (poll_id,player_id,game_id) VALUES ($1,$2,$3)
+        ON CONFLICT (poll_id,player_id) DO UPDATE SET game_id=EXCLUDED.game_id`,[poll.id,seat.id,b.gameId]);
+    }
+    return {ok:true};
   });
 }
 const ADMIN = {
@@ -690,8 +789,10 @@ const ADMIN = {
         const primary = T.gameId || extra.shift() || null;
         if (primary) await checkAvailable(x,ev.id,[primary],tb.id);
         await x(`UPDATE event_tables SET game_id=$2, owner=$3, min_p=$4, max_p=$5, cx=$6, start_t=$7, end_t=$8, rules=$9, exp_ids=$10::jsonb,
-          owner_user_id=(SELECT id FROM users WHERE nick_key=$11), extra_game_ids=$12::text[] WHERE id=$1`,
-          [tb.id, primary, T.owner, T.min, T.max, T.cx, T.start, T.end, T.rules, await expFor(x, primary, T.expIds), nrm(T.owner), extra]);
+          owner_user_id=(SELECT id FROM users WHERE nick_key=$11), extra_game_ids=$12::text[],
+          extra_exp_ids=extra_exp_ids - coalesce($2::text,'') WHERE id=$1`,
+          [tb.id, primary, T.owner, T.min, T.max, T.cx, T.start, T.end, T.rules, await expFor(x, primary,
+            T.expIds ?? (primary===existing.game_id?existing.exp_ids:existing.extra_exp_ids[primary])), nrm(T.owner), extra]);
         return { id: tb.id };
       }
       if (T.gameId) await checkAvailable(x,ev.id,[T.gameId,...(Array.isArray(tb.gameIds)?tb.gameIds.filter(okId):[])]);
@@ -754,7 +855,7 @@ const ADMIN = {
         if (!t) throw new E("notfound", 404);
         tid = t.id; n = t.n;
         await x(`UPDATE event_tables SET game_id=$2, owner=$3, min_p=$4, max_p=$5, cx=$6, rules=$7, exp_ids=$8::jsonb,
-          owner_user_id=(SELECT id FROM users WHERE nick_key=$9),extra_game_ids=array_remove(extra_game_ids,$2) WHERE id=$1`,
+          owner_user_id=(SELECT id FROM users WHERE nick_key=$9),extra_game_ids=array_remove(extra_game_ids,$2),extra_exp_ids=extra_exp_ids - $2::text WHERE id=$1`,
           [t.id, g.id, g.owner || t.owner, Math.min(g.min_p || t.min_p, 12), Math.min(g.max_p || t.max_p, 12), g.cx, g.owner || t.rules,
             await expFor(x, g.id, Array.isArray(r.exp_ids) ? r.exp_ids : undefined), nrm(g.owner || t.owner)]);
       }
@@ -1173,11 +1274,12 @@ const ME = {
   async meeple(b,user,prof) {
     needProfile(prof);
     const m=b.meeple;
-    if (!m || !["galera","gafas","corona","aventura","fiesta","cosmos","bruja","libre"].includes(m.style)
+    if (!m || !styles.includes(m.style) || (m.face!==undefined && !faces.includes(m.face))
       || !["none","etiqueta","escudo","comic","neon","corazon"].includes(m.badge)
       || !["name","initials"].includes(m.mode) || typeof m.tint!=="string" || !/^#[0-9a-f]{6}$/i.test(m.tint)) throw new E("invalid");
     const label=(v,n)=>Array.from(String(v || "").normalize("NFC").replace(/[\x00-\x1f]/g,"").trim()).slice(0,n).join("");
     const look={style:m.style,tint:m.tint,badge:m.badge,mode:m.mode,name:label(m.name,12),initials:label(m.initials,3)};
+    if (m.face!==undefined) look.face=m.face;
     await q("UPDATE users SET meeple=$2::jsonb, updated_at=$3 WHERE id=$1",[user.id, JSON.stringify(look),Date.now()]);
     return {ok:true};
   },
@@ -1447,6 +1549,12 @@ export default async (req) => {
     if (!b || typeof b !== "object") return json({ error: "json" }, 400);
     if (["join", "request", "review", "bring", "me/bring", "me/result", "rate-night"].includes(path) && b.eventId) await evGuard(req, user, b.eventId, staff);
     switch (path) {
+      case "poll/start":
+      case "poll/vote":
+      case "poll/close":
+        if (!okId(b.eventId)) throw new E("invalid");
+        await evGuard(req,user,b.eventId,staff);
+        return json(await pollAction(path,b,user,prof,staff));
       case "table/create":
       case "table/games":
       case "table/remove": {

@@ -1,5 +1,7 @@
 import {Stage,portrait} from './escena.js';
 import {styles,colors} from './modelos.js';
+import {faces,restingFace} from './opciones.js';
+import {expression} from './texturas.js';
 import {stickerCanvas} from './pegatinas.js';
 
 const palette=[colors[0],colors[2],colors[1],colors[7],colors[3],colors[5],'#5256dd',colors[6],colors[4],'#fae2ba','#354155'];
@@ -22,7 +24,7 @@ export function readLook(account){
     data=JSON.parse(localStorage.getItem(storageKey(account)))||{};
   }catch{}
   if(styles.includes(data.style))style=data.style;
-  return {style,tint:hex(data.tint)?data.tint:colors[styles.indexOf(style)],
+  return {style,face:restingFace(style,data.face),tint:hex(data.tint)?data.tint:colors[styles.indexOf(style)%colors.length],
     badge:badges.includes(data.badge)?data.badge:'none',mode:data.mode==='name'?'name':'initials',
     name:clean(data.name,12),initials:clean(data.initials,3)};
 }
@@ -32,7 +34,7 @@ function automatic(mode,nick){
 }
 export function outfitData(look,nick){
   const text=look[look.mode]||automatic(look.mode,nick);
-  return {style:look.style,tint:look.tint,sticker:look.badge!=='none'&&text?{shape:look.badge,text}:null};
+  return {style:look.style,face:restingFace(look.style,look.face),tint:look.tint,sticker:look.badge!=='none'&&text?{shape:look.badge,text}:null};
 }
 function tag(t,cls,text){
   const item=document.createElement(t);item.className=cls;if(text)item.textContent=text;return item;
@@ -45,7 +47,7 @@ function selection(node,value){
 }
 export function customize({look,lang,nick,labels,opener,onSave,saveProfile}){
   if(document.querySelector('.closet3d[open]'))return;
-  const draft={...look},t=copy[lang]||copy.es;
+  const draft={...look,face:restingFace(look.style,look.face)},t=copy[lang]||copy.es;
   const name=nick||t[18];
   const d=tag('dialog','closet3d'),top=tag('header',''),columns=tag('div','atelier3d');
   d.setAttribute('aria-labelledby','studioTitle');
@@ -68,7 +70,7 @@ export function customize({look,lang,nick,labels,opener,onSave,saveProfile}){
     preview.update([figure()],labels.bye,true);
     if(preview.moving)preview.finish();
     rotate();
-    c.setAttribute('aria-label',[t[21],labels.styles[styles.indexOf(draft.style)],figure().sticker?.text].filter(Boolean).join(' · '));
+    c.setAttribute('aria-label',[t[21],labels.faces[faces.indexOf(draft.face)],labels.styles[styles.indexOf(draft.style)],figure().sticker?.text].filter(Boolean).join(' · '));
   }
   function play(){
     clearTimeout(restore);
@@ -106,13 +108,36 @@ export function customize({look,lang,nick,labels,opener,onSave,saveProfile}){
   }
   const custom=tag('label','custom3d');custom.title=t[2];custom.append(picker);swatches.append(custom);
   picker.oninput=()=>color(picker.value);
+  const expressions=group(labels.face,'faces3d');
+  faces.forEach((v,i)=>{
+    const b=btn('','face3d',()=>{
+      draft.face=v;angle=0;selection(expressions,v);render();
+      clearTimeout(debounce);debounce=setTimeout(portraits,120);
+    });
+    const img=tag('img','');img.alt='';img.src=expression(v).map.image.toDataURL();
+    b.value=v;b.title=labels.faces[i];b.setAttribute('aria-label',b.title);
+    b.append(img);expressions.append(b);
+  });
+  selection(expressions,draft.face);
   const accessories=group(t[3],'looks3d');
+  const groups=tag('span','modes3d');
+  accessories.previousElementSibling.className='accessory-heading';
+  accessories.previousElementSibling.append(groups);
   function portraits(){
-    [...accessories.children].forEach((b,i)=>{b.firstChild.src=portrait(styles[i],draft.tint)});
+    for(const b of accessories.children)b.firstChild.src=portrait(b.value,draft.tint,null,draft.face);
   }
-  styles.forEach((v,i)=>{
-    const b=btn(labels.styles[i],'look3d',()=>{draft.style=v;selection(accessories,v);render()});
-    const img=tag('img','');img.alt='';b.prepend(img);b.value=v;accessories.append(b);
+  function showGroup(index){
+    selection(groups,String(index));
+    accessories.replaceChildren();
+    styles.slice(index*8,index*8+8).forEach((v,i)=>{
+      const b=btn(labels.styles[index*8+i],'look3d',()=>{draft.style=v;angle=-.12;selection(accessories,v);render()});
+      const img=tag('img','');img.alt='';b.prepend(img);b.value=v;accessories.append(b);
+    });
+    selection(accessories,draft.style);
+    portraits();
+  }
+  labels.groups.forEach((label,i)=>{
+    const b=btn(label,'',()=>showGroup(i));b.value=String(i);groups.append(b);
   });
   const decals=group(t[4],'patches3d');
   const controls=tag('div','lettering3d'),modes=tag('div','modes3d'),input=tag('input','in');
@@ -169,7 +194,7 @@ export function customize({look,lang,nick,labels,opener,onSave,saveProfile}){
     clearTimeout(restore);clearTimeout(debounce);preview.close();d.remove();
     if(opener.isConnected)opener.focus({preventScroll:true});
   };
-  selection(swatches,draft.tint);selection(accessories,draft.style);
+  selection(swatches,draft.tint);
   custom.classList.toggle('customized',!palette.includes(draft.tint));
-  lettering();d.showModal();render();portraits();
+  lettering();d.showModal();render();showGroup(styles.indexOf(draft.style)>=8?1:0);
 }

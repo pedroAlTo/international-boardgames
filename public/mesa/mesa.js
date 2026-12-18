@@ -1,11 +1,18 @@
 import {Stage,portrait} from './escena.js';
 import {readLook,outfitData,customize} from './personalizar.js';
 import {styles} from './modelos.js';
+import {tableBoxes} from './portadas.js';
 
 const strings={
-  es:{bye:'¡Adiós!',hi:'¡Hola!',close:'Cerrar',error:'Usa un navegador con WebGL 2 para ver los meeples.',styles:['Chistera','Gafas','Corona','Aventura','Fiesta','Ciencia ficción','Halloween','Clásico']},
-  en:{bye:'Bye!',hi:'Hi!',close:'Close',error:'Use a browser with WebGL 2 to see the meeples.',styles:['Top hat','Glasses','Crown','Adventure','Party','Sci-fi','Halloween','Classic']},
-  pl:{bye:'Pa!',hi:'Cześć!',close:'Zamknij',error:'Aby zobaczyć pionki, użyj przeglądarki z WebGL 2.',styles:['Cylinder','Okulary','Korona','Przygoda','Impreza','Sci-fi','Halloween','Klasyczny']}
+  es:{bye:'¡Adiós!',hi:'¡Hola!',close:'Cerrar',error:'Usa un navegador con WebGL 2 para ver los meeples.',
+    styles:['Chistera','Gafas','Corona','Aventura','Fiesta','Ciencia ficción','Halloween','Sin accesorio','Fedora','Látigo','Bláster','Respirador','Calavera','Hockey','Bufanda','Casco solar'],
+    face:'Cara',faces:['Sonrisa','Carcajada','Guiño','Orgullo','Seriedad','Sorpresa','Bigote','Estrellas'],groups:['Clásicos','Temáticos']},
+  en:{bye:'Bye!',hi:'Hi!',close:'Close',error:'Use a browser with WebGL 2 to see the meeples.',
+    styles:['Top hat','Glasses','Crown','Adventure','Party','Sci-fi','Halloween','No accessory','Fedora','Whip','Blaster','Respirator','Skull','Hockey','Scarf','Solar helm'],
+    face:'Face',faces:['Smile','Laugh','Wink','Proud','Serious','Surprised','Moustache','Stars'],groups:['Classic','Themed']},
+  pl:{bye:'Pa!',hi:'Cześć!',close:'Zamknij',error:'Aby zobaczyć pionki, użyj przeglądarki z WebGL 2.',
+    styles:['Cylinder','Okulary','Korona','Przygoda','Impreza','Sci-fi','Halloween','Bez dodatku','Fedora','Bicz','Blaster','Respirator','Czaszka','Hokej','Szalik','Hełm słoneczny'],
+    face:'Twarz',faces:['Uśmiech','Śmiech','Mrugnięcie','Duma','Powaga','Zdziwienie','Wąsy','Gwiazdki'],groups:['Klasyczne','Tematyczne']}
 };
 const stages=new Map(),seen=new Map(),pages=new Map();
 const spines=5;
@@ -43,7 +50,7 @@ function present(row,animate=false){
   const {n,players,scene,view,roster,games}=row;
   const figures=players.map((p,i)=>{
     const look=p.mine?current:p.meeple;
-    return {...p,...(look?outfitData(look,p.name):{style:styles[(i+(n===1?0:4))%styles.length]})};
+    return {...p,...(look?outfitData(look,p.name):{style:styles[(i+(n===1?0:4))%8]})};
   });
   const lineup=figures.filter(p=>!p.guest);
   for(const guest of figures.filter(p=>p.guest))lineup.splice(Math.ceil(lineup.length/2),0,guest);
@@ -63,8 +70,8 @@ function present(row,animate=false){
   });
 }
 export function profilePicture(nick){
-  const {style,tint,sticker}=outfitData(current,nick);
-  return portrait(style,tint,sticker);
+  const {style,tint,sticker,face}=outfitData(current,nick);
+  return portrait(style,tint,sticker,face);
 }
 export function editMeeple(opener,lang,nick,saveProfile,onSave){
   customize({look:current,lang,nick,saveProfile,labels:strings[lang]||strings.es,opener,onSave:draft=>{
@@ -75,6 +82,7 @@ export function editMeeple(opener,lang,nick,saveProfile,onSave){
 }
 function mount(row){
   const {id,el:host}=row;
+  row.games=tableBoxes(row.games,row.expByGame);
   const view=row.view=el('div','view3d');
   const roster=row.roster=el('div','foot3d names3d');
   const nav=row.nav=el('div','spine-nav');

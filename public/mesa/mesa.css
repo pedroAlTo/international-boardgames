@@ -68,6 +68,14 @@
 .palette3d [aria-pressed=true],.custom3d.customized,.custom3d:focus-within{outline:2px solid var(--ink);outline-offset:1.5px}
 .palette3d [aria-pressed=true]:after{content:'✓';color:#fff;text-shadow:0 1px 4px #10071e;font:bold 17px/1 var(--body)}
 .looks3d{grid-template-columns:repeat(4,minmax(0,1fr))}
+.accessory-heading{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.accessory-heading button{font-family:var(--body);font-weight:600}
+.faces3d{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;justify-items:center}
+.face3d{width:min(100%,42px);position:relative;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 38% 30%,#ffedb9,#ffc066 72%,#cc6841);box-shadow:inset 0 -3px 4px #a94c263f,inset 0 2px 3px #fff6}
+.face3d img{display:block;width:100%;height:100%;pointer-events:none}
+.face3d[value=moustache]:after{content:"";position:absolute;inset:54% 21% 30%;background:#28141d;clip-path:polygon(0 10%,18% 44%,39% 0,50% 20%,61% 0,82% 44%,100% 10%,89% 89%,68% 100%,50% 64%,32% 100%,11% 89%)}
+.face3d:hover{outline:2px solid var(--Ab);outline-offset:1px}
+.face3d[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
 .look3d,.patch3d{min-width:0;display:grid;grid-template-rows:1fr auto;justify-items:center;align-items:center;font:600 13px var(--body);background:var(--card2);border-radius:12px;border:2px solid transparent;padding:2px 2px 7px}
 .look3d img{display:block;width:min(95%,72px);aspect-ratio:1}
 .look3d:hover,.patch3d:hover{border-color:var(--Ab)}

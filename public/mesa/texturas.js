@@ -85,6 +85,17 @@ function cafe(){
 }
 export const room=cafe();
 const faces=new Map();
+// El visor reproduce los ojos de la expresión actual, también durante el salto.
+export function visorEyes(mood){
+  const key='visor-'+mood;
+  if(faces.has(key))return faces.get(key);
+  const c=surface(384,384);
+  c.drawImage(expression(mood).map.image,0,0,384,216,0,0,384,216);
+  c.globalCompositeOperation='source-in';
+  c.fillStyle='#8cffff';c.fillRect(0,0,384,216);
+  const m=new T.MeshBasicMaterial({map:texture(c),transparent:true,depthWrite:false});
+  faces.set(key,m);return m;
+}
 export function expression(mood){
   if(faces.has(mood))return faces.get(mood);
   const c=surface(384,384),ink='#28141d';
@@ -110,6 +121,15 @@ export function expression(mood){
       dot(px,py,.055,.061);
       dot(px-.014,py-.018,.016,.018,'#fff9e8');
       c.restore();
+    }else if(mood==='stars'){
+      c.beginPath();
+      for(let i=0;i<10;i++){
+        const a=i*Math.PI/5,r=i%2?.054:.112;
+        c.lineTo(x+Math.sin(a)*r,y-Math.cos(a)*r);
+      }
+      c.closePath();c.strokeStyle=ink;c.lineWidth=.028;c.stroke();
+      c.fillStyle='#ffdb59';c.fill();
+      dot(x-.008,y-.02,.018,.018,'#fffce6');
     }else if(mood==='laugh'||mood==='joy'){
       line(x-.068,y+.026,x,y-.086,x+.068,y+.026,.041);
     }else if(mood==='proud'||mood==='impact'){
@@ -138,7 +158,7 @@ export function expression(mood){
   else if(mood==='oh') dot(0,.154,.068,.091);
   else if(mood==='serious')line(-.072,.141,0,.118,.074,.136);
   else if(mood==='impact')line(-.046,.134,0,.15,.046,.134);
-  else if(['joy','laugh','bye'].includes(mood)){
+  else if(['joy','laugh','bye','stars'].includes(mood)){
     c.beginPath();c.moveTo(-.145,.077);c.quadraticCurveTo(0,.132,.146,.069);
     c.bezierCurveTo(.12,.292,-.1,.318,-.145,.077);
     c.fillStyle=ink;c.fill();c.save();c.clip();dot(.032,.246,.117,.077,'#ef7476');c.restore();

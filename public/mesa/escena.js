@@ -26,11 +26,11 @@ function paint(scene,cam,canvas,w,h){
   ctx.clearRect(0,0,w,h);ctx.drawImage(r.domElement,0,0);
 }
 const portraits=new Map();
-export function portrait(style,tint,sticker){
+export function portrait(style,tint,sticker,face){
   const key=sticker?'profile':style;
-  const look=JSON.stringify([style,tint,sticker]);
+  const look=JSON.stringify([style,tint,sticker,face]);
   if(portraits.get(key)?.look!==look){
-    const s=environment(false),cam=camera(),c=document.createElement('canvas'),p=figure(style,tint,sticker);
+    const s=environment(false),cam=camera(),c=document.createElement('canvas'),p=figure(style,tint,sticker,face);
     cam.aspect=1;cam.position.set(1.72,2.77,13.4);cam.lookAt(0,1.46,0);cam.updateProjectionMatrix();
     s.children.forEach(o=>o.castShadow=false);
     s.add(p.obj);paint(s,cam,c,156,156);portraits.set(key,{look,url:c.toDataURL()});
@@ -200,7 +200,7 @@ export class Stage{
     this.host.dataset.loaded='1';
   }
   add(data){
-    const p={...data,...figure(data.style,data.tint,data.sticker)};
+    const p={...data,...figure(data.style,data.tint,data.sticker,data.face)};
     this.scene.add(p.obj,p.shade);return p;
   }
   remove(p){
@@ -273,7 +273,7 @@ export class Stage{
     this.finishBoxes?.();this.finish?.();this.resetGreeting();
     const first=this.peopleKey===undefined,old=this.people;
     this.peopleKey=key;
-    const next=list.map(d=>old.find(p=>p.id===d.id&&p.style===d.style&&p.tint===d.tint&&
+    const next=list.map(d=>old.find(p=>p.id===d.id&&p.style===d.style&&p.tint===d.tint&&p.face===d.face&&
       p.sticker?.shape===d.sticker?.shape&&p.sticker?.text===d.sticker?.text)||this.add(d));
     const gone=old.filter(p=>!next.includes(p));
     gone.forEach(p=>{if(next.some(n=>n.id===p.id)){p.obj.visible=false;p.shade.visible=false}});

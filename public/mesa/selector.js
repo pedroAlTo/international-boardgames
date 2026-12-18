@@ -21,7 +21,7 @@ function fold(text) {
   return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ł', 'l')
 }
 
-function thumbnail(game) {
+export function thumbnail(game) {
   const image = new Image()
   image.alt = ''
   image.loading = 'lazy'
@@ -29,14 +29,20 @@ function thumbnail(game) {
   const urls = coverUrls(game,160)
   image.onerror = () => { if (urls.length) image.src = urls.shift(); else image.hidden = true }
   if (urls.length) image.src = urls.shift()
+  else image.hidden = true
   return image
 }
 
-export function chooseGames(games, lang, onApply, opener, initial=null) {
+export function chooseGames(games, lang, onApply, opener, initial=null, poll=false, expansions=null) {
   if (document.querySelector('.box-picker[open]')) return
   const t = {...(copy[lang] || copy.es)}
   const editing=Array.isArray(initial)
-  if(editing)Object.assign(t,{
+  if(poll)Object.assign(t,{
+    es:{title:'¿A qué jugamos?',label:'Votación de la mesa',note:'Propón al menos dos juegos. Cada jugador podrá elegir uno y cambiar su voto hasta el cierre.',apply:'Abrir votación'},
+    en:{title:'What shall we play?',label:'Table poll',note:'Propose at least two games. Each player can pick one and change their vote until the poll closes.',apply:'Start poll'},
+    pl:{title:'W co gramy?',label:'Głosowanie przy stole',note:'Zaproponuj co najmniej dwie gry. Każdy gracz może wybrać jedną grę i zmienić głos do końca głosowania.',apply:'Rozpocznij głosowanie'}
+  }[lang]);
+  else if(editing)Object.assign(t,{
     es:{title:'Añadir o quitar juegos',label:'Tu mesa',note:'Pulsa un juego para añadirlo o quitarlo. Se mantienen las plazas y las reservas.'},
     en:{title:'Add or remove games',label:'Your table',note:'Select a game to add or remove it. Seats and bookings stay the same.'},
     pl:{title:'Dodaj lub usuń gry',label:'Twój stół',note:'Kliknij grę, aby ją dodać lub usunąć. Liczba miejsc i rezerwacje pozostaną bez zmian.'}
@@ -48,6 +54,7 @@ export function chooseGames(games, lang, onApply, opener, initial=null) {
   }[lang]);
   const catalog = new Map(games.map(game => [game.id, game]))
   const draft = [...(initial||[])]
+  const selections = new Map(Object.entries(expansions?.initial||{}))
   const dialog = document.createElement('dialog')
   dialog.className = 'box-picker'
   dialog.setAttribute('aria-labelledby', 'box-picker-title')
@@ -63,8 +70,10 @@ export function chooseGames(games, lang, onApply, opener, initial=null) {
       <input type="search" class="in" placeholder="${t.search}" aria-label="${t.search}">
     </div>
     <div class="bp-games slim"></div>
+    <div class="bp-exps slim" hidden></div>
     <div class="bp-footer">
       <div class="bp-choices" role="group" aria-label="${t.selected}"></div>
+      <button type="button" class="btn btn-g btn-sm bp-toggle" hidden></button>
       <div class="bp-actions">
         <span class="bp-total" role="status" aria-atomic="true"></span>
         <button type="button" class="btn btn-g bp-cancel">${t.cancel}</button>
@@ -76,6 +85,57 @@ export function chooseGames(games, lang, onApply, opener, initial=null) {
   const choices = $('.bp-choices')
   const apply = $('.bp-apply')
   const search = $('input')
+  const xp = $('.bp-exps')
+  const toggleXp = $('.bp-toggle')
+  function expansionGames(){
+    return expansions ? draft.map(id=>catalog.get(id)).filter(g=>g.exps?.length) : []
+  }
+  function selected(game){
+    return selections.get(game.id) ?? game.exps.filter(x=>x.owned).map(x=>x.id)
+  }
+  function updateActions(){
+    const same=editing && draft.length===initial.length && draft.every((id,i)=>initial[i]===id)
+    const expandable=expansionGames()
+    const changed=expandable.some(g=>JSON.stringify(selected(g))!==JSON.stringify(expansions.initial[g.id]))
+    apply.disabled=poll?draft.length<2:editing?same&&!changed:!draft.length
+    toggleXp.hidden=!expandable.length
+    if(expandable.length){
+      const count=expandable.reduce((n,g)=>n+selected(g).length,0)
+      toggleXp.textContent=xp.hidden?expansions.title+' · '+count+' ›':({es:'‹ Volver a juegos',en:'‹ Back to games',pl:'‹ Wróć do gier'})[lang]
+    }
+  }
+  toggleXp.onclick=()=>{
+    xp.hidden=!xp.hidden
+    dialog.classList.toggle('show-expansions',!xp.hidden)
+    $('#box-picker-title').textContent=xp.hidden?t.title:expansions.title
+    if(!xp.hidden){
+      xp.replaceChildren()
+      for(const game of expansionGames()){
+        const group=document.createElement('section')
+        group.innerHTML=expansions.render(game,selected(game))
+        const heading=document.createElement('h3')
+        heading.textContent=game.name
+        group.prepend(heading)
+        const box=group.querySelector('.xpick')
+        const button=box.querySelector('.xpick-h')
+        button.onclick=()=>{
+          const content=button.nextElementSibling
+          content.hidden=!content.hidden
+          button.setAttribute('aria-expanded',String(!content.hidden))
+          button.classList.toggle('on',!content.hidden)
+        }
+        button.click()
+        box.onchange=()=>{
+          expansions.count(box)
+          selections.set(game.id,expansions.read(box))
+          updateActions()
+        }
+        xp.append(group)
+      }
+      xp.scrollTop=0
+    }
+    updateActions()
+  }
   const empty = document.createElement('p')
   empty.textContent = t.empty
   empty.hidden = true
@@ -104,8 +164,8 @@ export function chooseGames(games, lang, onApply, opener, initial=null) {
   }
 
   function update() {
-    apply.disabled = editing ? draft.length===initial.length&&draft.every((id,i)=>initial[i]===id) : !draft.length
-    $('#box-picker-note').textContent=editing&&!draft.length?t.clear:t.note
+    updateActions()
+    $('#box-picker-note').textContent=!poll&&editing&&!draft.length?t.clear:t.note
     $('.bp-total').textContent = t.selected+' · '+draft.length
     for (const { id, item, mark } of entries) {
       const rank = draft.indexOf(id)
@@ -156,7 +216,9 @@ export function chooseGames(games, lang, onApply, opener, initial=null) {
     apply.disabled=true
     dialog.setAttribute('aria-busy','true')
     try {
-      if(await onApply([...draft])){dialog.close();return}
+      const expByGame=Object.fromEntries(expansionGames().map(g=>[g.id,selected(g)]))
+      if(await onApply([...draft],expByGame)){dialog.close();return}
+      if(!xp.hidden)toggleXp.click()
       $('#box-picker-note').textContent=t.error
     } finally {
       dialog.removeAttribute('aria-busy')

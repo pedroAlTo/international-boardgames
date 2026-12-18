@@ -1,12 +1,12 @@
 import * as T from './three.module.js';
-import {beech,walnut,room,expression,paper,shadow} from './texturas.js';
-import {outfit} from './vestuario.js';
+import {beech,walnut,room,expression,visorEyes,paper,shadow} from './texturas.js';
+import {outfit,whiskers} from './vestuario.js';
+import {styles,restingFace} from './opciones.js';
 import {stickerCanvas} from './pegatinas.js';
 import {coverImage} from './portadas.js';
 
-export const styles=['galera','gafas','corona','aventura','fiesta','cosmos','bruja','libre'];
+export {styles};
 export const colors=['#ef4e42','#ffc335','#ff9424','#27baa7','#ff6391','#4cacff','#bf7ef2','#94c53d'];
-const moods=['moustache','smile','proud','wink','laugh','serious','wink','joy'];
 const mesh=(g,m)=>new T.Mesh(g,m);
 const mat=params=>new T.MeshStandardMaterial(params);
 const wardrobe=new Map();
@@ -81,16 +81,20 @@ function carving(arm=false){
   return g;
 }
 const slab=carving(),armShape=carving(true);
-export function figure(style,tint,sticker){
-  const i=Math.max(0,styles.indexOf(style));
+export function figure(style,tint,sticker,faceId){
+  const i=Math.max(0,styles.indexOf(style))%colors.length;
+  const resting=restingFace(style,faceId);
   if(!wardrobe.has(style)){
     const o=new T.Group();
     o.add(mesh(slab,mat({map:beech,color:colors[i],bumpMap:beech,bumpScale:.005,roughness:.36})),outfit(style));
     o.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});
     wardrobe.set(style,o);
   }
-  const obj=wardrobe.get(style).clone(),face=mesh(faceGeo,expression(moods[i]));
-  face.position.set(0,1.755,.343);obj.add(face);
+  const visor=style==='solar',printFace=visor?visorEyes:expression;
+  const obj=wardrobe.get(style).clone(),face=mesh(faceGeo,printFace(resting));
+  face.position.set(0,1.755,visor?.593:.343);obj.add(face);
+  if(visor)face.scale.set(1.15,.62,1);
+  if(!visor&&resting==='moustache')obj.add(whiskers());
   if(tint){
     obj.children[0].material=obj.children[0].material.clone();
     obj.children[0].material.color.set(tint);
@@ -108,7 +112,7 @@ export function figure(style,tint,sticker){
   }
   const joints=obj.children[0].morphTargetInfluences;
   return {obj,shade,color:tint||colors[i],
-    mood(m){face.material=expression(m||moods[i])},
+    mood(m){face.material=printFace(m||resting)},
     release(){
       shade.geometry.dispose();shade.material.dispose();
       if(tint)obj.children[0].material.dispose();

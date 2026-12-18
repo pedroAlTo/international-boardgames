@@ -1165,6 +1165,7 @@ td .xtog{margin-left:8px;padding:2px 8px 2px 3px}
 </style>
 <link rel="stylesheet" href="/mesa/selector.css">
 <link rel="stylesheet" href="/mesa/mesa.css">
+<link rel="stylesheet" href="/mesa/votacion.css">
 <link rel="stylesheet" href="/place-media.css">
 </head>
 <body data-theme="classic">
@@ -1442,7 +1443,7 @@ function cxColor(c){var L=MODE==='light';return c==null?(L?'#655e80':'#9a95ad'):
 function cxLabel(c){return c==null?'—':String(Math.round(c*100)/100);}
 function pLabel(g){return g.teams?t('teams'):g.min==null?'—':(g.min===4&&g.max>=12)?t('anyPlayers'):g.min+'–'+(g.max||g.min);}
 function evGameIds(e){return e.tables.flatMap(function(tb){return tb.gameIds||[tb.gameId];}).filter(Boolean);}
-function usedT(tb){return !!(tb.gameId||tb.players.length||tb.assigned);}
+function usedT(tb){return !!(tb.gameId||tb.players.length||tb.assigned||tb.poll);}
 function canManageGames(tb){return !!(DB.me&&DB.me.id&&tb&&tb.canEditGames===true);}
 function shownTables(e){return e.tables.filter(usedT);}
 /* Una única fila "Mesa libre" mientras queden mesas dentro del máximo del evento */
@@ -1629,6 +1630,26 @@ function statusHtml(){return OFFLINE?'<div class="glass statusbox reveal"><div c
 '<h2 class="t-lg">'+t('offline')+'</h2><p class="t-sm t-mut" style="margin:8px 0 18px">'+t('offlineS')+'</p><button class="btn btn-p" data-act="retry">'+ic('refresh','s')+t('retry')+'</button></div>'
 :'<div class="glass statusbox reveal"><p class="t-sm t-mut row" style="justify-content:center">'+ic('refresh','s')+t('loading')+'</p></div>';}
 var preview3d=import('./mesa/mesa.js'), previewStamp=0;
+var voting=import('./mesa/votacion.js');
+function mountPoll(host,m){
+  var e=EV(host.dataset.event),tb=findTb(e,host.dataset.pollTable),mine=mineIn(e);
+  var p=mine&&mine.tb.id===tb.id?mine.p:null;
+  var seat=p&&(p.mine||(p.guest&&TOK[p.id]))?p:null;
+  var ref={eventId:e.id,tableId:tb.id,pollId:tb.poll?.id};
+  var guestKey=seat&&seat.guest?'ibg_vote_'+ref.pollId+'_'+seat.id:null;
+  m.renderPoll(host,{
+    table:tb,lang:LANG,manager:canManageGames(tb),seat:seat,confirm:askConfirm,
+    games:DB.games,initial:tableGames(tb).map(function(g){return g.id;}),
+    choice:guestKey?lsGet(guestKey,null):tb.poll?.mine,
+    start:function(ids){return act('poll/start',Object.assign({},ref,{gameIds:ids}));},
+    close:function(){return act('poll/close',ref);},
+    vote:function(id){
+      return api('poll/vote',Object.assign({},ref,{gameId:id,playerId:seat.id,token:guestKey?TOK[seat.id]:undefined}))
+        .then(function(){if(guestKey)lsSet(guestKey,id);return sync();})
+        .catch(function(err){toast(errMsg(err),{type:'warn'});return sync();});
+    }
+  });
+}
 function renderMain(){closePop();
 if(!READY){$('#main').innerHTML=statusHtml();renderBulk();return;}
 var mm=$('#main');mm.classList.toggle('still',UI.lastTab===UI.tab);UI.lastTab=UI.tab;
@@ -1636,11 +1657,14 @@ if(UI.tab==='users'&&!isMain())UI.tab='events';
 var page=UI.tab==='users'?usersPage():UI.tab==='events'?eventsPage():UI.tab==='games'?gamesPage():UI.tab==='camps'?campsPage():UI.tab==='places'?placesPage():rankPage();
 $('#main').innerHTML=acctNotice()+bannerHtml()+page;renderBulk();
 var stamp=++previewStamp;
+voting.then(function(m){
+ if(stamp===previewStamp)$$('#main [data-poll-table]').forEach(function(host){mountPoll(host,m);});
+}).catch(console.error);
 preview3d.then(function(m){
  if(stamp!==previewStamp)return;
  m.display($$('#main [data-stage]').map(function(el){
    var e=EV(el.dataset.event),tb=findTb(e,el.dataset.stage),mine=mineIn(e);
-   return {el,id:tb.id,n:tb.n,created:!isPast(e),games:tableGames(tb),players:tb.players.map(function(p){
+   return {el,id:tb.id,n:tb.n,created:!isPast(e),games:tableGames(tb),expByGame:tb.expByGame,players:tb.players.map(function(p){
      return {id:p.id,name:pName(p),meeple:p.meeple,mine:!!mine&&mine.p.id===p.id,guest:!!p.guest};
    })};
  }),LANG,DB.me?DB.me.id:null,DB.me?.meeple);
@@ -1765,7 +1789,8 @@ gameTitles(tb)+
 (!past&&canManageGames(tb)?'<button class="btn btn-g btn-sm" data-act="manage-games" data-ev="'+esc(e.id)+'" data-tb="'+esc(tb.id)+'">'+ic('pencil','xs')+({es:'Añadir o quitar juegos',en:'Add or remove games',pl:'Dodaj lub usuń gry'})[LANG]+'</button>':'')+
 (canManageGames(tb)&&!past&&!tb.players.length&&!isAdmin()?'<button class="btn btn-g btn-sm" data-act="remove-scene" data-ev="'+esc(e.id)+'" data-tb="'+esc(tb.id)+'">'+({es:'Desmontar',en:'Clear table',pl:'Zwolnij stół'})[LANG]+'</button>':'')+
 (isAdmin()?'<button class="ib sm" data-act="table-edit" data-ev="'+e.id+'" data-tb="'+tb.id+'" title="'+t('edit')+'">'+ic('pencil','xs')+'</button>':'')+
-'</div>'+(!past&&usedT(tb)?'<div class="mesa3d" data-stage="'+esc(tb.id)+'" data-event="'+esc(e.id)+'"></div>':'')+scores+'</div>';}
+'</div>'+(!past&&usedT(tb)?'<div class="mesa3d" data-stage="'+esc(tb.id)+'" data-event="'+esc(e.id)+'"></div>':'')+
+(!past&&usedT(tb)&&(tb.poll||canManageGames(tb))?'<section class="table-poll" data-poll-table="'+esc(tb.id)+'" data-event="'+esc(e.id)+'"></section>':'')+scores+'</div>';}
 function reqBlock(e){
 var ps=pendReq(e);if(!ps.length)return '';
 if(!isAdmin())return '<div class="reqbox t-xs" style="color:#fcd34d">'+ic('clock','xs')+' '+t('requests')+': '+ps.map(function(r){return esc((G(r.gameId)||{}).name||'');}).filter(Boolean).join(', ')+' · '+t('pending')+'</div>';
@@ -1919,7 +1944,10 @@ function gExps(g){return g&&g.exps?g.exps:[];}
 function isRpg(g){return !!g&&g.kind==='rpg';}
 function xDesc(x){var d=x.descI18n||{};return (LANG!=='es'&&d[LANG])||x.description||'';}
 function xById(g,id){var l=gExps(g);for(var i=0;i<l.length;i++)if(l[i].id===id)return l[i];return null;}
-function tbExps(tb){var g=tb.gameId?G(tb.gameId):null;if(!g||!tb.expIds)return [];return tb.expIds.map(function(id){return xById(g,id);}).filter(Boolean);}
+function tbExps(tb){return tableGames(tb).flatMap(function(g){
+  var ids=tb.expByGame?.[g.id]||(tb.gameId===g.id?tb.expIds:null)||[];
+  return ids.map(function(id){return xById(g,id);}).filter(Boolean);
+});}
 function xOpen(){return UI.gm.xo||(UI.gm.xo={});}
 function xCover(x,g,cls){var p=pair(g?g.name:x.name);
 return '<span class="xcov '+(cls||'')+'" style="background:linear-gradient(135deg,'+p[0]+','+p[1]+')"><b>'+esc(mono(x.name))+'</b>'+
@@ -3216,9 +3244,12 @@ case 'manage-games':{
   if(editing&&!canManageGames(edited))break;
   var selected=edited?tableGames(edited):[];
   import('./mesa/selector.js').then(function(m){
-    m.chooseGames(selected.concat(DB.games.filter(function(g){return !evGameIds(gameEvent).includes(g.id);})),LANG,function(ids){
-      return act(editing?'table/games':'table/create',{eventId:eid,tableId:tbid,gameIds:ids,previous:edited?edited.gameIds:undefined});
-    },el,editing?selected.map(function(g){return g.id;}):null);
+    m.chooseGames(selected.concat(DB.games.filter(function(g){return !evGameIds(gameEvent).includes(g.id);})),LANG,function(ids,choices){
+      return act(editing?'table/games':'table/create',{eventId:eid,tableId:tbid,gameIds:ids,previous:edited?.gameIds,
+        expByGame:choices,previousExps:edited?.expByGame});
+    },el,editing?selected.map(function(g){return g.id;}):null,false,{
+      title:t('expT'),render:xPicker,count:xPickCount,read:xPickVal,initial:edited?.expByGame||{}
+    });
   });break;}
 case 'remove-scene':
   askConfirm(({es:'Desmontar mesa',en:'Clear table',pl:'Zwolnij stół'})[LANG],gName(findTb(EV(eid),tbid)),function(){

@@ -130,6 +130,12 @@ function galera(root) {
     [.19, .496], [.197, .48]])
   lathe(g, enamel(0xff4865), [[.154, .506], [.168, .507], [.174, .499]])
   star(g, gold, .062, .228, .116, .431).rotation.y = .47
+}
+
+let whiskerModel
+export function whiskers() {
+  if (whiskerModel) return whiskerModel.clone()
+  const root = new T.Group()
   const moustache = new T.Shape()
   moustache.moveTo(0, .01)
   moustache.bezierCurveTo(.074, .1, .143, -.073, .237, -.012)
@@ -143,6 +149,9 @@ function galera(root) {
     // Giro, en vez de escala negativa, para conservar el sentido de las caras.
     if (sign < 0) { geo.rotation.y = Math.PI; geo.position.z += .012 }
   }
+  whiskerModel = combine(root)
+  whiskerModel.children[0].castShadow = true
+  return whiskerModel.clone()
 }
 
 function gafas(root) {
@@ -335,7 +344,256 @@ function combine(root) {
   return root
 }
 
-const designs = {galera, gafas, corona, aventura, fiesta, cosmos, bruja}
+// Piezas biseladas de cuero y metal. Los bordes reciben la luz al girar el meeple.
+function panel(group, mat, points, x, y, z, depth=.03, bevel=.008) {
+  const shape = new T.Shape(points.map(([a,b]) => new T.Vector2(a,b)))
+  shape.closePath()
+  return relief(group, mat, shape, x, y, z, depth, bevel)
+}
+
+function block(group, mat, w, h, x, y, z, depth=.035, bevel=.008) {
+  return panel(group,mat,[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]],x,y,z,depth,bevel)
+}
+
+function glow() {
+  const mat = enamel(0x9bffff,.19,.12)
+  mat.emissive.setHex(0x0ccbf6)
+  return mat
+}
+
+function fedora(root) {
+  const g=hat(root,-.11,.303), felt=cloth(0x85482a), leather=enamel(0x3e1f1b,.52), gold=brass()
+  brim(g,felt,.806,.061)
+  // Copa hundida y dos pinzas a ambos lados de la parte delantera.
+  const crown=lathe(g,felt,[
+    [.01,.54],[.22,.526],[.32,.498],[.401,.482],[.445,.455],[.449,.412],
+    [.438,.381],[.377,.327],[.356,.235],[.35,.001]
+  ],.95,.016)
+  const pos=crown.geometry.attributes.position
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
+    const crease=Math.exp(-(((Math.abs(x)-.236)/.124)**2+((y-.37)/.112)**2))
+    if(z>.14)pos.setZ(i,z-.093*crease)
+  }
+  crown.geometry.computeVertexNormals()
+  lathe(g,leather,[[.048,.515],[.051,.555],[.19,.539],[.201,.516]],.95)
+  lathe(g,enamel(0xb46734),[[.069,.556],[.079,.556]],.95)
+  const clasp=new T.Group()
+  g.add(clasp);clasp.position.set(-.35,.123,.405);clasp.rotation.y=-.72
+  block(clasp,gold,.149,.102,0,0,0,.022)
+  block(clasp,leather,.104,.057,0,0,.025,.015)
+  block(clasp,gold,.077,.009,.033,0,.044,.008,.003)
+}
+
+function belt(root) {
+  const leather=cloth(0x512623),gold=brass(),edge=enamel(0xad6032)
+  const loop=y=>[[-.56,y,0],[-.53,y,.295],[-.43,y,.357],[0,y,.362],
+    [.43,y,.357],[.53,y,.295],[.56,y,0],[.53,y,-.295],[.43,y,-.36],
+    [0,y,-.36],[-.43,y,-.36],[-.53,y,-.295],[-.56,y,0]]
+  cord(root,leather,.069,loop(.639),56)
+  cord(root,edge,.013,loop(.69).map(([x,y,z])=>[x,y,z*1.12]),56)
+  block(root,gold,.191,.129,0,.638,.432,.024,.016)
+  block(root,leather,.122,.069,0,.638,.459,.011)
+  block(root,gold,.082,.013,.043,.638,.478,.014,.003)
+  for(const s of [-1,1]) {
+    ball(root,gold,.019,s*.214,.64,.454)
+    block(root,edge,.052,.144,s*.313,.64,.432,.023)
+  }
+}
+
+function latigo(root) {
+  belt(root)
+  const hide=enamel(0x6a2c16,.64),braid=cloth(0xca743c),dark=cloth(0x361c1d),gold=brass()
+  // Una espiral continua que cuelga de la presilla del cinturón.
+  const loop=Array.from({length:89},(_,i)=>{
+    const t=i/88,a=t*TAU*3.1,r=.257-.098*t
+    return [-.59-r*Math.sin(a),.426+(r+.045)*Math.cos(a),.47+.038*t+.032*Math.sin(a)]
+  })
+  cord(root,hide,.035,loop,148)
+  cord(root,braid,.011,loop.map(([x,y,z],i)=>[x,y,z+.03+.005*Math.cos(i*2)]),136)
+  const grip=new T.Group()
+  root.add(grip);grip.position.set(-.53,.61,.535);grip.rotation.z=.87
+  lathe(grip,dark,[[-.279,.001],[-.27,.047],[.18,.065],[.2,.001]])
+  for(let j=0;j<8;j++){
+    const y=-.213+.046*j
+    lathe(grip,braid,[[y,.058],[y+.021,.071],[y+.042,.06]])
+  }
+  for(const y of [-.268,.167])lathe(grip,gold,[[y,.07],[y+.046,.073],[y+.049,.001]])
+  ball(grip,dark,.072,0,.243,0)
+  block(root,hide,.101,.205,-.535,.66,.607,.031,.013)
+  ball(root,gold,.031,-.534,.628,.647)
+}
+
+function blaster(root) {
+  belt(root)
+  const steel=enamel(0x526581,.29,.45),dark=enamel(0x22273d,.47,.29)
+  const copper=enamel(0xee8245,.31,.36),light=glow(),silver=enamel(0xb7d2de,.22,.52)
+  const g=new T.Group()
+  root.add(g);g.position.set(-.61,.564,.45);g.rotation.z=-.42
+  panel(g,dark,[[-.12,.124],[-.057,.196],[.27,.162],[.304,.072],[.24,.026],[.091,.055],[.063,-.16],[-.105,-.16]],0,0,0,.12,.02)
+  block(g,copper,.116,.084,.197,.111,.134,.023,.014).rotation.z=-.21
+  block(g,steel,.143,.243,-.025,-.199,.01,.101,.012)
+  block(g,silver,.192,.053,-.025,-.322,0,.121)
+  block(g,light,.139,.032,-.025,-.366,.011,.1)
+  panel(g,steel,[[-.136,.129],[-.075,.184],[.04,.184],[.094,.124],[.072,-.151],[-.145,-.151]],0,0,.13,.055,.014)
+  for(let i=0;i<3;i++)block(g,light,.119,.022,-.033,-.007-i*.053,.193,.014,.005).rotation.z=.15
+  ball(g,copper,.067,-.036,.097,.192).scale.z=.45
+  ball(g,light,.034,-.036,.097,.222).scale.z=.35
+  block(g,dark,.271,.066,-.03,-.187,.142,.043)
+  ball(g,silver,.023,-.113,-.188,.192)
+}
+
+function respirador(root) {
+  const brasswork=enamel(0xb87543,.4,.47), sand=cloth(0xe4b374)
+  const jet=enamel(0x282133,.56), steel=enamel(0x536076,.32,.4), light=glow()
+  for(const s of [-1,1]){
+    const pod=new T.Group()
+    root.add(pod);pod.position.set(s*.453,1.679,.099);pod.rotation.z=-s*.12
+    lathe(pod,steel,[[-.183,.002],[-.18,.098],[-.126,.133],[.111,.131],[.158,.085],[.159,.001]],1.37)
+    lathe(pod,brasswork,[[-.091,.134],[.093,.138]],1.41)
+    lathe(pod,light,[[.024,.141],[.05,.141]],1.4)
+    cord(root,sand,.044,[[s*.108,1.631,.435],[s*.35,1.667,.396],[s*.484,1.712,.3],[s*.503,1.73,.143]])
+    const pipe=[[s*.09,1.683,.437],[s*.17,1.518,.521],[s*.323,1.453,.469],[s*.486,1.516,.349],[s*.493,1.608,.237]]
+    cord(root,jet,.045,pipe,36)
+    cord(root,brasswork,.015,pipe.map(([x,y,z])=>[x,y+.01,z+.037]),34)
+    ball(root,brasswork,.065,s*.14,1.57,.503)
+  }
+  panel(root,brasswork,[[-.124,0],[-.053,.111],[.053,.111],[.124,0],[.083,-.085],[-.083,-.085]],0,1.609,.365,.127,.018)
+  for(const s of [-1,1])ball(root,jet,.031,s*.052,1.66,.51)
+  for(let i=0;i<3;i++)block(root,i===1?light:jet,.133-.018*i,.012,0,1.615-i*.031,.512,.013,.004)
+}
+
+function maskStrap(root,mat,metal) {
+  for(const s of [-1,1]){
+    cord(root,mat,.05,[[.42*s,1.78,.41],[.509*s,1.78,.292],[.501*s,1.78,-.225],[.426*s,1.78,-.33],[0,1.78,-.365]])
+    ball(root,metal,.038,.44*s,1.78,.442)
+  }
+}
+
+// Aberturas reales en el antifaz para que se vean las expresiones animadas.
+function shell(root,shape,finish,rim,hockeyMask=false) {
+  const y=hockeyMask?.065:.048, rx=hockeyMask?.142:.155, ry=hockeyMask?.104:.143
+  for(const s of [-1,1]){
+    const socket=new T.Path()
+    socket.absellipse(s*.185,y,rx,ry,0,TAU,true,-s*.14)
+    shape.holes.push(socket)
+    const ring=add(root,new T.TorusGeometry(1,.098,8,36),rim,s*.185,HEAD+y,.459)
+    ring.scale.set(rx+.001,ry+.001,.123);ring.rotation.z=-s*.14
+  }
+  relief(root,finish,shape,0,HEAD,.379,.052,.022)
+}
+
+function calavera(root) {
+  const bone=enamel(0xffedc4,.68), ink=enamel(0x2d1f38,.72), gold=brass()
+  maskStrap(root,ink,gold)
+  const mask=new T.Shape()
+  mask.moveTo(0,.456)
+  mask.bezierCurveTo(.378,.456,.484,.256,.449,-.032)
+  mask.quadraticCurveTo(.448,-.175,.29,-.213)
+  mask.lineTo(.231,-.308);mask.lineTo(-.231,-.308);mask.lineTo(-.29,-.213)
+  mask.quadraticCurveTo(-.448,-.175,-.449,-.032)
+  mask.bezierCurveTo(-.484,.256,-.378,.456,0,.456)
+  shell(root,mask,bone,ink)
+  for(const s of [-1,1]){
+    ball(root,ink,.049,s*.035,1.625,.457).scale.set(.79,1.15,.42)
+    ball(root,bone,.09,s*.344,1.637,.427).scale.set(1,.81,.45)
+    for(let i=0;i<3;i++)ball(root,ink,.012,s*(.337+i*.033),1.632+i*.013,.469)
+  }
+  block(root,ink,.46,.104,0,1.477,.459,.018,.02)
+  for(let i=-2;i<=2;i++)block(root,bone,.063,.112,i*.094,1.468+.009*i*i,.477,.042,.011)
+  star(root,gold,.058,0,2.067,.46)
+}
+
+function hockey(root) {
+  const cream=cloth(0xffefd4,true),dark=enamel(0x302535,.52),paint=enamel(0xec5026),metal=enamel(0x9496ab,.28,.46)
+  maskStrap(root,dark,metal)
+  const mask=new T.Shape()
+  mask.moveTo(0,.444)
+  mask.bezierCurveTo(.337,.444,.535,.247,.397,-.108)
+  mask.bezierCurveTo(.312,-.327,.237,-.397,0,-.409)
+  mask.bezierCurveTo(-.237,-.397,-.312,-.327,-.397,-.108)
+  mask.bezierCurveTo(-.535,.247,-.337,.444,0,.444)
+  shell(root,mask,cream,dark,true)
+  for(const s of [-1,1]){
+    for(let i=0;i<3;i++){
+      ball(root,dark,.027,s*(.102+i*.071),2.048-.016*i*i,.45).scale.z=.32
+      ball(root,dark,.03,s*(.095+i*.081),1.62-.013*i,.451).scale.z=.35
+    }
+    for(let i=0;i<2;i++)ball(root,dark,.025,s*(.065+.091*i),1.518,.45).scale.z=.33
+    ball(root,metal,.036,s*.361,1.942,.453).scale.z=.64
+    block(root,paint,.067,.228,s*.299,1.628,.452,.006,.003).rotation.z=-s*.51
+  }
+  panel(root,paint,[[-.04,.071],[.04,.071],[.06,-.032],[0,-.072],[-.06,-.032]],0,2.098,.454,.009,.005)
+  for(let i=-1;i<=1;i++)ball(root,dark,.02,i*.073,1.431,.452).scale.z=.4
+}
+
+function bufanda(root) {
+  const wool=cloth(0xb41538),shade=cloth(0x751337),yellow=cloth(0xffbb38)
+  const tip=new T.Group()
+  root.add(tip);tip.position.set(-.415,1.39,.398);tip.rotation.z=-.307
+  block(tip,wool,.163,.708,0,-.331,0,.045,.032)
+  for(const [y,h] of [[-.527,.064],[-.612,.03],[-.171,.064],[-.255,.03]]){
+    block(tip,yellow,.211,h,0,y,-.021,.096,.008)
+  }
+  for(let i=0;i<8;i++){
+    const x=(i-3.5)*.026
+    cord(tip,i%2?yellow:wool,.014,[[x,-.69,.041],[x,-.75,.034],[x-.015,-.81+.024*Math.cos(i),.032]],7)
+  }
+  const knot=ball(root,shade,.131,-.433,1.361,.443)
+  knot.scale.set(1.16,.93,.84)
+  // Las bandas de color siguen las dos vueltas del tejido.
+  for(let row=0;row<2;row++){
+    function point(t){
+      const a=t*TAU
+      return [.482*Math.sin(a),1.352+row*.093+.026*Math.sin(a)*(row?-.86:.58),
+        (.453+.074*Math.sin(a)**2)*Math.cos(a)]
+    }
+    const strand=(a,b)=>Array.from({length:9},(_,i)=>point(a+(b-a)*i/8))
+    cord(root,row?wool:shade,.075,Array.from({length:49},(_,i)=>point(i/48)),96)
+    for(let i=0;i<5;i++){
+      const a=i/5+.042+.015*row
+      cord(root,yellow,.084,strand(a,a+.037),9)
+      cord(root,yellow,.084,strand(a+.051,a+.065),6)
+    }
+  }
+}
+
+function solar(root) {
+  const shell=enamel(0xcf1937,.24,.46),rim=enamel(0x731630,.34,.43)
+  const glass=enamel(0x16203c,.18,.45),gold=brass(),light=glow()
+  const cap=hat(root,0,.012)
+  ball(root,shell,.5,0,1.855,.17).scale.set(1.09,.881,.673)
+  lathe(cap,shell,[[-.237,.505],[-.215,.562],[.087,.562],[.262,.512],[.387,.409],[.473,.278],[.508,.11],[.511,.001]],.86)
+  const frame=new T.Shape()
+  frame.moveTo(-.525,.08)
+  frame.quadraticCurveTo(-.494,.284,0,.267)
+  frame.quadraticCurveTo(.494,.284,.525,.08)
+  frame.lineTo(.439,-.171);frame.lineTo(.226,-.342)
+  frame.lineTo(-.226,-.342);frame.lineTo(-.439,-.171);frame.closePath()
+  relief(root,rim,frame,0,HEAD,.404,.051,.035)
+  const visor=new T.Shape()
+  visor.moveTo(-.45,.073)
+  visor.bezierCurveTo(-.408,.211,.408,.211,.45,.073)
+  visor.lineTo(.355,-.073);visor.quadraticCurveTo(0,-.159,-.355,-.073);visor.closePath()
+  relief(root,glass,visor,0,HEAD,.506,.052,.025)
+  for(const s of [-1,1]){
+    const disk=new T.Group()
+    root.add(disk);disk.position.set(s*.515,1.741,.054);disk.rotation.z=-s*Math.PI/2
+    lathe(disk,rim,[[0,.221],[.061,.234],[.081,.181],[.084,.001]])
+    lathe(disk,gold,[[.064,.171],[.107,.145],[.11,.001]])
+    lathe(disk,light,[[.11,.091],[.115,.08],[.116,.001]])
+    const cheek=[[.263,-.125],[.399,-.092],[.346,-.195],[.204,-.293],[.164,-.211]]
+    panel(root,gold,cheek.map(([a,b])=>[a*s,b]),0,HEAD,.502,.028,.012)
+    const brow=[[.056,.184],[.131,.307],[.302,.303],[.444,.161],[.254,.202]]
+    panel(root,gold,brow.map(([a,b])=>[a*s,b]),0,HEAD,.48,.055,.009)
+  }
+  panel(root,shell,[[-.172,-.162],[.172,-.162],[.13,-.311],[0,-.371],[-.13,-.311]],0,HEAD,.497,.053,.012)
+  for(const y of [-.209,-.26])block(root,glass,.17,.011,0,HEAD+y,.561,.014,.006)
+  panel(root,gold,[[-.118,0],[0,.144],[.118,0],[0,-.142]],0,2.073,.462,.056,.013)
+  star(root,light,.074,0,2.073,.534)
+}
+
+const designs = {galera, gafas, corona, aventura, fiesta, cosmos, bruja, fedora, latigo, blaster, respirador, calavera, hockey, bufanda, solar}
 export function outfit(style) {
   const root = new T.Group()
   root.name = 'vestuario'
