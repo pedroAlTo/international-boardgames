@@ -64,7 +64,7 @@ server.on('error', async error => {
   if (launch && error.code === 'EADDRINUSE') {
     const data = await fetch(origin + '/api/state', { signal: AbortSignal.timeout(2000) })
       .then(res => res.json()).catch(() => null);
-    if (data?.events?.[0]?.id === event.id) return openPage();
+    if (data?.events?.[0]?.id === state.events[0].id) return openPage();
   }
   console.error(error.message);
   process.exitCode = 1;
