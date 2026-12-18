@@ -12,7 +12,6 @@ node_modules/
 
 # Netlify (local)
 .netlify/
-demo/dist/
 
 # Entorno y secretos
 .env

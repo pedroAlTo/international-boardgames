@@ -117,12 +117,14 @@ export class Stage{
     const set=await boxes(list);
     if(this.closed||key!==this.key){disposeGroup(set);return}
     const previous=this.box?.children||[];
-    const append=previous.length>0&&previous.length<list.length&&previous.every((r,i)=>r.userData.id===list[i].id);
+    const formerTop=previous.at(-1)?.userData.id;
+    const pivot=formerTop?list.findIndex(g=>g.id===formerTop):-1;
+    const append=pivot>=0&&pivot<list.length-1;
     this.finishBoxes?.();
     if(this.box){this.scene.remove(this.box);disposeGroup(this.box)}
     this.box=set;this.boxKey=key;this.scene.add(set);
     this.spreadBoxes(this.people.length?0:1);
-    if(drop)this.dropBoxes(append?(previous.length-1)*interval+landed:0);else this.draw();
+    if(drop&&list.length)this.dropBoxes(append?pivot*interval+landed:0);else this.draw();
   }
   spreadBoxes(open,elapsed=Infinity){
     if(!this.box)return;
@@ -139,7 +141,7 @@ export class Stage{
       const fall=f<1?5.15*(1-f*f):.36*Math.abs(Math.sin(2.5*Math.PI*bounce))*(1-bounce)**2;
       const roll=(i%2?1:-1)*(f<1?.095*(1-f):.061*Math.sin(4*Math.PI*bounce)*(1-bounce)**2);
       // La caja de pie se mantiene delante y a la derecha de los títulos.
-      const flatScale=mix(2.68,3.54,open)/Math.max(w,h);
+      const flatScale=mix(2.68,count>5?3.12:3.54,open)/Math.max(w,h);
       const standing=i?Math.min(mix(2.19,3.72,open)/w,mix(3.55,3.82,open)/h):1;
       const scale=mix(standing,flatScale,lay);
       const x=i?mix(-2.78,1.72,open):mix(-4.5,0,open);
@@ -176,8 +178,9 @@ export class Stage{
       step(duration);this.draw();
     };
     const frame=now=>{
-      if(now-start>=duration){this.finishBoxes();return}
-      step(now-start);this.draw(true);
+      const elapsed=Math.max(0,now-start)*Math.max(1,duration/4900);
+      if(elapsed>=duration){this.finishBoxes();return}
+      step(elapsed);this.draw(true);
       this.boxFrame=requestAnimationFrame(frame);
     };
     frame(start);

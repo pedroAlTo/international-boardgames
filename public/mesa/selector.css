@@ -62,7 +62,10 @@
   font-weight: 700;
 }
 .box-picker .bp-footer {padding: 14px var(--pad) 18px; border-top: 1px solid var(--line);}
-.box-picker .bp-choices {display: flex; gap: 8px; min-height: 46px; margin-bottom: 12px;}
+.box-picker .bp-choices {display:flex;flex-wrap:wrap;gap:6px;max-height:min(144px,21dvh);overflow-y:auto;overscroll-behavior:contain;margin-bottom:12px;}
+.box-picker .bp-choices:empty{display:none}
+.box-picker .bp-choices button{max-width:100%;flex:0 1 auto}
+.box-picker[aria-busy] .bp-games,.box-picker[aria-busy] .bp-choices{opacity:.6;pointer-events:none}
 .box-picker .bp-choices button {
   display: flex;
   gap: 8px;
@@ -82,9 +85,9 @@
 @media (max-width: 570px) {
   .box-picker .bp-games {grid-template-columns: minmax(0, 1fr);}
   .box-picker .bp-games img {height: 54px;}
-  .box-picker .bp-choices button {gap: 6px; justify-content: center; padding: 6px; flex: 1;}
-  .box-picker .bp-choices span {display: none;}
-  .box-picker .bp-actions .btn {padding: 10px 14px;}
+  .box-picker .bp-choices button {gap:5px;padding:4px 8px}
+  .box-picker .bp-total {font-size:12px}
+  .box-picker .bp-actions .btn {padding:9px 10px;font-size:13px}
 }
 @media (max-height: 520px) {
   .box-picker .bp-header, .box-picker .bp-footer {padding-block: 8px;}

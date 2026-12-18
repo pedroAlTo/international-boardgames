@@ -1,57 +1,32 @@
-// Local demo only. Place edits are merged into each fresh snapshot from /api/state.
+// La imagen se prepara en el navegador y se envía al guardar el lugar.
 const placeMedia = (() => {
   'use strict';
   const messages = {
     es: {
       add: 'Añadir foto o logo', edit: 'Editar lugar e imagen', title: 'Imagen del lugar',
       photo: 'Foto', select: 'Elegir imagen', change: 'Cambiar imagen', remove: 'Quitar imagen',
-      hint: 'JPG, PNG o WebP · Máximo 8 MB', local: 'Los cambios solo se guardan en este navegador.',
+      hint: 'JPG, PNG o WebP · Máximo 8 MB',
       busy: 'Preparando imagen…', saved: 'Vista previa lista.', cleared: 'Imagen retirada. Guarda para confirmar.',
-      error: 'No se pudo guardar. Comprueba el espacio y los permisos del navegador.',
+      error: 'No se pudo guardar el lugar.',
       url: 'Usa un enlace que empiece por https:// o http://.',
     },
     en: {
       add: 'Add photo or logo', edit: 'Edit place and image', title: 'Place image',
       photo: 'Photo', select: 'Choose image', change: 'Change image', remove: 'Remove image',
-      hint: 'JPG, PNG or WebP · Up to 8 MB', local: 'Changes are saved in this browser only.',
+      hint: 'JPG, PNG or WebP · Up to 8 MB',
       busy: 'Preparing image…', saved: 'Preview ready.', cleared: 'Image removed. Save to confirm.',
-      error: 'Could not save. Check your browser storage and permissions.',
+      error: 'Could not save this place.',
       url: 'Use a link starting with https:// or http://.',
     },
     pl: {
       add: 'Dodaj zdjęcie lub logo', edit: 'Edytuj miejsce i obraz', title: 'Obraz miejsca',
       photo: 'Zdjęcie', select: 'Wybierz obraz', change: 'Zmień obraz', remove: 'Usuń obraz',
-      hint: 'JPG, PNG lub WebP · Do 8 MB', local: 'Zmiany zapisują się tylko w tej przeglądarce.',
+      hint: 'JPG, PNG lub WebP · Do 8 MB',
       busy: 'Przygotowywanie obrazu…', saved: 'Podgląd gotowy.', cleared: 'Obraz usunięty. Zapisz, aby potwierdzić.',
-      error: 'Nie udało się zapisać. Sprawdź dostępne miejsce i uprawnienia przeglądarki.',
+      error: 'Nie udało się zapisać miejsca.',
       url: 'Użyj linku zaczynającego się od https:// lub http://.',
     },
   };
-  const records = new Map();
-  let connection;
-  function database() {
-    if (!connection) connection = new Promise((resolve, reject) => {
-      const request = indexedDB.open('ibg-local-places', 1);
-      request.onupgradeneeded = () => request.result.createObjectStore('places', { keyPath: 'id' });
-      request.onerror = () => reject(request.error);
-      request.onsuccess = () => resolve(request.result);
-    });
-    return connection;
-  }
-  async function load() {
-    const db = await database();
-    const data = await new Promise((resolve, reject) => {
-      const request = db.transaction('places').objectStore('places').getAll();
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    for (const p of data) records.set(p.id, p);
-  }
-  function merge(places) {
-    const result = new Map(places.map(p => [p.id, p]));
-    for (const [id, p] of records) result.set(id, p);
-    return Array.from(result.values());
-  }
   function button(place, lang) {
     return messages[lang][place.picture ? 'edit' : 'add'];
   }
@@ -100,7 +75,6 @@ const placeMedia = (() => {
         <button type="button" class="btn btn-d btn-sm">${m.remove}</button>
       </div>
       <p class="t-xs t-mut" id="venue-hint">${m.hint}</p>
-      <p class="t-xs t-mut">${m.local}</p>
       <p class="t-sm" role="status"></p><p class="t-sm" role="alert"></p>`;
     const preview = field.querySelector('img');
     const input = field.querySelector('input[type=file]');
@@ -143,7 +117,7 @@ const placeMedia = (() => {
       }
     };
   }
-  async function save(form, place, lang) {
+  async function save(form, place, lang, submitPlace) {
     const submit = form.querySelector('button[type=submit]');
     if (submit.disabled) return false;
     const error = form.querySelector('[role=alert]');
@@ -156,19 +130,11 @@ const placeMedia = (() => {
     place.kind = form.elements.fit.value;
     submit.disabled = true;
     try {
-      const db = await database();
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction('places', 'readwrite');
-        tx.oncomplete = resolve;
-        tx.onabort = () => reject(tx.error);
-        tx.objectStore('places').put(place);
-      });
-      records.set(place.id, place);
-      return true;
+      return !!(await submitPlace(place));
     } catch {
       error.textContent = messages[lang].error;
       return false;
     } finally { submit.disabled = false; }
   }
-  return { load, merge, button, image, editor, save };
+  return { button, image, editor, save };
 })();

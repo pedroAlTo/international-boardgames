@@ -2,18 +2,18 @@ import {coverUrls} from './portadas.js'
 const copy = {
   es: {
     search: 'Buscar un juego', empty: 'No hay juegos con ese nombre.',
-    remove: 'Quitar', apply: 'Aplicar', cancel: 'Cancelar', selected: 'Cajas elegidas',
-    hint: 'Quita una caja para elegir otra.'
+    remove: 'Quitar', apply: 'Guardar', cancel: 'Cancelar', selected: 'Juegos elegidos',
+    clear: 'La mesa quedará sin juegos y conservará sus reservas.', error: 'No se pudo guardar. Comprueba tu sesión y vuelve a intentarlo.'
   },
   en: {
     search: 'Search for a game', empty: 'No matching games.',
-    remove: 'Remove', apply: 'Apply', cancel: 'Cancel', selected: 'Selected boxes',
-    hint: 'Remove a box to choose another.'
+    remove: 'Remove', apply: 'Save', cancel: 'Cancel', selected: 'Selected games',
+    clear: 'The table will have no games and will keep its bookings.', error: 'Unable to save. Check your session and try again.'
   },
   pl: {
     search: 'Szukaj gry', empty: 'Nie znaleziono pasujących gier.',
-    remove: 'Usuń', apply: 'Zastosuj', cancel: 'Anuluj', selected: 'Wybrane pudełka',
-    hint: 'Usuń pudełko, aby wybrać inne.'
+    remove: 'Usuń', apply: 'Zapisz', cancel: 'Anuluj', selected: 'Wybrane gry',
+    clear: 'Stół pozostanie bez gier i zachowa rezerwacje.', error: 'Nie udało się zapisać. Sprawdź sesję i spróbuj ponownie.'
   }
 }
 
@@ -32,22 +32,22 @@ function thumbnail(game) {
   return image
 }
 
-export function chooseGames(games, lang, onApply, opener, append=false) {
+export function chooseGames(games, lang, onApply, opener, initial=null) {
   if (document.querySelector('.box-picker[open]')) return
   const t = {...(copy[lang] || copy.es)}
-  const limit=append?1:3;
-  if(append)Object.assign(t,{
-    es:{title:'Añadir juego',label:'Misma mesa',note:'La caja anterior se tumbará sobre la pila. Se conservan las plazas y las reservas.',apply:'Añadir juego'},
-    en:{title:'Add game',label:'Same table',note:'The previous box will lie flat on the stack. Seats and reservations stay the same.',apply:'Add game'},
-    pl:{title:'Dodaj grę',label:'Ten sam stół',note:'Poprzednie pudełko trafi na stos. Liczba miejsc i rezerwacje pozostają bez zmian.',apply:'Dodaj grę'}
+  const editing=Array.isArray(initial)
+  if(editing)Object.assign(t,{
+    es:{title:'Añadir o quitar juegos',label:'Tu mesa',note:'Pulsa un juego para añadirlo o quitarlo. Se mantienen las plazas y las reservas.'},
+    en:{title:'Add or remove games',label:'Your table',note:'Select a game to add or remove it. Seats and bookings stay the same.'},
+    pl:{title:'Dodaj lub usuń gry',label:'Twój stół',note:'Kliknij grę, aby ją dodać lub usunąć. Liczba miejsc i rezerwacje pozostaną bez zmian.'}
   }[lang]);
   else Object.assign(t,{
-    es:{title:'Montar mesa',label:'Mesa libre',note:'Elige hasta tres juegos. El primero determina el número de plazas. Podrás apuntarte después.',apply:'Montar mesa'},
-    en:{title:'Set up table',label:'Free table',note:'Choose up to three games. The first sets the seat count. You can join afterwards.',apply:'Set up table'},
-    pl:{title:'Przygotuj stół',label:'Wolny stół',note:'Wybierz do trzech gier. Pierwsza określa liczbę miejsc. Potem możesz dołączyć.',apply:'Przygotuj stół'}
+    es:{title:'Montar mesa',label:'Mesa libre',note:'Elige uno o varios juegos. El primero determina el número de plazas.',apply:'Montar mesa'},
+    en:{title:'Set up table',label:'Free table',note:'Choose one or more games. The first sets the seat count.',apply:'Set up table'},
+    pl:{title:'Przygotuj stół',label:'Wolny stół',note:'Wybierz jedną lub więcej gier. Pierwsza określa liczbę miejsc.',apply:'Przygotuj stół'}
   }[lang]);
   const catalog = new Map(games.map(game => [game.id, game]))
-  const draft = []
+  const draft = [...(initial||[])]
   const dialog = document.createElement('dialog')
   dialog.className = 'box-picker'
   dialog.setAttribute('aria-labelledby', 'box-picker-title')
@@ -95,21 +95,22 @@ export function chooseGames(games, lang, onApply, opener, append=false) {
   list.append(empty)
 
   function toggle(id) {
+    if(dialog.hasAttribute('aria-busy'))return
     const index = draft.indexOf(id)
     if (index >= 0) draft.splice(index, 1)
-    else if (append) draft.splice(0,draft.length,id)
-    else if (draft.length < limit) draft.push(id)
+    else draft.push(id)
     update()
+    if(index<0)choices.scrollTop=choices.scrollHeight
   }
 
   function update() {
-    apply.disabled = draft.length === 0
-    $('.bp-total').textContent = draft.length + ' / ' + limit
+    apply.disabled = editing ? draft.length===initial.length&&draft.every((id,i)=>initial[i]===id) : !draft.length
+    $('#box-picker-note').textContent=editing&&!draft.length?t.clear:t.note
+    $('.bp-total').textContent = t.selected+' · '+draft.length
     for (const { id, item, mark } of entries) {
       const rank = draft.indexOf(id)
       item.setAttribute('aria-pressed', String(rank >= 0))
-      item.disabled = !append && rank < 0 && draft.length === limit
-      item.title = item.disabled ? t.hint : ''
+      item.title = rank < 0 ? '' : t.remove+' '+catalog.get(id).name
       mark.textContent = rank < 0 ? '+' : String(rank + 1)
     }
     choices.replaceChildren()
@@ -150,10 +151,17 @@ export function chooseGames(games, lang, onApply, opener, append=false) {
         event.clientY < box.top || event.clientY > box.bottom) dialog.close()
   })
   $('.bp-close').onclick = $('.bp-cancel').onclick = () => dialog.close()
-  apply.onclick = () => {
-    if (!draft.length) return
-    dialog.close()
-    onApply([...draft])
+  apply.onclick = async () => {
+    if (apply.disabled) return
+    apply.disabled=true
+    dialog.setAttribute('aria-busy','true')
+    try {
+      if(await onApply([...draft])){dialog.close();return}
+      $('#box-picker-note').textContent=t.error
+    } finally {
+      dialog.removeAttribute('aria-busy')
+      apply.disabled=false
+    }
   }
   dialog.addEventListener('close', () => {
     dialog.remove()

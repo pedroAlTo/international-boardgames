@@ -4,7 +4,7 @@ import {stickerCanvas} from './pegatinas.js';
 
 const palette=[colors[0],colors[2],colors[1],colors[7],colors[3],colors[5],'#5256dd',colors[6],colors[4],'#fae2ba','#354155'];
 const badges=['none','etiqueta','escudo','comic','neon','corazon'];
-const storageKey='ibg.meeple.v1';
+const storageKey=id=>id?'ibg.meeple.v1.'+id:'ibg.meeple.v1';
 const hex=v=>/^#[0-9a-f]{6}$/i.test(v);
 const copy={
   es:['Personaliza tu meeple','Color de la madera','Otro color','Accesorio','Pegatina','Sin pegatina','Etiqueta','Escudo','Cómic','Neón','Corazón','Iniciales','Nombre','Guardar mi meeple','Arrastra para girar','Se guarda en este navegador.','Se usará tu apodo si lo dejas vacío.','No se ha podido guardar. Comprueba el almacenamiento del navegador.','Tú','Probar animación','Nombre corto','Tu meeple','Guardado','Volver al frente'],
@@ -14,12 +14,12 @@ const copy={
 function clean(v,max){
   return Array.from(String(v||'').normalize('NFC').replace(/[\x00-\x1f]/g,'').trim()).slice(0,max).join('');
 }
-export function readLook(){
+export function readLook(account){
   let data={},style='fiesta';
   try{
-    const old=localStorage.getItem('ibg.wood');
+    const old=!account&&localStorage.getItem('ibg.wood');
     if(styles.includes(old))style=old;
-    data=JSON.parse(localStorage.getItem(storageKey))||{};
+    data=JSON.parse(localStorage.getItem(storageKey(account)))||{};
   }catch{}
   if(styles.includes(data.style))style=data.style;
   return {style,tint:hex(data.tint)?data.tint:colors[styles.indexOf(style)],
@@ -43,7 +43,7 @@ function btn(label,cls,click){
 function selection(node,value){
   for(const b of node.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.value===value));
 }
-export function customize({look,lang,nick,labels,opener,onSave}){
+export function customize({look,lang,nick,labels,opener,onSave,saveProfile}){
   if(document.querySelector('.closet3d[open]'))return;
   const draft={...look},t=copy[lang]||copy.es;
   const name=nick||t[18];
@@ -144,11 +144,19 @@ export function customize({look,lang,nick,labels,opener,onSave}){
     angle=0;render();
   };
   input.onblur=()=>input.value=draft[draft.mode];
-  const actions=tag('div','actions3d'),status=tag('span','',t[15]);status.setAttribute('role','status');
-  actions.append(status,btn(t[13],'btn btn-p',()=>{
-    try{localStorage.setItem(storageKey,JSON.stringify(draft))}
-    catch{status.textContent=t[17];return}
-    onSave(draft);d.close();
+  const hint=saveProfile?{es:'Se guarda en tu cuenta y se ve en tus mesas.',en:'Saved to your account and visible at your tables.',pl:'Zapis na koncie. Pionek będzie widoczny przy stołach.'}[lang]:t[15];
+  const actions=tag('div','actions3d'),status=tag('span','',hint);status.setAttribute('role','status');
+  actions.append(status,btn(t[13],'btn btn-p',async e=>{
+    const save=e.currentTarget,chosen={...draft};
+    save.disabled=true;
+    try{
+      if(saveProfile){
+        if(!await saveProfile(chosen))throw Error();
+      }else localStorage.setItem(storageKey(),JSON.stringify(chosen));
+      if(d.open){onSave(chosen);d.close()}
+    }catch{
+      status.textContent=saveProfile?{es:'No se pudo guardar en tu cuenta.',en:'Could not save to your account.',pl:'Nie udało się zapisać na koncie.'}[lang]:t[17];
+    }finally{save.disabled=false}
   }));
   columns.append(left,right);d.append(top,columns,actions);document.body.append(d);
   d.onclick=e=>{
