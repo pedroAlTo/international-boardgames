@@ -1,0 +1,23 @@
+.venue-art{display:block;object-fit:cover;background:var(--card2)}
+.venue-art.is-logo{object-fit:contain;background:#f7f7fa;padding:12px}
+.venue-art[hidden],.venue-editor [hidden],.venue-editor p:empty{display:none}
+.placehero:has(.venue-hero){height:auto;aspect-ratio:2/1;overflow:hidden}
+.venue-hero{position:absolute;inset:0;width:100%;height:100%}
+.venue-pin{width:50px;height:34px;border-radius:8px;flex-shrink:0}
+.venue-pin.is-logo{padding:3px}
+.venue-edit{margin-top:14px;min-height:38px;white-space:normal}
+.venue-editor{min-width:0;padding:14px;border:1px solid var(--line);border-radius:14px}
+.venue-editor legend{padding:0 6px;font-size:14px;font-weight:600}
+.venue-options,.venue-options label{display:flex;align-items:center;gap:8px}
+.venue-options{gap:20px;margin-bottom:8px;flex-wrap:wrap}
+.venue-options label{cursor:pointer;min-height:32px;font-size:14px}
+.venue-options input{accent-color:var(--A);width:16px;height:16px}
+.venue-editor .btn{min-height:36px}
+.venue-preview{width:min(100%,328px);aspect-ratio:2/1;margin:0 auto 12px;border-radius:10px}
+.venue-picker{position:relative;overflow:hidden}
+.venue-picker input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.venue-picker:focus-within{outline:2px solid var(--At);outline-offset:3px}
+.venue-editor p{margin-top:6px;line-height:1.45}
+.venue-editor [role=alert]{color:#ff97a8}
+body[data-mode=light] .venue-editor [role=alert]{color:#9e173c}
+@media(pointer:coarse){.venue-options label,.venue-edit,.venue-editor .btn{min-height:44px}}
