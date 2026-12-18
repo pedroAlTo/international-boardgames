@@ -12,7 +12,7 @@ import { getDatabase } from "@netlify/database";
 import { getUser, admin as identityAdmin } from "@netlify/identity";
 import { getStore } from "@netlify/blobs";
 import { canEditGames, gameIdsOf } from "../lib/table-access.mjs";
-import { styles, faces } from "../../public/mesa/opciones.js";
+import { styles, faces, cleanText } from "../../public/mesa/opciones.js";
 import { createHash, randomBytes, timingSafeEqual, scryptSync } from "node:crypto";
 
 let DB = null;
@@ -660,28 +660,87 @@ async function manageTable(path, b, user, prof, staff) {
     return {tableId:table.id,n:table.n};
   });
 }
-// El estado público incluye el recuento y solo la elección del propio usuario.
+// ROLLUP devuelve el recuento por juego y una fila sin juego para las plazas
+// que han votado, aunque hayan elegido varios. Solo se exponen las marcas propias.
 async function latestPolls(user) {
   const rows = await q(`WITH latest AS (
     SELECT DISTINCT ON (table_id) * FROM table_polls ORDER BY table_id, created_at DESC, id DESC
   )
-  SELECT l.id,l.table_id,l.options,l.closed_at,l.result,v.game_id,
-         count(p.id)::int AS votes, bool_or(p.user_id=$1) AS mine
+  SELECT l.id,l.table_id,l.options,l.closed_at,l.result,l.multiple,l.voter_count,v.game_id,
+         count(DISTINCT p.id)::int AS votes, bool_or(p.user_id=$1) AS mine
     FROM latest l LEFT JOIN table_votes v ON v.poll_id=l.id
     LEFT JOIN players p ON p.id=v.player_id AND p.table_id=l.table_id
-    GROUP BY l.id,l.table_id,l.options,l.closed_at,l.result,v.game_id`, [user?.id || null]);
+    GROUP BY l.id,l.table_id,l.options,l.closed_at,l.result,l.multiple,l.voter_count,ROLLUP(v.game_id)`, [user?.id || null]);
   const polls = new Map();
   for (const r of rows) {
     if (!polls.has(r.table_id)) polls.set(r.table_id, {
-      id:r.id, closed:r.closed_at!==null, mine:null,
+      id:r.id, closed:r.closed_at!==null, multiple:r.multiple, voters:r.voter_count??0, mine:null, myChoices:[],
       options:r.options.map(g=>({...g,votes:Number.isInteger(r.result?.[g.id])?r.result[g.id]:0}))
     });
     const poll=polls.get(r.table_id);
-    if (r.mine && r.game_id) poll.mine=r.game_id;
+    if (r.game_id===null) {
+      if (!poll.closed) poll.voters=r.votes;
+      continue;
+    }
+    if (r.mine) {
+      poll.myChoices.push(r.game_id);
+      if (!poll.multiple) poll.mine=r.game_id;
+    }
     const option=poll.options.find(g=>g.id===r.game_id);
     if (option && !poll.closed) option.votes=r.votes;
   }
   return polls;
+}
+
+// Una propuesta puede abrir varias votaciones. Los votos y el cierre siempre
+// pertenecen a una única mesa. Si cambió algún destino se cancela todo el envío.
+async function startPoll(b, user, prof, staff, req) {
+  const ids=b.gameIds;
+  if (b.multiple!==undefined && typeof b.multiple!=="boolean") throw new E("invalid");
+  if (!Array.isArray(ids) || ids.length<2 || !ids.every(okId) || new Set(ids).size!==ids.length) throw new E("invalid");
+  const create=b.newTable===true;
+  const targets=b.targets===undefined?[{tableId:b.tableId,eventId:b.eventId}]:b.targets;
+  const eventIds=new Set([b.eventId]);
+  const destinations=new Map();
+  if (create) {
+    needProfile(prof);
+    if (!staff && prof.status==="blocked") throw new E("blocked",403);
+    if (b.targets!==undefined || b.tableId!==undefined || !Number.isInteger(b.seats) || b.seats<2 || b.seats>12) throw new E("invalid");
+  } else {
+    if (!Array.isArray(targets) || !targets.length) throw new E("invalid");
+    for (const target of targets) {
+      if (!okId(target?.tableId) || !okId(target.eventId) || destinations.has(target.tableId)) throw new E("invalid");
+      destinations.set(target.tableId,target.eventId);
+      eventIds.add(target.eventId);
+    }
+  }
+  return tx(async x => {
+    const events=await x(`SELECT e.*, EXISTS(SELECT 1 FROM players p WHERE p.event_id=e.id AND p.user_id=$2) AS joined
+      FROM events e WHERE e.id=ANY($1::text[]) AND e.status='approved' ORDER BY e.id FOR UPDATE OF e`,[[...eventIds],user?.id||null]);
+    if (events.length!==eventIds.size) throw new E("notfound",404);
+    const ctx={admin:!!staff,user,keys:evKeys(req),mineEv:new Set(events.filter(e=>e.joined).map(e=>e.id))};
+    if (events.some(e=>!evOpen(e,ctx))) throw new E("locked",403);
+    if (events.some(e=>e.date<todayWaw())) throw new E("past",409);
+    if (create) {
+      const {id}=await placeGame(x,events[0],{owner:prof.nick,min:2,max:b.seats});
+      await x("UPDATE event_tables SET owner_user_id=$2 WHERE id=$1",[id,user.id]);
+      destinations.set(id,b.eventId);
+    }
+    const tableIds=[...destinations.keys()];
+    const tables=await x("SELECT * FROM event_tables WHERE id=ANY($1::text[]) ORDER BY id FOR UPDATE",[tableIds]);
+    if (tables.length!==tableIds.length || tables.some(t=>destinations.get(t.id)!==t.event_id)) throw new E("notfound",404);
+    if (!tables.every(t=>canEditGames(t,user,prof,staff))) throw new E("forbidden",403);
+    const active=await x("SELECT 1 FROM table_polls WHERE table_id=ANY($1::text[]) AND closed_at IS NULL LIMIT 1",[tableIds]);
+    if (active.length) throw new E("stale",409);
+    const options=await x(`SELECT id,name,cover,image FROM games WHERE status='approved' AND id=ANY($1::text[])
+      ORDER BY array_position($1::text[],id)`,[ids]);
+    if (options.length!==ids.length) throw new E("invalid");
+    const pollIds=tableIds.map(()=>uid());
+    await x(`INSERT INTO table_polls (id,table_id,options,created_at,multiple)
+      SELECT poll_id,table_id,$3::jsonb,$4,$5 FROM unnest($1::text[],$2::text[]) AS p(poll_id,table_id)`,
+      [pollIds,tableIds,JSON.stringify(options),Date.now(),b.multiple===true]);
+    return {id:pollIds[0],tableId:tableIds[0],tableIds};
+  });
 }
 
 async function pollAction(path, b, user, prof, staff) {
@@ -693,37 +752,31 @@ async function pollAction(path, b, user, prof, staff) {
     if (table.date < todayWaw()) throw new E("past",409);
     if (path !== "poll/vote" && !canEditGames(table,user,prof,staff)) throw new E("forbidden",403);
     const [poll] = await x("SELECT * FROM table_polls WHERE table_id=$1 AND closed_at IS NULL FOR UPDATE",[table.id]);
-    if (path === "poll/start") {
-      if (poll) throw new E("stale",409);
-      const ids=b.gameIds;
-      if (!Array.isArray(ids) || ids.length<2 || !ids.every(okId) || new Set(ids).size!==ids.length) throw new E("invalid");
-      const options=await x(`SELECT id,name,cover,image FROM games WHERE status='approved' AND id=ANY($1::text[])
-        ORDER BY array_position($1::text[],id)`,[ids]);
-      if (options.length!==ids.length) throw new E("invalid");
-      const id=uid();
-      await x("INSERT INTO table_polls (id,table_id,options,created_at) VALUES ($1,$2,$3::jsonb,$4)",[id,table.id,JSON.stringify(options),Date.now()]);
-      return {id};
-    }
     if (!poll || b.pollId!==poll.id) throw new E("stale",409);
     if (path === "poll/close") {
-      const totals=await x(`SELECT v.game_id,count(*)::int AS votes FROM table_votes v JOIN players p ON p.id=v.player_id
-        WHERE v.poll_id=$1 AND p.table_id=$2 GROUP BY v.game_id`,[poll.id,table.id]);
-      const result=Object.fromEntries(totals.map(t=>[t.game_id,t.votes]));
-      await x("UPDATE table_polls SET closed_at=$2,result=$3::jsonb WHERE id=$1",[poll.id,Date.now(),JSON.stringify(result)]);
+      const totals=await x(`SELECT v.game_id,count(DISTINCT p.id)::int AS votes FROM table_votes v JOIN players p ON p.id=v.player_id
+        WHERE v.poll_id=$1 AND p.table_id=$2 GROUP BY ROLLUP(v.game_id)`,[poll.id,table.id]);
+      const voters=totals.find(t=>t.game_id===null).votes;
+      const result=Object.fromEntries(totals.filter(t=>t.game_id!==null).map(t=>[t.game_id,t.votes]));
+      await x("UPDATE table_polls SET closed_at=$2,result=$3::jsonb,voter_count=$4 WHERE id=$1",
+        [poll.id,Date.now(),JSON.stringify(result),voters]);
       return {ok:true};
     }
     if (!okId(b.playerId)) throw new E("forbidden",403);
     const [seat]=await x("SELECT id,user_id,token_hash FROM players WHERE table_id=$1 AND id=$2 FOR UPDATE",[table.id,b.playerId]);
     const allowed=seat && (seat.user_id ? seat.user_id===user?.id : seat.token_hash && seat.token_hash===sha(b.token||""));
     if (!allowed) throw new E("forbidden",403);
-    if (b.gameId===null) {
-      await x("DELETE FROM table_votes WHERE poll_id=$1 AND player_id=$2",[poll.id,seat.id]);
-    } else {
-      if (!poll.options.some(g=>g.id===b.gameId)) throw new E("invalid");
-      await x(`INSERT INTO table_votes (poll_id,player_id,game_id) VALUES ($1,$2,$3)
-        ON CONFLICT (poll_id,player_id) DO UPDATE SET game_id=EXCLUDED.game_id`,[poll.id,seat.id,b.gameId]);
-    }
-    return {ok:true};
+    // Los clientes anteriores envían gameId o null. La selección completa se
+    // valida antes de sustituirla dentro de la misma transacción.
+    if (b.gameIds!==undefined && b.gameId!==undefined) throw new E("invalid");
+    const gameIds=b.gameIds!==undefined?b.gameIds:b.gameId===null?[]:[b.gameId];
+    const options=new Set(poll.options.map(g=>g.id));
+    if (!Array.isArray(gameIds) || gameIds.length>(poll.multiple?options.size:1) ||
+        new Set(gameIds).size!==gameIds.length || !gameIds.every(id=>options.has(id))) throw new E("invalid");
+    await x("DELETE FROM table_votes WHERE poll_id=$1 AND player_id=$2",[poll.id,seat.id]);
+    if (gameIds.length) await x(`INSERT INTO table_votes (poll_id,player_id,game_id)
+      SELECT $1,$2,unnest($3::text[])`,[poll.id,seat.id,gameIds]);
+    return {ok:true,gameIds};
   });
 }
 const ADMIN = {
@@ -1276,9 +1329,12 @@ const ME = {
     const m=b.meeple;
     if (!m || !styles.includes(m.style) || (m.face!==undefined && !faces.includes(m.face))
       || !["none","etiqueta","escudo","comic","neon","corazon"].includes(m.badge)
-      || !["name","initials"].includes(m.mode) || typeof m.tint!=="string" || !/^#[0-9a-f]{6}$/i.test(m.tint)) throw new E("invalid");
-    const label=(v,n)=>Array.from(String(v || "").normalize("NFC").replace(/[\x00-\x1f]/g,"").trim()).slice(0,n).join("");
-    const look={style:m.style,tint:m.tint,badge:m.badge,mode:m.mode,name:label(m.name,12),initials:label(m.initials,3)};
+      || typeof m.tint!=="string" || !/^#[0-9a-f]{6}$/i.test(m.tint)) throw new E("invalid");
+    const look={style:m.style,tint:m.tint,badge:m.badge};
+    if (typeof m.text==="string") look.text=cleanText(m.text);
+    else if (m.text===undefined && ["name","initials"].includes(m.mode)) {
+      Object.assign(look,{mode:m.mode,name:cleanText(m.name),initials:cleanText(m.initials,3)});
+    } else throw new E("invalid");
     if (m.face!==undefined) look.face=m.face;
     await q("UPDATE users SET meeple=$2::jsonb, updated_at=$3 WHERE id=$1",[user.id, JSON.stringify(look),Date.now()]);
     return {ok:true};
@@ -1553,6 +1609,7 @@ export default async (req) => {
       case "poll/vote":
       case "poll/close":
         if (!okId(b.eventId)) throw new E("invalid");
+        if (path==="poll/start") return json(await startPoll(b,user,prof,staff,req));
         await evGuard(req,user,b.eventId,staff);
         return json(await pollAction(path,b,user,prof,staff));
       case "table/create":

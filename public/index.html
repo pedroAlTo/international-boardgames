@@ -1452,6 +1452,7 @@ var left=m?m-used:null;
 return '<div class="tbl freerow"><span class="tnum empty">'+ic('plus','s')+'</span>'+
 '<div class="tinfo"><b class="t-sm" style="font-weight:600">'+t('freeTable')+'</b><div class="tmeta"><span>'+(left!=null?t('tablesLeft',{n:left}):'')+'</span></div></div>'+
 '<div class="tact"><button class="btn btn-g btn-sm" data-act="'+(DB.me?'new-scene':'auth')+'" data-ev="'+e.id+'">'+ic(DB.me?'dice':'lock','xs')+(DB.me?({es:'Montar mesa',en:'Set up table',pl:'Przygotuj stół'}):({es:'Inicia sesión para montar mesa',en:'Sign in to set up a table',pl:'Zaloguj się, aby utworzyć stół'}))[LANG]+'</button>'+
+(DB.me?'<button class="btn btn-g btn-sm poll-start" data-act="new-poll" data-ev="'+esc(e.id)+'">'+({es:'Montar con votación',en:'Set up with a poll',pl:'Stół z głosowaniem'})[LANG]+'</button>':'')+
 (isAdmin()?'<button class="btn btn-g btn-sm" data-act="table-config" data-ev="'+e.id+'">'+ic('pencil','xs')+t('configTable')+'</button>':'')+'</div></div>';}
 function maxT(e){return e.maxTables||e.tables.length||0;}
 function tablesPill(e){var u=e.tables.filter(usedT).length,m=maxT(e);return '<span class="pill'+(m&&u>=m?' warn':'')+'">'+ic('table','xs')+t('tablesUsed',{a:u,b:m||'—'})+'</span>';}
@@ -1570,6 +1571,10 @@ function cxPill(c){if(c==null)return '<span class="pill">'+ic('gauge','xs')+'—
 var col=cxColor(c);return '<span class="pill cxp" style="color:'+col+';border-color:'+col+'55;background:'+col+'14">'+ic('gauge','xs')+cxLabel(c)+'</span>';}
 var MEEPLE='<path d="M12 2a3 3 0 013 3c0 .8-.3 1.6-.9 2.1 2.1.8 4 2.1 5.6 3.8l1.1 1.1c.6.6.6 1.5 0 2.1l-1.5 1.5c-.6.6-1.5.6-2.1 0l-1.4-1.3v3l2.5 3.3c.8 1 .1 2.4-1.2 2.4h-3.4c-.5 0-.9-.2-1.2-.6L12 19.9l-1.5 1.9c-.3.4-.7.6-1.2.6H5.9c-1.3 0-2-1.4-1.2-2.4l2.5-3.3v-3l-1.4 1.3c-.6.6-1.5.6-2.1 0l-1.5-1.5c-.6-.6-.6-1.5 0-2.1l1.1-1.1C4.9 9.2 6.8 7.9 8.9 7.1 8.3 6.6 8 5.8 8 5a3 3 0 013-3h1z"/>';
 function meeple(on){return '<svg class="meep'+(on?'':' free')+'" viewBox="0 0 24 24" aria-hidden="true">'+MEEPLE+'</svg>';}
+function joinLabel(free){
+  return '<span class="join-piece" aria-hidden="true">'+meeple(true)+ic('plus','xs')+'</span><span>'+t('join')+'</span>'+
+    (free?'<span class="join-spots">'+t('seatsLeft',{n:free})+'</span>':'');
+}
 function seatPips(tb){var n=seats(tb),f=tb.players.length,s='';
 for(var i=0;i<Math.min(n,12);i++)s+=meeple(i<f);
 return '<span class="seats" role="img" aria-label="'+t('seatsOf',{a:f,b:n})+'" title="'+t('seatsOf',{a:f,b:n})+'">'+s+(n>12?'<span class="t-xs t-dim">+'+(n-12)+'</span>':'')+'</span>';}
@@ -1631,22 +1636,40 @@ function statusHtml(){return OFFLINE?'<div class="glass statusbox reveal"><div c
 :'<div class="glass statusbox reveal"><p class="t-sm t-mut row" style="justify-content:center">'+ic('refresh','s')+t('loading')+'</p></div>';}
 var preview3d=import('./mesa/mesa.js'), previewStamp=0;
 var voting=import('./mesa/votacion.js');
+function pollProposal(e,ids,selection){
+  return act('poll/start',Object.assign({eventId:e.id,gameIds:ids},selection),function(r){
+    var n=r.tableIds.length;
+    toast(n===1?({es:'Votación abierta',en:'Poll started',pl:'Rozpoczęto głosowanie'})[LANG]:
+      ({es:'Votación abierta en '+n+' mesas',en:'Poll started at '+n+' tables',pl:'Rozpoczęto głosowanie przy '+n+' stołach'})[LANG],{type:'success'});
+  });
+}
+function pollTargets(e){
+  return [e].concat(DB.events.filter(function(other){return e.id!==other.id&&!isPast(other);}))
+    .flatMap(function(event){
+      return shownTables(event).filter(function(x){return canManageGames(x)&&(!x.poll||x.poll.closed);})
+        .map(function(x){return {id:x.id,eventId:event.id,date:pD(event.date,'12:00').toLocaleDateString(loc(),{day:'numeric',month:'short'}),title:event.title||event.organizer,
+          label:t('table',{n:x.n}),name:gName(x)||t('openTable')};});
+    });
+}
 function mountPoll(host,m){
   var e=EV(host.dataset.event),tb=findTb(e,host.dataset.pollTable),mine=mineIn(e);
   var p=mine&&mine.tb.id===tb.id?mine.p:null;
   var seat=p&&(p.mine||(p.guest&&TOK[p.id]))?p:null;
   var ref={eventId:e.id,tableId:tb.id,pollId:tb.poll?.id};
   var guestKey=seat&&seat.guest?'ibg_vote_'+ref.pollId+'_'+seat.id:null;
+  var choices=guestKey?lsGet(guestKey,[]):tb.poll?.myChoices||tb.poll?.mine;
   m.renderPoll(host,{
     table:tb,lang:LANG,manager:canManageGames(tb),seat:seat,confirm:askConfirm,
     games:DB.games,initial:tableGames(tb).map(function(g){return g.id;}),
-    choice:guestKey?lsGet(guestKey,null):tb.poll?.mine,
-    start:function(ids){return act('poll/start',Object.assign({},ref,{gameIds:ids}));},
+    choices:Array.isArray(choices)?choices:choices?[choices]:[],
+    targets:function(){return pollTargets(e);},
+    start:function(ids,selection){return pollProposal(e,ids,selection);},
     close:function(){return act('poll/close',ref);},
-    vote:function(id){
-      return api('poll/vote',Object.assign({},ref,{gameId:id,playerId:seat.id,token:guestKey?TOK[seat.id]:undefined}))
-        .then(function(){if(guestKey)lsSet(guestKey,id);return sync();})
-        .catch(function(err){toast(errMsg(err),{type:'warn'});return sync();});
+    refresh:sync,
+    vote:function(ids){
+      return api('poll/vote',Object.assign({},ref,{gameIds:ids,playerId:seat.id,token:guestKey?TOK[seat.id]:undefined}))
+        .then(function(result){if(guestKey)lsSet(guestKey,result.gameIds);return true;})
+        .catch(function(err){toast(errMsg(err),{type:'warn'});return false;});
     }
   });
 }
@@ -1716,8 +1739,14 @@ preview3d.then(function(m){if(pic.isConnected)pic.src=m.profilePicture(profileNi
 function closeModal(){if(modal==='newpass'&&mctx&&mctx.force&&!mctx.done&&DB.me&&DB.me.mustChangePw)return;if(typeof gtipHide==='function')gtipHide();modal=null;mctx=null;$('#mroot').classList.remove('on');if(!drawer)document.body.style.overflow='';
 if(lastFocus&&lastFocus.focus){try{lastFocus.focus();}catch(e){}}}
 function openDrawer(kind,id){closePop();drawer={kind:kind,id:id};lastFocus=document.activeElement;
-$('#dinner').innerHTML=drawerHtml();$('#drawer').classList.add('on');$('#dbd').classList.add('on');document.body.style.overflow='hidden';}
-function refreshDrawer(){if(drawer)$('#dinner').innerHTML=drawerHtml();}
+refreshDrawer();$('#drawer').classList.add('on');$('#dbd').classList.add('on');document.body.style.overflow='hidden';}
+function refreshDrawer(){
+  if(!drawer)return;
+  $('#dinner').innerHTML=drawerHtml();
+  if(drawer.kind==='event')voting.then(function(m){
+    $$('#dinner [data-poll-table]:empty').forEach(function(host){mountPoll(host,m);});
+  }).catch(console.error);
+}
 function closeDrawer(){drawer=null;$('#drawer').classList.remove('on');$('#dbd').classList.remove('on');if(!modal)document.body.style.overflow='';}
 function openPop(name,anchor,html){if(!anchor)return;pop={name:name};var p=$('#pop');p.innerHTML=html;p.classList.add('on');
 var r=anchor.getBoundingClientRect(),w=p.offsetWidth,h=p.offsetHeight;
@@ -1771,7 +1800,8 @@ var g=tb.gameId?G(tb.gameId):null,nm=g?g.name:'',past=isPast(e),f=freeSeats(tb),
 if(past){if(isMine&&mine.p.mine)action='<button class="btn btn-p btn-sm" data-act="myres" data-ev="'+e.id+'" data-tb="'+tb.id+'">'+ic('medal','xs')+t('myRes')+'</button>';else if(tb.players.some(function(p){return p.points!=null;}))action='<span class="pill lime">'+t('results')+'</span>';}
 else if(isMine)action=(TOK[mine.p.id]||mine.p.mine||isAdmin())?'<button class="btn btn-d btn-sm" data-act="leave" data-ev="'+e.id+'" data-tb="'+tb.id+'">'+ic('logout','xs')+t('leave')+'</button>':'<span class="pill lime" title="'+esc(t('noToken'))+'">'+ic('okc','xs')+t('youHere')+'</span>';
 else if(f<=0)action='<span class="pill bad">'+t('full')+'</span>';
-else action='<button class="btn btn-p btn-sm" data-act="join" data-ev="'+e.id+'" data-tb="'+tb.id+'">'+ic('hand','xs')+t('join')+' · '+t('seatsLeft',{n:f})+'</button>';
+else if(!mine)action='<button class="btn btn-join" data-act="join" data-ev="'+e.id+'" data-tb="'+tb.id+'">'+joinLabel(f)+'</button>';
+else action='<span class="pill lime">'+t('seatsLeft',{n:f})+'</span>';
 var scores='';
 if(past&&tb.players.length){
 scores='<div class="scores">'+tb.players.slice().sort(function(a,b){return (a.place||99)-(b.place||99);}).map(function(p){
@@ -1827,7 +1857,7 @@ return '<article class="card reveal'+(hero?' hero':' lift')+'" data-card="'+e.id
 '<span class="row">'+ic('clock','xs')+esc(e.start)+'–'+esc(e.end)+'</span></div>'+
 '<div class="row wrapf" style="margin-top:10px">'+tablesPill(e)+'<span class="meter"><i style="width:'+pct+'%"></i></span><span class="mono t-xs t-mut">'+t('seatsOf',{a:taken,b:tot})+'</span></div></div>'+
 '<div class="row wrapf">'+
-(!past?'<button class="btn btn-p'+(hero?' btn-lg':'')+'" data-act="join" data-ev="'+e.id+'">'+ic('hand','s')+t('join')+'</button>':'')+
+(!past&&!mine?'<button class="btn btn-join" data-act="join" data-ev="'+e.id+'">'+joinLabel()+'</button>':'')+
 '<button class="btn btn-g" data-act="avail" data-ev="'+e.id+'">'+ic('dice','s')+t('avail')+'</button>'+
 (isAdmin()?(canEv(e)?'<button class="ib" data-act="ev-edit" data-id="'+e.id+'" title="'+t('editEv')+'">'+ic('pencil','s')+'</button>':'')+
 '<button class="ib" data-act="ev-dup" data-id="'+e.id+'" title="'+t('dupEv')+'">'+ic('copy','s')+'</button>'+
@@ -1866,7 +1896,7 @@ return '<article class="rib'+(past?' past':'')+(open?' open':'')+(mine?' mine':'
 '<div class="row wrapf" style="gap:8px">'+whenChip(e)+tablesPill(e)+
 (p&&p.map?'<a href="'+esc(p.map)+'" target="_blank" rel="noopener" class="pill">'+ic('pin','xs')+t('map')+'</a>':'')+
 '<span class="pill">'+ic('clock','xs')+esc(e.start)+'–'+esc(e.end)+'</span><span class="grow"></span>'+
-(!past?'<button class="btn btn-p btn-sm" data-act="join" data-ev="'+e.id+'">'+ic('hand','s')+t('join')+'</button>':'')+
+(!past&&!mine?'<button class="btn btn-join" data-act="join" data-ev="'+e.id+'">'+joinLabel()+'</button>':'')+
 '<button class="btn btn-g btn-sm" data-act="avail" data-ev="'+e.id+'">'+ic('dice','s')+t('avail')+'</button>'+
 (isAdmin()?(canEv(e)?'<button class="ib" data-act="ev-edit" data-id="'+e.id+'" title="'+t('editEv')+'">'+ic('pencil','s')+'</button>':'')+
 '<button class="ib" data-act="ev-dup" data-id="'+e.id+'" title="'+t('dupEv')+'">'+ic('copy','s')+'</button>'+
@@ -2286,7 +2316,7 @@ return '<button type="button" class="opt'+(off?' off':'')+(c.tb===x.id?' on':'')
 '<div class="panel row wrapf"><span class="grow t-xs t-mut" style="min-width:170px">'+t('availS')+'</span>'+
 '<button class="btn btn-g btn-sm" data-act="avail" data-ev="'+e.id+'">'+ic('dice','xs')+t('avail')+'</button></div>'+
 '<div class="mfoot"><button class="btn btn-g" data-act="modal-close">'+t('cancel')+'</button>'+
-'<button class="btn btn-p btn-lg" data-act="join-do" data-ev="'+e.id+'"'+(anyFree?'':' disabled')+'>'+ic('hand','s')+t('join')+'</button></div></div>';}
+'<button class="btn btn-join" data-act="join-do" data-ev="'+e.id+'"'+(anyFree?'':' disabled')+'>'+joinLabel()+'</button></div></div>';}
 if(modal==='avail'){
 e=EV(c.ev);if(!e)return '';var q=nrm(c.q||''),past=isPast(e),hasHost=hostHas(e);
 var match=function(x){return !q||nrm(x.name+' '+x.owner).indexOf(q)>=0;};
@@ -2596,7 +2626,7 @@ return '<div class="dhead"><span class="pill warn">'+ic('cal','xs')+t('events')+
 (placeMedia.image(p,'pin',LANG,esc)||'<span style="width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:rgba(34,211,238,.15);color:#67e8f9">'+ic('pin','s')+'</span>')+
 '<span class="grow"><b class="t-sm trunc" style="display:block">'+esc(p?p.name:'—')+'</b><i class="t-xs t-dim trunc" style="display:block;font-style:normal">'+esc(p?p.address:'')+' · '+esc(p?p.city:'')+'</i></span>'+
 (p&&p.map?'<a class="ib" href="'+esc(p.map)+'" target="_blank" rel="noopener">'+ic('ext','s')+'</a>':'')+'</div>'+
-(!past?'<button class="btn btn-p btn-full btn-lg" style="margin-top:12px" data-act="join" data-ev="'+e.id+'">'+ic('hand','s')+t('join')+'</button>':'')+
+(!past&&!mineIn(e)?'<button class="btn btn-join btn-full" style="margin-top:12px" data-act="join" data-ev="'+e.id+'">'+joinLabel()+'</button>':'')+
 '<div class="row" style="margin-top:16px">'+tablesPill(e)+'</div>'+
 '<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">'+shownTables(e).map(function(tb){return tableRow(e,tb);}).join('')+freeTableRow(e)+'</div>'+
 reqBlock(e)+(e.notes?'<div class="panel t-sm t-mut" style="margin-top:12px">'+esc(e.notes)+'</div>':'')+rateBlock+'</div>'+
@@ -3234,6 +3264,14 @@ if(!tb||freeSeats(tb)<=0)break;var nv=($('#jName')||{}).value;mctx.tb=tb.id;refr
 if(nv!=null&&$('#jName'))$('#jName').value=nv;break;}
 case 'join-do':doJoin(eid,mctx.tb);break;
 case 'leave':doLeave(eid,tbid);break;
+case 'new-poll':{
+  var pollEvent=EV(eid);
+  if(!DB.me){openModal('auth',{mode:'login'});break;}
+  if(!DB.me.nick){openModal('nickpick',{});break;}
+  if(!pollEvent||isPast(pollEvent))break;
+  voting.then(function(m){m.propose({games:DB.games,lang:LANG,opener:el,
+    start:function(ids,selection){return pollProposal(pollEvent,ids,selection);}
+  });});break;}
 case 'new-scene':
 case 'manage-games':{
   var gameEvent=EV(eid),editing=a==='manage-games';

@@ -4,6 +4,8 @@ import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import api from '../netlify/functions/api.mjs';
 import { coverImage, coverUrls, tableBoxes } from '../public/mesa/portadas.js';
+import { styles, stickerText } from '../public/mesa/opciones.js';
+import { outfit } from '../public/mesa/vestuario.js';
 
 const db = new PGlite();
 const origin = 'http://localhost:8888';
@@ -167,6 +169,37 @@ test('Cara, color, accesorio y pegatina se guardan por separado y se validan en 
   await call('me/meeple',{meeple:{...base,style:'unknown'}},'owner',400);
 });
 
+test('El campo de texto recupera los nombres e iniciales de perfiles anteriores',()=>{
+  assert.equal(stickerText({mode:'initials',initials:'PG',name:'Pedro'},'Otro'),'PG');
+  assert.equal(stickerText({mode:'initials',initials:''},'María del-Mar'),'MDM');
+  assert.equal(stickerText({mode:'name',initials:'PG',name:'Pedro'},'Otro'),'Pedro');
+  assert.equal(stickerText({text:'  P. G.  '},'Pedro'),'P. G.');
+  assert.equal(stickerText({text:'',mode:'initials',initials:'PG'},'Otro'),'');
+});
+
+test('Los ocho accesorios de temporada tienen geometría válida y se guardan con texto en el perfil y la mesa',async()=>{
+  const seasonal=['navidad','nochevieja','primavera','besos','calabaza','pascua','flotador','buceo'];
+  assert.deepEqual(styles.slice(16),seasonal);
+  const {playerId}=await call('join',{eventId,tableId:'existing'},'owner');
+  for(const style of seasonal){
+    const model=outfit(style);
+    assert.ok(model.children.length>0,style);
+    for (const mesh of model.children){
+      assert.ok(mesh.geometry.index.count>0);
+      for (const attr of Object.values(mesh.geometry.attributes))assert.ok(attr.array.every(Number.isFinite),style);
+    }
+    const meeple={style,face:'stars',tint:'#17afa1',badge:'etiqueta',text:'Łucía 42'};
+    await call('me/meeple',{meeple},'owner');
+    assert.deepEqual((await call('state',null,'owner')).me.meeple,meeple);
+    assert.deepEqual((await tables(null))[0].players.find(p=>p.id===playerId).meeple,meeple);
+  }
+  const base={style:'navidad',face:'smile',tint:'#123abc',badge:'comic'};
+  await call('me/meeple',{meeple:{...base,text:[]}},'owner',400);
+  await call('me/meeple',{meeple:{...base,text:'  ABCDEFGHIJKLMN  '}},'owner');
+  assert.equal((await call('state',null,'owner')).me.meeple.text,'ABCDEFGHIJKL');
+  await call('leave',{playerId},'owner');
+});
+
 test('El dueño propone, solo las plazas de esa mesa votan y el cierre conserva el resultado',async()=>{
   const table={eventId,tableId:'existing'};
   const proposal={...table,gameIds:['test-3','test-1','test-2']};
@@ -176,7 +209,9 @@ test('El dueño propone, solo las plazas de esa mesa votan y el cierre conserva 
   await call('poll/start',proposal,'guest',403);
   for(const gameIds of [['test-0'],['test-0','test-0'],['test-0','unknown']])
     await call('poll/start',{...table,gameIds},'owner',400);
+  await call('poll/start',{...proposal,multiple:'false'},'owner',400);
   const {id:pollId}=await call('poll/start',proposal,'owner');
+  assert.equal((await poll()).multiple,false);
   await call('poll/start',proposal,'owner',409);
   const ref={...table,pollId};
   await call('poll/vote',{...ref,gameId:'test-1'},'owner',403);
@@ -193,7 +228,9 @@ test('El dueño propone, solo las plazas de esa mesa votan y el cierre conserva 
   assert.deepEqual(await totals(),[0,1,0]);
   assert.equal((await poll('guest')).mine,'test-1');
   assert.equal((await poll('owner')).mine,null);
-  await call('poll/vote',{...vote,gameId:'test-2'},'guest');
+  await call('poll/vote',{...ref,...member,gameIds:['test-1','test-2'],multiple:true},'guest',400);
+  assert.deepEqual((await poll('guest')).myChoices,['test-1']);
+  await call('poll/vote',{...ref,...member,gameIds:['test-2']},'guest');
   assert.deepEqual(await totals(),[0,0,1]);
   await call('poll/vote',{...vote,gameId:null},'guest');
   assert.deepEqual(await totals(),[0,0,0]);
@@ -218,6 +255,133 @@ test('El dueño propone, solo las plazas de esa mesa votan y el cierre conserva 
   await call('poll/close',ref,'owner',409);
   await call('poll/close',{...ref,pollId:next.id},'owner');
   assert.deepEqual(await totals(),[0,0,0]);
+  assert.equal((await poll()).voters,0);
+});
+
+test('El voto múltiple cuenta una vez cada plaza y cada juego seleccionado, incluso tras el cierre',async()=>{
+  const gameIds=['test-1','test-2','test-3'];
+  const {id:pollId,tableId}=await call('poll/start',{eventId,newTable:true,seats:6,gameIds,multiple:true},'owner');
+  const table={eventId,tableId};
+  const ref={...table,pollId};
+  const poll=async who=>(await tables(who)).find(t=>t.id===tableId).poll;
+  const check=async (voters,totals)=>{
+    const result=await poll();
+    assert.equal(result.voters,voters);
+    assert.deepEqual(result.options.map(g=>g.votes),totals);
+    assert.deepEqual(result.myChoices,[]);
+  };
+  assert.equal((await poll()).multiple,true);
+  const member=await call('join',table,'guest');
+  const visitor=await call('join',{...table,name:'Visitor'},null);
+  const vote=ids=>call('poll/vote',{...ref,...member,gameIds:ids},'guest');
+  const first=gameIds.slice(0,2);
+  await vote(first);
+  await vote(first);
+  await check(1,[1,1,0]);
+  assert.deepEqual((await poll('guest')).myChoices.sort(),first);
+  assert.deepEqual((await poll('owner')).myChoices,[]);
+  for(const ids of [[...first,'unknown'],['test-1','test-1'],null,'test-1'])
+    await call('poll/vote',{...ref,...member,gameIds:ids},'guest',400);
+  await call('poll/vote',{...ref,...member,gameIds:first,gameId:null},'guest',400);
+  await call('poll/vote',{...ref,...visitor,gameIds:first,token:'incorrect'},null,403);
+  await check(1,[1,1,0]);
+  await call('poll/vote',{...ref,...visitor,gameIds:gameIds.slice(1)},null);
+  await check(2,[1,2,1]);
+  await vote(['test-2']);
+  await check(2,[0,2,1]);
+  await vote([]);
+  await check(1,[0,1,1]);
+  await call('leave',visitor,null);
+  await check(0,[0,0,0]);
+  await vote(gameIds);
+  await call('poll/close',ref,'owner');
+  await call('poll/vote',{...ref,...member,gameIds:[]},'guest',409);
+  await call('leave',member,'guest');
+  await check(1,[1,1,1]);
+  await call('table/remove',table,'owner');
+});
+
+const destinations=ids=>ids.map(tableId=>({eventId,tableId}));
+test('La misma propuesta puede abrirse en todas las mesas con permisos, recuentos y cierres independientes',async()=>{
+  const gameIds=['test-1','test-3','test-4'];
+  const proposal={eventId,gameIds};
+  const tableIds=['existing','unowned'];
+  const get=async id=>(await tables('owner')).find(t=>t.id===id);
+  const previous=(await get('existing')).poll.id;
+  const targets=destinations(tableIds);
+  for(const ids of [[],['existing','existing']])await call('poll/start',{...proposal,targets:destinations(ids)},'admin',400);
+  await call('poll/start',{...proposal,targets:destinations(['existing','missing'])},'admin',404);
+  await call('poll/start',{...proposal,targets},'owner',403);
+  assert.equal((await get('existing')).poll.id,previous);
+  assert.equal((await get('unowned')).poll,null);
+  const result=await call('poll/start',{...proposal,targets,multiple:true},'org');
+  assert.deepEqual(result.tableIds,tableIds);
+  const [a,b]=await tables('owner');
+  assert.notEqual(a.poll.id,b.poll.id);
+  assert.equal(a.poll.multiple,true);
+  assert.equal(b.poll.multiple,true);
+  assert.deepEqual(a.poll.options,b.poll.options);
+  const member=await call('join',{eventId,tableId:a.id},'guest');
+  const visitor=await call('join',{eventId,tableId:b.id,name:'Visitor'},null);
+  const refA={eventId,tableId:a.id,pollId:a.poll.id};
+  const refB={eventId,tableId:b.id,pollId:b.poll.id};
+  await call('poll/vote',{...refA,...member,gameId:gameIds[0]},'guest');
+  await call('poll/vote',{...refB,...member,gameId:gameIds[1]},'guest',403);
+  await call('poll/vote',{...refB,...visitor,pollId:a.poll.id,gameId:gameIds[1]},null,409);
+  await call('poll/close',refA,'owner');
+  await call('poll/start',{...proposal,targets},'admin',409);
+  await call('poll/vote',{...refB,...visitor,gameId:gameIds[1]},null);
+  const [afterA,afterB]=await tables('owner');
+  assert.equal(afterA.poll.closed,true);
+  assert.equal(afterB.poll.closed,false);
+  assert.deepEqual(afterA.poll.options.map(g=>g.votes),[1,0,0]);
+  assert.deepEqual(afterB.poll.options.map(g=>g.votes),[0,1,0]);
+  await call('poll/close',refB,'admin');
+  await call('leave',member,'guest');
+  await call('leave',visitor,null);
+});
+
+test('Dos mesas con el mismo número en fechas distintas respetan la privacidad de cada evento',async()=>{
+  await db.exec(`
+    INSERT INTO events (id,date,organizer,max_tables,pass_hash,created_at,updated_at)
+      VALUES ('other-night','2099-12-02','Organizer',8,'test-locked',0,0);
+    INSERT INTO event_tables (id,event_id,n,owner_user_id) VALUES ('other-table','other-night',1,'owner');
+  `);
+  const target={eventId:'other-night',tableId:'other-table'};
+  const proposal={eventId,gameIds:['test-1','test-3'],targets:[...destinations(['existing']),target]};
+  await call('poll/start',proposal,'owner',403);
+  assert.equal((await tables('owner'))[0].poll.closed,true);
+  await db.exec("UPDATE events SET pass_hash=NULL WHERE id='other-night'");
+  await call('poll/start',{...proposal,targets:[{eventId,tableId:target.tableId}]},'owner',404);
+  const result=await call('poll/start',proposal,'owner');
+  const state=await call('state',null,'owner');
+  const one=state.events.find(e=>e.id===eventId).tables[0];
+  const two=state.events.find(e=>e.id===target.eventId).tables[0];
+  assert.deepEqual(result.tableIds,[one.id,two.id]);
+  assert.notEqual(one.poll.id,two.poll.id);
+  assert.equal(one.n,two.n);
+  await call('poll/close',{eventId,tableId:one.id,pollId:one.poll.id},'owner');
+  await db.exec("DELETE FROM events WHERE id='other-night'");
+});
+
+test('Montar una mesa con votación reserva las plazas y permite al dueño proponer en varias mesas',async()=>{
+  const proposal={eventId,gameIds:['test-1','test-2']};
+  const create={...proposal,newTable:true,seats:7};
+  const count=(await tables()).length;
+  await call('poll/start',create,null,401);
+  await call('poll/start',{...create,seats:14},'owner',400);
+  await call('poll/start',{...create,gameIds:['test-1','unknown']},'owner',400);
+  assert.equal((await tables()).length,count);
+  const {id:pollId,tableId}=await call('poll/start',create,'owner');
+  const tb=(await tables('owner')).find(t=>t.id===tableId);
+  assert.equal(tb.canEditGames,true);
+  assert.equal(tb.max,7);
+  assert.deepEqual(tb.gameIds,[]);
+  assert.equal(tb.poll.id,pollId);
+  await call('poll/close',{eventId,tableId,pollId},'owner');
+  await call('poll/start',{...proposal,targets:destinations(['existing',tableId])},'owner');
+  assert.equal((await tables('owner')).filter(t=>t.poll&&!t.poll.closed).length,2);
+  await call('table/remove',{eventId,tableId},'owner');
 });
 
 test('Solo Main Admin puede guardar imágenes de lugares y se sirven desde Blobs',async t=>{

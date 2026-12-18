@@ -86,13 +86,13 @@ function cafe(){
 export const room=cafe();
 const faces=new Map();
 // El visor reproduce los ojos de la expresión actual, también durante el salto.
-export function visorEyes(mood){
-  const key='visor-'+mood;
+export function visorEyes(mood,color='#8cffff'){
+  const key=color+mood;
   if(faces.has(key))return faces.get(key);
   const c=surface(384,384);
   c.drawImage(expression(mood).map.image,0,0,384,216,0,0,384,216);
   c.globalCompositeOperation='source-in';
-  c.fillStyle='#8cffff';c.fillRect(0,0,384,216);
+  c.fillStyle=color;c.fillRect(0,0,384,216);
   const m=new T.MeshBasicMaterial({map:texture(c),transparent:true,depthWrite:false});
   faces.set(key,m);return m;
 }

@@ -1,6 +1,6 @@
 import {Stage,portrait} from './escena.js';
 import {styles,colors} from './modelos.js';
-import {faces,restingFace} from './opciones.js';
+import {faces,restingFace,stickerText,cleanText} from './opciones.js';
 import {expression} from './texturas.js';
 import {stickerCanvas} from './pegatinas.js';
 
@@ -9,13 +9,76 @@ const badges=['none','etiqueta','escudo','comic','neon','corazon'];
 const storageKey=id=>id?'ibg.meeple.v1.'+id:'ibg.meeple.v1';
 const hex=v=>/^#[0-9a-f]{6}$/i.test(v);
 const copy={
-  es:['Personaliza tu meeple','Color de la madera','Otro color','Accesorio','Pegatina','Sin pegatina','Etiqueta','Escudo','Cómic','Neón','Corazón','Iniciales','Nombre','Guardar mi meeple','Arrastra para girar','Se guarda en este navegador.','Se usará tu apodo si lo dejas vacío.','No se ha podido guardar. Comprueba el almacenamiento del navegador.','Tú','Probar animación','Nombre corto','Tu meeple','Guardado','Volver al frente'],
-  en:['Customize your meeple','Wood color','Custom color','Accessory','Sticker','No sticker','Label','Shield','Comic','Neon','Heart','Initials','Name','Save my meeple','Drag to rotate','Saved in this browser.','Leave blank to use your nickname.','Unable to save. Check browser storage.','You','Try animation','Short name','Your meeple','Saved','Face forward'],
-  pl:['Dostosuj pionek','Kolor drewna','Inny kolor','Dodatek','Naklejka','Bez naklejki','Etykieta','Tarcza','Komiks','Neon','Serce','Inicjały','Imię','Zapisz mój pionek','Przeciągnij, aby obrócić','Zapis w tej przeglądarce.','Zostaw puste, aby użyć pseudonimu.','Zapis nie powiódł się. Sprawdź pamięć przeglądarki.','Ty','Sprawdź animację','Krótkie imię','Twój pionek','Zapisano','Obróć do przodu']
+  es:{
+    title:"Personaliza tu meeple",
+    color:"Color de la madera",
+    custom:"Otro color",
+    accessory:"Accesorio",
+    sticker:"Pegatina",
+    none:"Sin pegatina",
+    etiqueta:"Etiqueta",
+    escudo:"Escudo",
+    comic:"Cómic",
+    neon:"Neón",
+    corazon:"Corazón",
+    text:"Texto",
+    save:"Guardar mi meeple",
+    drag:"Arrastra para girar",
+    local:"Se guarda en este navegador.",
+    fallback:"Se usará tu apodo si lo dejas vacío.",
+    error:"No se ha podido guardar. Comprueba el almacenamiento del navegador.",
+    you:"Tú",
+    play:"Probar animación",
+    yourPiece:"Tu meeple",
+    front:"Volver al frente"
+  },
+  en:{
+    title:"Customize your meeple",
+    color:"Wood color",
+    custom:"Custom color",
+    accessory:"Accessory",
+    sticker:"Sticker",
+    none:"No sticker",
+    etiqueta:"Label",
+    escudo:"Shield",
+    comic:"Comic",
+    neon:"Neon",
+    corazon:"Heart",
+    text:"Text",
+    save:"Save my meeple",
+    drag:"Drag to rotate",
+    local:"Saved in this browser.",
+    fallback:"Leave blank to use your nickname.",
+    error:"Unable to save. Check browser storage.",
+    you:"You",
+    play:"Try animation",
+    yourPiece:"Your meeple",
+    front:"Face forward"
+  },
+  pl:{
+    title:"Dostosuj pionek",
+    color:"Kolor drewna",
+    custom:"Inny kolor",
+    accessory:"Dodatek",
+    sticker:"Naklejka",
+    none:"Bez naklejki",
+    etiqueta:"Etykieta",
+    escudo:"Tarcza",
+    comic:"Komiks",
+    neon:"Neon",
+    corazon:"Serce",
+    text:"Tekst",
+    save:"Zapisz mój pionek",
+    drag:"Przeciągnij, aby obrócić",
+    local:"Zapis w tej przeglądarce.",
+    fallback:"Zostaw puste, aby użyć pseudonimu.",
+    error:"Zapis nie powiódł się. Sprawdź pamięć przeglądarki.",
+    you:"Ty",
+    play:"Sprawdź animację",
+    yourPiece:"Twój pionek",
+    front:"Obróć do przodu"
+  }
 };
-function clean(v,max){
-  return Array.from(String(v||'').normalize('NFC').replace(/[\x00-\x1f]/g,'').trim()).slice(0,max).join('');
-}
 export function readLook(account){
   let data={},style='fiesta';
   try{
@@ -25,15 +88,12 @@ export function readLook(account){
   }catch{}
   if(styles.includes(data.style))style=data.style;
   return {style,face:restingFace(style,data.face),tint:hex(data.tint)?data.tint:colors[styles.indexOf(style)%colors.length],
-    badge:badges.includes(data.badge)?data.badge:'none',mode:data.mode==='name'?'name':'initials',
-    name:clean(data.name,12),initials:clean(data.initials,3)};
-}
-function automatic(mode,nick){
-  if(mode==='name')return clean(nick,12);
-  return nick.trim().split(/[\s._-]+/u).filter(Boolean).map(w=>Array.from(w)[0]).slice(0,3).join('').toUpperCase();
+    badge:badges.includes(data.badge)?data.badge:'none',
+    ...(typeof data.text==='string'?{text:cleanText(data.text)}:
+      {mode:data.mode,name:cleanText(data.name),initials:cleanText(data.initials,3)})};
 }
 export function outfitData(look,nick){
-  const text=look[look.mode]||automatic(look.mode,nick);
+  const text=stickerText(look,nick)||cleanText(nick);
   return {style:look.style,face:restingFace(look.style,look.face),tint:look.tint,sticker:look.badge!=='none'&&text?{shape:look.badge,text}:null};
 }
 function tag(t,cls,text){
@@ -47,11 +107,13 @@ function selection(node,value){
 }
 export function customize({look,lang,nick,labels,opener,onSave,saveProfile}){
   if(document.querySelector('.closet3d[open]'))return;
-  const draft={...look,face:restingFace(look.style,look.face)},t=copy[lang]||copy.es;
-  const name=nick||t[18];
+  const t=copy[lang]||copy.es;
+  const name=nick||t.you;
+  const draft={style:look.style,tint:look.tint,badge:look.badge,face:restingFace(look.style,look.face),
+    text:stickerText(look,look.badge==='none'?'':name)};
   const d=tag('dialog','closet3d'),top=tag('header',''),columns=tag('div','atelier3d');
   d.setAttribute('aria-labelledby','studioTitle');
-  const title=tag('h3','',t[0]);title.id='studioTitle';
+  const title=tag('h3','',t.title);title.id='studioTitle';
   const close=btn('×','x3d',()=>d.close());close.setAttribute('aria-label',labels.close);
   top.append(title,close);
   const preview=new Stage(true),room=tag('div','test3d'),left=tag('div','preview3d');
@@ -70,7 +132,7 @@ export function customize({look,lang,nick,labels,opener,onSave,saveProfile}){
     preview.update([figure()],labels.bye,true);
     if(preview.moving)preview.finish();
     rotate();
-    c.setAttribute('aria-label',[t[21],labels.faces[faces.indexOf(draft.face)],labels.styles[styles.indexOf(draft.style)],figure().sticker?.text].filter(Boolean).join(' · '));
+    c.setAttribute('aria-label',[t.yourPiece,labels.faces[faces.indexOf(draft.face)],labels.styles[styles.indexOf(draft.style)],figure().sticker?.text].filter(Boolean).join(' · '));
   }
   function play(){
     clearTimeout(restore);
@@ -87,16 +149,16 @@ export function customize({look,lang,nick,labels,opener,onSave,saveProfile}){
   c.onpointerup=c.onpointercancel=c.onlostpointercapture=()=>{drag=null};
   c.onpointerleave=c.onclick=null;
   const playBar=tag('div','spin3d');
-  playBar.append(btn(t[19],'btn btn-g btn-sm',play),btn('↺','ib',()=>{angle=0;rotate()}));
-  playBar.lastChild.setAttribute('aria-label',t[23]);playBar.lastChild.title=t[23];
-  left.append(room,tag('p','drag3d',t[14]),playBar);
+  playBar.append(btn(t.play,'btn btn-g btn-sm',play),btn('↺','ib',()=>{angle=0;rotate()}));
+  playBar.lastChild.setAttribute('aria-label',t.front);playBar.lastChild.title=t.front;
+  left.append(room,tag('p','drag3d',t.drag),playBar);
   function group(label,cls){
     const header=tag('h4','',label),g=tag('div',cls);g.setAttribute('role','group');g.setAttribute('aria-label',label);
     right.append(header,g);return g;
   }
-  const swatches=group(t[1],'palette3d');
+  const swatches=group(t.color,'palette3d');
   const picker=tag('input','');
-  picker.type='color';picker.setAttribute('aria-label',t[2]);picker.value=draft.tint;
+  picker.type='color';picker.setAttribute('aria-label',t.custom);picker.value=draft.tint;
   function color(v){
     draft.tint=v;picker.value=v;selection(swatches,v);
     picker.parentElement.classList.toggle('customized',!palette.includes(v));
@@ -104,9 +166,9 @@ export function customize({look,lang,nick,labels,opener,onSave,saveProfile}){
   }
   for(const v of palette){
     const b=btn('','swatch3d',()=>color(v));b.value=v;b.style.setProperty('--swatch',v);
-    b.setAttribute('aria-label',t[1]+' '+v);swatches.append(b);
+    b.setAttribute('aria-label',t.color+' '+v);swatches.append(b);
   }
-  const custom=tag('label','custom3d');custom.title=t[2];custom.append(picker);swatches.append(custom);
+  const custom=tag('label','custom3d');custom.title=t.custom;custom.append(picker);swatches.append(custom);
   picker.oninput=()=>color(picker.value);
   const expressions=group(labels.face,'faces3d');
   faces.forEach((v,i)=>{
@@ -119,7 +181,7 @@ export function customize({look,lang,nick,labels,opener,onSave,saveProfile}){
     b.append(img);expressions.append(b);
   });
   selection(expressions,draft.face);
-  const accessories=group(t[3],'looks3d');
+  const accessories=group(t.accessory,'looks3d');
   const groups=tag('span','modes3d');
   accessories.previousElementSibling.className='accessory-heading';
   accessories.previousElementSibling.append(groups);
@@ -139,39 +201,37 @@ export function customize({look,lang,nick,labels,opener,onSave,saveProfile}){
   labels.groups.forEach((label,i)=>{
     const b=btn(label,'',()=>showGroup(i));b.value=String(i);groups.append(b);
   });
-  const decals=group(t[4],'patches3d');
-  const controls=tag('div','lettering3d'),modes=tag('div','modes3d'),input=tag('input','in');
-  input.autocomplete='off';input.spellcheck=false;
-  controls.append(modes,input,tag('p','',t[16]));right.append(controls);
+  const decals=group(t.sticker,'patches3d');
+  const controls=tag('div','lettering3d'),input=tag('input','in');
+  const label=tag('label','',t.text),count=tag('span','text-count3d');
+  input.id=label.htmlFor='stickerText';
+  input.autocomplete='off';input.spellcheck=false;input.placeholder=cleanText(name);
+  input.value=draft.text;input.maxLength=12;
+  controls.append(label,input,count,tag('p','',t.fallback));right.append(controls);
   function lettering(){
     selection(decals,draft.badge);controls.hidden=draft.badge==='none';
-    selection(modes,draft.mode);
-    const initials=draft.mode==='initials';
-    input.maxLength=initials?3:12;
-    input.setAttribute('aria-label',initials?t[11]:t[20]);
-    input.placeholder=automatic(draft.mode,name);
-    input.value=draft[draft.mode];
+    count.textContent=Array.from(draft.text).length+' / 12';
+    const text=draft.text||input.placeholder;
+    for(const b of decals.children){
+      if(b.value==='none'||b.dataset.text===text)continue;
+      b.replaceChildren(stickerCanvas(b.value,text,168));
+      b.dataset.text=text;
+    }
   }
-  badges.forEach((v,i)=>{
+  badges.forEach(v=>{
     const b=btn(v==='none'?'∅':'','patch3d',()=>{
       draft.badge=v;angle=0;lettering();render();
     });
-    if(i)b.append(stickerCanvas(v,'AB'));
-    b.title=t[i+5];b.setAttribute('aria-label',b.title);b.value=v;decals.append(b);
+    b.title=t[v];b.setAttribute('aria-label',b.title);b.value=v;decals.append(b);
   });
-  for(const mode of ['initials','name']){
-    const b=btn(t[mode==='name'?12:11],'',()=>{draft.mode=mode;angle=0;lettering();render()});
-    b.value=mode;modes.append(b);
-  }
   input.oninput=()=>{
-    const initial=draft.mode==='initials';
-    draft[draft.mode]=clean(initial?input.value.toUpperCase():input.value,initial?3:12);
-    angle=0;render();
+    draft.text=cleanText(input.value);
+    angle=0;lettering();render();
   };
-  input.onblur=()=>input.value=draft[draft.mode];
-  const hint=saveProfile?{es:'Se guarda en tu cuenta y se ve en tus mesas.',en:'Saved to your account and visible at your tables.',pl:'Zapis na koncie. Pionek będzie widoczny przy stołach.'}[lang]:t[15];
+  input.onblur=()=>input.value=draft.text;
+  const hint=saveProfile?{es:'Se guarda en tu cuenta y se ve en tus mesas.',en:'Saved to your account and visible at your tables.',pl:'Zapis na koncie. Pionek będzie widoczny przy stołach.'}[lang]:t.local;
   const actions=tag('div','actions3d'),status=tag('span','',hint);status.setAttribute('role','status');
-  actions.append(status,btn(t[13],'btn btn-p',async e=>{
+  actions.append(status,btn(t.save,'btn btn-p',async e=>{
     const save=e.currentTarget,chosen={...draft};
     save.disabled=true;
     try{
@@ -180,7 +240,7 @@ export function customize({look,lang,nick,labels,opener,onSave,saveProfile}){
       }else localStorage.setItem(storageKey(),JSON.stringify(chosen));
       if(d.open){onSave(chosen);d.close()}
     }catch{
-      status.textContent=saveProfile?{es:'No se pudo guardar en tu cuenta.',en:'Could not save to your account.',pl:'Nie udało się zapisać na koncie.'}[lang]:t[17];
+      status.textContent=saveProfile?{es:'No se pudo guardar en tu cuenta.',en:'Could not save to your account.',pl:'Nie udało się zapisać na koncie.'}[lang]:t.error;
     }finally{save.disabled=false}
   }));
   columns.append(left,right);d.append(top,columns,actions);document.body.append(d);
@@ -196,5 +256,5 @@ export function customize({look,lang,nick,labels,opener,onSave,saveProfile}){
   };
   selection(swatches,draft.tint);
   custom.classList.toggle('customized',!palette.includes(draft.tint));
-  lettering();d.showModal();render();showGroup(styles.indexOf(draft.style)>=8?1:0);
+  lettering();d.showModal();render();showGroup(Math.floor(styles.indexOf(draft.style)/8));
 }
