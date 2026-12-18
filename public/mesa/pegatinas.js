@@ -45,7 +45,7 @@ function title(c,text,y,w,h,ink,shadow){
   const sx=w/(bw+10), sy=h/(bh+10);
   // Mantener el cuerpo de la letra alto también en nombres de más de 6 letras.
   c.translate(cx,y);
-  c.scale(Math.min(sx,sy*1.12),Math.min(sy,sx*1.58));
+  c.scale(Math.min(sx,sy*1.07),Math.min(sy,sx*1.3));
   const dx=partial?0:(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2;
   const dy=(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
   c.lineWidth=9;
@@ -59,10 +59,13 @@ function title(c,text,y,w,h,ink,shadow){
 function etiqueta(c,text){
   const ink='#192e4e';
   const card=new Path2D();
-  card.roundRect(51,55,666,338,79);
+  card.moveTo(123,55);card.lineTo(645,55);card.arcTo(717,55,717,126,69);
+  card.lineTo(717,298);card.lineTo(621,393);card.lineTo(123,393);
+  card.arcTo(51,393,51,321,72);card.lineTo(51,127);card.arcTo(51,55,123,55,72);card.closePath();
   stroke(c,card,ink,26);
   stroke(c,card,'#fff5ce',13);
   fill(c,card,'#f26423');
+  c.save();c.clip(card);
   const paper=new Path2D();
   paper.roundRect(74,78,620,292,56);
   stroke(c,paper,'#b73515',8);
@@ -74,7 +77,9 @@ function etiqueta(c,text){
   stroke(c,seam,'#ae653a',5);
   c.restore();
   stroke(c,new Path2D('M137 64H631 M100 71 Q76 82 66 105'),'#ffb457',6);
-  title(c,text,221,558,209,ink,'#ed9963');
+  title(c,text,216,537,195,ink,'#ed9963');
+  c.restore();
+  return card;
 }
 
 function escudo(c,text){
@@ -91,7 +96,8 @@ function escudo(c,text){
   c.restore();
   for(const x of [307,461])fill(c,star(x,313,34),gold);
   fill(c,new Path2D('M359 314 L384 305 409 314 384 323Z'),gold);
-  title(c,text,179,557,174,'#fff2bf','#090c26');
+  title(c,text,180,519,165,'#fff2bf','#090c26');
+  return shield;
 }
 
 function comic(c,text){
@@ -110,6 +116,7 @@ function comic(c,text){
   c.restore();
   stroke(c,blast,'#191232',10);
   title(c,text,223,523,185,'#20122d','#ff5e39');
+  return blast;
 }
 
 function neon(c,text){
@@ -130,6 +137,7 @@ function neon(c,text){
   }
   c.restore();
   title(c,text,221,548,205,'#edffff','#2875de');
+  return outer;
 }
 
 function corazon(c,text){
@@ -141,16 +149,60 @@ function corazon(c,text){
   stroke(c,new Path2D('M510 67 Q573 33 622 67'),'#ff7b82',9);
   stroke(c,new Path2D('M308 357L384 393 451 361'),'#ff6377',8);
   title(c,text,188,510,166,'#fff9e9','#940836');
+  return heart;
+}
+
+// Un canto de papel troquelado detrás de la tinta y una sombra corta de contacto.
+function backing(c,outline,scale){
+  c.save();
+  c.globalCompositeOperation='destination-over';
+  stroke(c,outline,tint(c,'#fffefa','#fffdf4','#efe5cf'),63);
+  c.translate(0,7);
+  stroke(c,outline,'#b19b83',64);
+  c.translate(4,4);
+  c.shadowColor='#210d1ae6';c.shadowBlur=12*scale;c.shadowOffsetY=6*scale;
+  stroke(c,outline,'#250f204d',65);
+  c.restore();
+}
+
+function laminate(c,outline){
+  c.save();
+  c.clip(outline);
+  const reflection=c.createLinearGradient(98,72,546,442);
+  for(const [offset,color] of [[0,'#ffffff3e'],[.237,'#ffffff0e'],[.24,'#ffffff51'],
+    [.333,'#ffffff0a'],[.347,'#ffffff2e'],[.373,'#ffffff0c'],[.375,'#ffffff00'],
+    [.8,'#ffffff00'],[.96,'#fffde92a'],[1,'#ffffff12']])reflection.addColorStop(offset,color);
+  c.fillStyle=reflection;c.fillRect(0,0,W,H);
+  stroke(c,outline,tint(c,'#ffffffce','#ffffff19','#110a232b'),10);
+  c.restore();
+}
+
+function corner(c,scale){
+  const fold=new Path2D('M738 306 Q665 300 635 331 Q617 352 625 419 Q686 380 738 306Z');
+  const paper=c.createLinearGradient(644,328,694,380);
+  paper.addColorStop(0,'#c7b498');paper.addColorStop(.4,'#fffef9');
+  paper.addColorStop(.72,'#f6eddc');paper.addColorStop(1,'#cdba9d');
+  c.save();
+  c.shadowBlur=16*scale;c.shadowColor='#27152a80';c.shadowOffsetX=-5*scale;c.shadowOffsetY=-4*scale;
+  fill(c,fold,paper);c.restore();
+  stroke(c,fold,'#fffef3',5);
 }
 
 const designs={etiqueta,escudo,comic,neon,corazon};
-export function stickerCanvas(shape,text){
+export function stickerCanvas(shape,text,width=W){
   const canvas=document.createElement('canvas');
-  canvas.width=W;canvas.height=H;
+  const scale=width/W;
+  canvas.width=width;canvas.height=Math.round(H*scale);
   const c=canvas.getContext('2d');
+  c.scale(scale,scale);
+  const fit=shape==='etiqueta'?.954:.865;
+  c.translate(cx,H/2-5);c.scale(fit,fit);c.translate(-cx,-H/2);
   c.lineJoin=c.lineCap='round';
   const label=String(text??'').trim().normalize('NFC');
   const paint=Object.hasOwn(designs,shape)?designs[shape]:etiqueta;
-  paint(c,label);
+  const outline=paint(c,label);
+  backing(c,outline,scale);
+  laminate(c,outline);
+  if(shape==='etiqueta')corner(c,scale);
   return canvas;
 }

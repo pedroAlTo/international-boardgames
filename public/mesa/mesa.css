@@ -109,8 +109,10 @@
 .look3d[aria-pressed=true],.patch3d[aria-pressed=true]{border-color:var(--A);background:var(--As)}
 .patches3d{grid-template-columns:repeat(6,minmax(0,1fr))}
 .patch3d{padding:4px;grid-template-rows:auto;min-height:44px;font-size:23px}
-.patch3d canvas{width:100%;display:block}
-.lettering3d:not([hidden]){display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center;margin-top:12px}
+.patch3d canvas{width:100%;display:block;filter:drop-shadow(0 2px 2px #190e2940);transform:rotate(-4deg)}
+.lettering3d:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 12px;align-items:center;margin-top:12px}
+.lettering3d label{font:700 15px var(--disp)}
+.text-count3d{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
 .lettering3d p,.actions3d span{color:var(--mut);font-size:13px;grid-column:1/-1}
 .modes3d{display:flex;gap:3px;padding:4px;background:var(--card2);border-radius:14px}
 .modes3d button{padding:7px 11px;font-size:13px;border-radius:10px}
@@ -140,6 +142,8 @@
  .lettering3d:not([hidden]){gap:5px}
 }
 @media(max-width:475px){
+ .accessory-heading .modes3d{width:100%;margin-top:4px}
+ .accessory-heading button{flex:1}
  .palette3d{grid-template-columns:repeat(6,1fr);justify-items:center}
  .palette3d>*{width:32px}
  .preview3d .test3d{height:clamp(145px,22dvh,200px)}

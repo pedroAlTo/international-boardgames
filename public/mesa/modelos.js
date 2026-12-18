@@ -11,7 +11,15 @@ const mesh=(g,m)=>new T.Mesh(g,m);
 const mat=params=>new T.MeshStandardMaterial(params);
 const wardrobe=new Map();
 const faceGeo=new T.PlaneGeometry(1,1);
-const patchGeo=new T.PlaneGeometry(.944,.551);
+const patchGeo=new T.PlaneGeometry(.985,.575,20,12);
+// El adhesivo se levanta ligeramente junto al borde, de modo que el reflejo
+// del barniz responde al giro de la pieza.
+const patchVertices=patchGeo.attributes.position;
+for(let i=0;i<patchVertices.count;i++){
+  const x=patchVertices.getX(i),y=patchVertices.getY(i);
+  patchVertices.setZ(i,.006*Math.sin(10*x+4*y)**2+.017*Math.max(0,2*x-3*y-.94)**2);
+}
+patchGeo.computeVertexNormals();
 
 // El brazo es una pieza rígida. Ambas tallas comparten el dibujo de la veta en reposo.
 const shoulder=new T.Vector3(.435,1.175,0);
@@ -87,13 +95,19 @@ export function figure(style,tint,sticker,faceId){
   if(!wardrobe.has(style)){
     const o=new T.Group();
     o.add(mesh(slab,mat({map:beech,color:colors[i],bumpMap:beech,bumpScale:.005,roughness:.36})),outfit(style));
-    o.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});
+    o.traverse(m=>{
+      if(!m.isMesh)return;
+      m.castShadow=!m.material.transparent;m.receiveShadow=true;
+      // La lente transparente queda por delante de la expresión impresa.
+      if(m.material.transparent)m.renderOrder=2;
+    });
     wardrobe.set(style,o);
   }
-  const visor=style==='solar',printFace=visor?visorEyes:expression;
+  const pumpkin=style==='calabaza',visor=style==='solar'||pumpkin;
+  const printFace=visor?m=>visorEyes(m,pumpkin?'#ffdc62':undefined):expression;
   const obj=wardrobe.get(style).clone(),face=mesh(faceGeo,printFace(resting));
-  face.position.set(0,1.755,visor?.593:.343);obj.add(face);
-  if(visor)face.scale.set(1.15,.62,1);
+  face.position.set(0,pumpkin?1.84:1.755,pumpkin?.509:visor?.593:.343);obj.add(face);
+  if(visor)face.scale.set(pumpkin?1.27:1.15,.62,1);
   if(!visor&&resting==='moustache')obj.add(whiskers());
   if(tint){
     obj.children[0].material=obj.children[0].material.clone();
@@ -105,10 +119,10 @@ export function figure(style,tint,sticker,faceId){
   let badge;
   if(sticker){
     const map=canvasMap(stickerCanvas(sticker.shape,sticker.text));
-    const finish=mat({map,transparent:true,depthWrite:false,roughness:.48,
+    const finish=mat({map,transparent:true,depthWrite:false,roughness:.32,bumpMap:paper,bumpScale:.0012,
       alphaTest:.02,polygonOffset:true,polygonOffsetFactor:-1});
     badge=mesh(patchGeo,finish);
-    badge.position.set(0,1.015,.344);badge.receiveShadow=true;obj.add(badge);
+    badge.position.set(0,1.015,.346);badge.rotation.z=.064;badge.receiveShadow=true;obj.add(badge);
   }
   const joints=obj.children[0].morphTargetInfluences;
   return {obj,shade,color:tint||colors[i],

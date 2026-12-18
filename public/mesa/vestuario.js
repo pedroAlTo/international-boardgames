@@ -593,7 +593,284 @@ function solar(root) {
   star(root,light,.074,0,2.073,.534)
 }
 
-const designs = {galera, gafas, corona, aventura, fiesta, cosmos, bruja, fedora, latigo, blaster, respirador, calavera, hockey, bufanda, solar}
+// Temporada
+function sprig(root,mat,x,y,z,angle,size) {
+  const shape=new T.Shape()
+  shape.moveTo(0,0)
+  shape.bezierCurveTo(-.49,.18,-.34,.71,0,1)
+  shape.bezierCurveTo(.29,.68,.52,.24,0,0)
+  const leaf=relief(root,mat,shape,x,y,z,.055,.018)
+  leaf.scale.setScalar(size)
+  leaf.rotation.set(-.27,.17,angle)
+  const p=leaf.geometry.attributes.position
+  for(let i=0;i<p.count;i++){
+    p.setZ(i,p.getZ(i)+.12*Math.sin(Math.PI*p.getY(i))-.39*Math.abs(p.getX(i)))
+  }
+  leaf.geometry.computeVertexNormals()
+}
+
+function navidad(root) {
+  const g=hat(root,.074,.322),red=cloth(0xe5193b),fur=cloth(0xfff8e9)
+  const green=cloth(0x169364),berry=enamel(0xe20c34,.19)
+  // Los anillos de la tela giran hasta que la punta cae por un lateral.
+  lathe(g,red,[[.008,.51],[.14,.516],[.26,.474,.01,-.018],[.415,.397,.05,-.095],
+    [.505,.345,.092,-.18],[.554,.31,.121,-.29],[.597,.267,.171,-.418],[.627,.225,.239,-.67],
+    [.637,.196,.304,-.985],[.622,.171,.379,-1.34],[.596,.146,.447,-1.73],
+    [.545,.122,.507,-2.16],[.476,.097,.545,-2.52],[.384,.078,.571,-2.79],[.257,.019,.607,-2.91]],.96,.052)
+  lathe(g,fur,[[-.085,.408],[-.088,.522],[-.052,.576],[.087,.584],[.145,.533],[.139,.464]],.94,.014)
+  for(let i=0;i<32;i++){
+    const a=TAU*i/32
+    ball(g,fur,.087,.522*Math.sin(a),.024+.012*Math.sin(5*a),.491*Math.cos(a)).scale.set(1,1.42,1)
+  }
+  ball(g,fur,.132,.608,.207,0)
+  for(let i=0;i<31;i++){
+    const h=2*(i+.5)/31-1, r=.111*Math.sqrt(1-h*h)
+    ball(g,fur,.049,.608+r*Math.cos(i*2.4),.207+.115*h,r*Math.sin(i*2.4))
+  }
+  sprig(g,green,-.312,.041,.495,1.14,.196)
+  sprig(g,green,-.312,.041,.495,.3,.2)
+  for(const [x,y] of [[-.35,.039],[-.284,.072],[-.273,-.006]])ball(g,berry,.046,x,y,.522)
+}
+
+function nochevieja(root) {
+  const g=hat(root,-.16,.322), midnight=cloth(0x272253), gold=brass()
+  const glitter=enamel(0xffed89,.23,.33),fuchsia=enamel(0xff4c88,.33),teal=enamel(0x3ce3d6,.31,.16)
+  glitter.emissive.setHex(0x633100)
+  lathe(g,midnight,[[0,.485],[.052,.503],[.59,.131],[.641,.092],[.644,.001]])
+  lathe(g,gold,[[-.046,.01],[-.04,.498],[-.013,.55],[.028,.544],[.079,.485],[.08,.46]])
+  for(const y of [.107,.52]){
+    const r=.548-.695*y
+    lathe(g,gold,[[y,r],[y+.021,r-.007],[y+.037,r-.024]])
+  }
+  for(let i=0;i<12;i++){
+    const a=TAU*i/12,y=i%2?.378:.234,r=.541-.694*y
+    const gem=star(g,i%2?teal:glitter,i%2?.059:.082,r*Math.sin(a),y,r*.94*Math.cos(a))
+    gem.rotation.set(-.606,a,.31*i,'YXZ')
+  }
+  lathe(g,gold,[[.564,.138],[.613,.138],[.642,.111],[.644,.004]])
+  const colors=[fuchsia,gold,teal,glitter]
+  for(let i=0;i<9;i++){
+    const a=TAU*i/9,r=.42+.08*Math.sin(4*a)
+    const points=Array.from({length:17},(_,j)=>{
+      const t=j/16
+      return [r*t*Math.sin(a)+.027*Math.sin(11*t),.614+.20*Math.sin(t*2.84)-.14*t*t,r*t*Math.cos(a)]
+    })
+    cord(g,colors[i%4],.011,points,26)
+    star(g,colors[(i+2)%4],.045,...points.at(-1)).rotation.z=a
+  }
+  star(g,glitter,.142,0,.812,.026).rotation.z=.15
+}
+
+function primavera(root) {
+  const foliage=[cloth(0x138057),cloth(0x79bb32)],honey=enamel(0xffb618,.37)
+  const petals=[0xfff5dd,0xff6694,0xff9868,0xb090ff,0xfffaeb].map(c=>enamel(c,.6))
+  const g=hat(root,.076,.294)
+  const point=a=>[.5*Math.sin(a),.022*Math.sin(3*a),.487*Math.cos(a)]
+  for(let i=0;i<2;i++){
+    const vine=Array.from({length:65},(_,j)=>{
+      const a=j*TAU/64,[x,y,z]=point(a)
+      return [x,y+(i?1:-1)*.025*Math.cos(9*a),z]
+    })
+    cord(g,foliage[i],.036,vine,88)
+  }
+  for(let i=0;i<13;i++){
+    const a=i*TAU/13
+    const flower=new T.Group()
+    g.add(flower);flower.position.set(...point(a));flower.rotation.set(-.22,a,.12*Math.sin(i*2.4),'YXZ')
+    for(const s of [-1,1])sprig(flower,foliage[i%2],s*.06,.018,-.003,-s*.85,.207)
+    const radius=i%2?.126:.16
+    for(let j=0;j<7;j++){
+      const b=j*TAU/7+.22*i
+      const leaf=ball(flower,petals[i%5],.04,radius*.59*Math.sin(b),radius*.59*Math.cos(b),.068)
+      leaf.scale.set(radius*7.8,radius*12.23,.89)
+      leaf.rotation.set(.24,0,-b,'ZXY')
+    }
+    ball(flower,honey,.052,0,0,.103).scale.set(1,1,.75)
+    for(let j=0;j<5;j++)ball(flower,honey,.013,.031*Math.cos(j*TAU/5),.03*Math.sin(j*TAU/5),.134)
+  }
+}
+
+function besos(root) {
+  const berry=enamel(0xe70349,.23),pink=enamel(0xff6497,.28),gold=brass()
+  const shine=enamel(0xffeadf,.25), lip=cloth(0xc60741,true)
+  const heart=new T.Shape()
+  heart.moveTo(0,.067)
+  heart.bezierCurveTo(-.109,.203,-.266,.046,0,-.153)
+  heart.bezierCurveTo(.266,.046,.109,.203,0,.067)
+  const crown=hat(root,-.065,.345)
+  cord(crown,pink,.025,Array.from({length:25},(_,i)=>[.431*Math.sin(TAU*i/24),0,.466*Math.cos(TAU*i/24)]),52)
+  for(const s of [-1,1]){
+    const h=s>0?.355:.431
+    cord(crown,gold,.016,[[s*.34,0,.095],[s*.413,.113,.034],[s*.454,h-.043,.03]])
+    const bobble=new T.Group()
+    crown.add(bobble);bobble.position.set(s*.459,h,.031);bobble.rotation.z=-s*.237
+    relief(bobble,s<0?berry:pink,heart,0,0,-.044,.088,.023)
+    cord(bobble,shine,.011,[[-.114,.044,.069],[-.092,.084,.071],[-.067,.09,.069]],8)
+  }
+  // Huellas de pintalabios estampadas sobre la madera.
+  const kiss=new T.Shape()
+  kiss.moveTo(-.115,.003)
+  kiss.bezierCurveTo(-.048,.025,-.051,.083,0,.048)
+  kiss.bezierCurveTo(.046,.089,.059,.022,.115,.007)
+  kiss.bezierCurveTo(.053,-.006,.032,.01,0,.007)
+  kiss.bezierCurveTo(-.058,.01,-.064,-.007,-.115,.003)
+  const lower=new T.Shape()
+  lower.moveTo(-.102,-.007)
+  lower.bezierCurveTo(-.053,-.08,.063,-.075,.105,-.006)
+  lower.quadraticCurveTo(0,-.021,-.102,-.007)
+  for(const [x,y,a,k] of [[-.267,1.666,-.47,.86],[.197,1.955,.32,.71],[.254,1.642,.46,.78]]){
+    const stamp=new T.Group()
+    root.add(stamp);stamp.position.set(x,y,.345);stamp.rotation.z=a;stamp.scale.setScalar(k)
+    for(const shape of [kiss,lower])relief(stamp,lip,shape,0,0,0,.002,.001)
+    ball(stamp,pink,.009,.021,-.03,.004).scale.set(2,.6,.31)
+  }
+}
+
+function calabaza(root) {
+  const pumpkin=enamel(0xff6709,.48),dark=enamel(0x44112a,.87),leaves=cloth(0x638d26)
+  const candle=enamel(0xffc42c,.38)
+  candle.emissive.setHex(0xff6305)
+  const g=hat(root,0,.086)
+  // Los surcos convergen en la hendidura del tallo y dejan una cara lisa para la talla.
+  const shell=new T.SphereGeometry(1,88,36),p=shell.attributes.position
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+    const groove=(.5-.5*Math.cos(9*Math.atan2(x,z)))**2
+    const radius=1-.107*groove
+    const pinch=Math.pow(Math.abs(y),14)
+    p.setXYZ(i,.69*x*radius,.596*y*(1-.109*pinch-.044*groove*(1-pinch)),Math.min(.456,.649*z*radius))
+  }
+  shell.computeVertexNormals()
+  add(g,shell,pumpkin)
+  const stem=lathe(g,cloth(0x70552b),[[.486,.122],[.599,.086],[.679,.062,.025,-.36],[.777,.064,.08,-.59],[.777,.002,.08,-.59]])
+  stem.rotation.y=-.23
+  sprig(g,leaves,-.012,.567,.027,.91,.279)
+  cord(g,leaves,.019,Array.from({length:29},(_,i)=>{
+    const a=TAU*1.35*i/28,r=.123*(1-.82*i/28)
+    return [.199-r*Math.cos(a),.579+r*Math.sin(a),.08+i*.004]
+  }),44)
+  for(const s of [-1,1]){
+    const trap=[[-.17,-.079],[.04,.179],[.165,-.078],[.09,-.097],[.052,-.066],[.027,-.1]]
+    panel(g,dark,trap.map(([x,y])=>[x*s,y]),s*.232,.032,.453,.024,.016)
+  }
+  const grin=[[-.394,-.111],[-.232,-.17],[-.201,-.232],[-.125,-.24],[-.117,-.193],
+    [.09,-.196],[.093,-.247],[.173,-.233],[.184,-.188],[.393,-.115],
+    [.259,-.272],[.088,-.347],[.065,-.301],[-.02,-.31],[-.031,-.363],[-.222,-.301]]
+  panel(g,dark,grin,0,0,.436,.034,.014)
+  panel(g,candle,grin.map(([x,y])=>[x*.90,(y+.233)*.8-.233]),0,0,.484,.009,.004)
+}
+
+function pascua(root) {
+  const g=hat(root,.085,.299), cream=enamel(0xfff0cc,.4), violet=enamel(0x9560ea,.38)
+  const rose=enamel(0xff6097,.4),aqua=enamel(0x25cfb6,.46),yellow=enamel(0xffcb22,.32)
+  const egg=new T.Group()
+  egg.position.y=.325;egg.rotation.z=-.242;g.add(egg)
+  const radius=t=>.355*Math.sqrt(Math.max(.00001,1-t*t))*(1-.205*t)
+  function stripe(mat,lo,hi){
+    lathe(egg,mat,Array.from({length:12},(_,i)=>{
+      const t=lo+(hi-lo)*i/11
+      return [.459*t,radius(t)]
+    }),1)
+  }
+  for(const [mat,lo,hi] of [[aqua,-1,-.28],[cream,-.28,-.228],[yellow,-.228,-.159],[cream,-.159,.251],
+      [rose,.251,.511],[cream,.511,.557],[violet,.557,1]])stripe(mat,lo,hi)
+  const zigzag=Array.from({length:33},(_,i)=>{
+    const a=i*TAU/32,t=i%2?.155:-.078
+    return [radius(t)*Math.sin(a),.459*t,radius(t)*Math.cos(a)]
+  })
+  cord(egg,aqua,.023,zigzag,128)
+  for(let i=0;i<14;i++){
+    const a=TAU*i/14
+    ball(egg,cream,.028,Math.sin(a)*radius(.379),.173,Math.cos(a)*radius(.379))
+    if(i%2===0)star(egg,yellow,.036,.232*Math.sin(a),.308,.232*Math.cos(a)).rotation.set(-.67,a,.31,'YXZ')
+  }
+  const straw=cloth(0xe09b41),wicker=cloth(0xffca5e)
+  lathe(g,straw,[[-.058,.39],[-.045,.464],[.063,.48],[.09,.425]],.91)
+  for(let j=0;j<3;j++){
+    const pts=Array.from({length:97},(_,i)=>{
+      const a=i*TAU/96,b=TAU*j/3+14*a
+      return [(.466+.026*Math.cos(b))*Math.sin(a),.037+.052*Math.sin(b),(.441+.031*Math.cos(b))*Math.cos(a)]
+    })
+    cord(g,j===1?straw:wicker,.041,pts,160)
+  }
+  for(const s of [-1,1])sprig(g,cloth(0x66b342),s*.29,.051,.23,-s*.64,.232)
+}
+
+function flotador(root) {
+  const yellow=enamel(0xffc913,.27),orange=enamel(0xff6424,.32),cream=enamel(0xfff8d7,.25),ink=enamel(0x281424,.28)
+  const ring=new T.Group()
+  ring.position.y=.589
+  root.add(ring)
+  function torus(mat,r,start=0,length=TAU){
+    const tube=add(ring,new T.TorusGeometry(.704,r,22,Math.ceil(72*length/TAU),length),mat)
+    tube.scale.y=.886
+    tube.rotation.set(-Math.PI/2,0,start)
+  }
+  torus(yellow,.178)
+  for(const a of [-1.23,-.369,.623,1.91,2.52,3.98]){
+    torus(cream,.181,a,.19)
+    torus(orange,.182,a+.055,.079)
+  }
+  // Cuello, pico y ojos del patito de goma.
+  const duck=new T.Group()
+  ring.add(duck);duck.position.set(-.623,.061,.302);duck.rotation.y=-.52
+  ball(duck,yellow,.137,0,.108,0).scale.set(.94,1.27,1)
+  ball(duck,yellow,.196,0,.293,0)
+  ball(duck,orange,.134,0,.261,.171).scale.set(1,.34,.82)
+  ball(duck,orange,.105,0,.224,.165).scale.set(1,.27,.87)
+  for(const s of [-1,1]){
+    ball(duck,ink,.028,s*.091,.335,.164)
+    ball(duck,cream,.008,s*.086,.343,.188)
+    ball(duck,orange,.037,s*.137,.273,.136).scale.set(.94,.54,.42)
+  }
+  for(const [x,y,a] of [[-.052,.461,.56],[.027,.466,-.24]]){
+    ball(duck,yellow,.04,x,y,-.02).scale.set(.82,1.8,.85)
+    duck.children.at(-1).rotation.z=a
+  }
+  ball(ring,yellow,.122,.671,.137,-.133).scale.set(.97,1.02,1.37)
+}
+
+function buceo(root) {
+  const rubber=enamel(0x163146,.56), laguna=enamel(0x14e1de,.23,.17)
+  const coral=enamel(0xff5033,.27),glint=enamel(0xebffff,.17)
+  glint.emissive.setHex(0x427e89)
+  const lens=enamel(0x32e6f5,.135)
+  lens.transparent=true;lens.opacity=.21;lens.depthWrite=false
+  const gasket=new T.Shape()
+  gasket.moveTo(0,.202)
+  gasket.bezierCurveTo(.378,.221,.494,.164,.434,-.064)
+  gasket.bezierCurveTo(.407,-.196,.177,-.218,.09,-.108)
+  gasket.quadraticCurveTo(0,.019,-.09,-.108)
+  gasket.bezierCurveTo(-.177,-.218,-.407,-.196,-.434,-.064)
+  gasket.bezierCurveTo(-.494,.164,-.378,.221,0,.202)
+  const outline=gasket.getPoints(12).map(p=>[p.x,p.y*.86+1.838,.401])
+  cord(root,rubber,.062,outline,76)
+  cord(root,laguna,.034,outline.map(([x,y,z])=>[x,y,z+.064]),80)
+  add(root,new T.ShapeGeometry(gasket,18),lens,0,1.838,.454).scale.y=.86
+  for(const s of [-1,1]){
+    cord(root,rubber,.044,[[s*.439,1.849,.41],[s*.503,1.831,.289],[s*.516,1.805,-.229],[s*.434,1.79,-.344],[0,1.78,-.376]])
+    block(root,coral,.062,.105,s*.48,1.839,.357,.071,.013)
+    cord(root,glint,.012,[[s*.287,1.968,.479],[s*.337,1.954,.479],[s*.371,1.927,.479]],7)
+    cord(root,glint,.008,[[s*.092,1.906,.477],[s*.13,1.949,.477]],2)
+  }
+  const tube=new T.Group()
+  root.add(tube);tube.position.set(.563,1.797,.055);tube.rotation.z=-.106
+  lathe(tube,laguna,[[-.236,.051],[.461,.056],[.52,.053]],1)
+  lathe(tube,coral,[[.42,.059],[.45,.074],[.599,.073],[.614,.062],[.611,.042]],1)
+  lathe(tube,rubber,[[.603,.002],[.612,.043]],1)
+  lathe(tube,glint,[[.475,.075],[.497,.075]],1)
+  const hose=new T.CatmullRomCurve3([[.539,1.603,.055],[.523,1.483,.203],[.431,1.473,.427],[.298,1.542,.462]].map(a=>v(...a)))
+  add(root,new T.TubeGeometry(hose,22,.046,10,false),rubber)
+  for(let i=1;i<=8;i++){
+    const t=i/10
+    const rib=add(root,new T.TorusGeometry(.048,.011,7,14),laguna)
+    rib.position.copy(hose.getPointAt(t))
+    rib.quaternion.setFromUnitVectors(v(0,0,1),hose.getTangentAt(t))
+  }
+  ball(root,coral,.06,.287,1.542,.461).scale.x=1.38
+}
+
+const designs = {galera, gafas, corona, aventura, fiesta, cosmos, bruja, fedora, latigo, blaster, respirador, calavera, hockey, bufanda, solar, navidad, nochevieja, primavera, besos, calabaza, pascua, flotador, buceo}
 export function outfit(style) {
   const root = new T.Group()
   root.name = 'vestuario'

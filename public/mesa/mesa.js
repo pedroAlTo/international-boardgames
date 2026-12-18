@@ -5,14 +5,17 @@ import {tableBoxes} from './portadas.js';
 
 const strings={
   es:{bye:'¡Adiós!',hi:'¡Hola!',close:'Cerrar',error:'Usa un navegador con WebGL 2 para ver los meeples.',
-    styles:['Chistera','Gafas','Corona','Aventura','Fiesta','Ciencia ficción','Halloween','Sin accesorio','Fedora','Látigo','Bláster','Respirador','Calavera','Hockey','Bufanda','Casco solar'],
-    face:'Cara',faces:['Sonrisa','Carcajada','Guiño','Orgullo','Seriedad','Sorpresa','Bigote','Estrellas'],groups:['Clásicos','Temáticos']},
+    styles:['Chistera','Gafas','Corona','Aventura','Fiesta','Ciencia ficción','Halloween','Sin accesorio','Fedora','Látigo','Bláster','Respirador','Calavera','Hockey','Bufanda','Casco solar',
+      'Papá Noel','Fin de año','Primavera','Besos','Calabaza','Pascua','Flotador','Buceo'],
+    face:'Cara',faces:['Sonrisa','Carcajada','Guiño','Orgullo','Seriedad','Sorpresa','Bigote','Estrellas'],groups:['Clásicos','Temáticos','Temporada']},
   en:{bye:'Bye!',hi:'Hi!',close:'Close',error:'Use a browser with WebGL 2 to see the meeples.',
-    styles:['Top hat','Glasses','Crown','Adventure','Party','Sci-fi','Halloween','No accessory','Fedora','Whip','Blaster','Respirator','Skull','Hockey','Scarf','Solar helm'],
-    face:'Face',faces:['Smile','Laugh','Wink','Proud','Serious','Surprised','Moustache','Stars'],groups:['Classic','Themed']},
+    styles:['Top hat','Glasses','Crown','Adventure','Party','Sci-fi','Halloween','No accessory','Fedora','Whip','Blaster','Respirator','Skull','Hockey','Scarf','Solar helm',
+      'Santa hat','New Year','Spring','Kisses','Pumpkin','Easter','Swim ring','Snorkel'],
+    face:'Face',faces:['Smile','Laugh','Wink','Proud','Serious','Surprised','Moustache','Stars'],groups:['Classic','Themed','Seasonal']},
   pl:{bye:'Pa!',hi:'Cześć!',close:'Zamknij',error:'Aby zobaczyć pionki, użyj przeglądarki z WebGL 2.',
-    styles:['Cylinder','Okulary','Korona','Przygoda','Impreza','Sci-fi','Halloween','Bez dodatku','Fedora','Bicz','Blaster','Respirator','Czaszka','Hokej','Szalik','Hełm słoneczny'],
-    face:'Twarz',faces:['Uśmiech','Śmiech','Mrugnięcie','Duma','Powaga','Zdziwienie','Wąsy','Gwiazdki'],groups:['Klasyczne','Tematyczne']}
+    styles:['Cylinder','Okulary','Korona','Przygoda','Impreza','Sci-fi','Halloween','Bez dodatku','Fedora','Bicz','Blaster','Respirator','Czaszka','Hokej','Szalik','Hełm słoneczny',
+      'Mikołaj','Sylwester','Wiosna','Buziaki','Dynia','Pisanka','Koło','Nurkowanie'],
+    face:'Twarz',faces:['Uśmiech','Śmiech','Mrugnięcie','Duma','Powaga','Zdziwienie','Wąsy','Gwiazdki'],groups:['Klasyczne','Tematyczne','Sezonowe']}
 };
 const stages=new Map(),seen=new Map(),pages=new Map();
 const spines=5;

@@ -12,7 +12,7 @@ import { getDatabase } from "@netlify/database";
 import { getUser, admin as identityAdmin } from "@netlify/identity";
 import { getStore } from "@netlify/blobs";
 import { canEditGames, gameIdsOf } from "../lib/table-access.mjs";
-import { styles, faces } from "../../public/mesa/opciones.js";
+import { styles, faces, cleanText } from "../../public/mesa/opciones.js";
 import { createHash, randomBytes, timingSafeEqual, scryptSync } from "node:crypto";
 
 let DB = null;
@@ -1315,9 +1315,12 @@ const ME = {
     const m=b.meeple;
     if (!m || !styles.includes(m.style) || (m.face!==undefined && !faces.includes(m.face))
       || !["none","etiqueta","escudo","comic","neon","corazon"].includes(m.badge)
-      || !["name","initials"].includes(m.mode) || typeof m.tint!=="string" || !/^#[0-9a-f]{6}$/i.test(m.tint)) throw new E("invalid");
-    const label=(v,n)=>Array.from(String(v || "").normalize("NFC").replace(/[\x00-\x1f]/g,"").trim()).slice(0,n).join("");
-    const look={style:m.style,tint:m.tint,badge:m.badge,mode:m.mode,name:label(m.name,12),initials:label(m.initials,3)};
+      || typeof m.tint!=="string" || !/^#[0-9a-f]{6}$/i.test(m.tint)) throw new E("invalid");
+    const look={style:m.style,tint:m.tint,badge:m.badge};
+    if (typeof m.text==="string") look.text=cleanText(m.text);
+    else if (m.text===undefined && ["name","initials"].includes(m.mode)) {
+      Object.assign(look,{mode:m.mode,name:cleanText(m.name),initials:cleanText(m.initials,3)});
+    } else throw new E("invalid");
     if (m.face!==undefined) look.face=m.face;
     await q("UPDATE users SET meeple=$2::jsonb, updated_at=$3 WHERE id=$1",[user.id, JSON.stringify(look),Date.now()]);
     return {ok:true};

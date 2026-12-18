@@ -4,6 +4,8 @@ import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import api from '../netlify/functions/api.mjs';
 import { coverImage, coverUrls, tableBoxes } from '../public/mesa/portadas.js';
+import { styles, stickerText } from '../public/mesa/opciones.js';
+import { outfit } from '../public/mesa/vestuario.js';
 
 const db = new PGlite();
 const origin = 'http://localhost:8888';
@@ -165,6 +167,37 @@ test('Cara, color, accesorio y pegatina se guardan por separado y se validan en 
   }
   await call('me/meeple',{meeple:{...base,face:'unknown'}},'owner',400);
   await call('me/meeple',{meeple:{...base,style:'unknown'}},'owner',400);
+});
+
+test('El campo de texto recupera los nombres e iniciales de perfiles anteriores',()=>{
+  assert.equal(stickerText({mode:'initials',initials:'PG',name:'Pedro'},'Otro'),'PG');
+  assert.equal(stickerText({mode:'initials',initials:''},'María del-Mar'),'MDM');
+  assert.equal(stickerText({mode:'name',initials:'PG',name:'Pedro'},'Otro'),'Pedro');
+  assert.equal(stickerText({text:'  P. G.  '},'Pedro'),'P. G.');
+  assert.equal(stickerText({text:'',mode:'initials',initials:'PG'},'Otro'),'');
+});
+
+test('Los ocho accesorios de temporada tienen geometría válida y se guardan con texto en el perfil y la mesa',async()=>{
+  const seasonal=['navidad','nochevieja','primavera','besos','calabaza','pascua','flotador','buceo'];
+  assert.deepEqual(styles.slice(16),seasonal);
+  const {playerId}=await call('join',{eventId,tableId:'existing'},'owner');
+  for(const style of seasonal){
+    const model=outfit(style);
+    assert.ok(model.children.length>0,style);
+    for (const mesh of model.children){
+      assert.ok(mesh.geometry.index.count>0);
+      for (const attr of Object.values(mesh.geometry.attributes))assert.ok(attr.array.every(Number.isFinite),style);
+    }
+    const meeple={style,face:'stars',tint:'#17afa1',badge:'etiqueta',text:'Łucía 42'};
+    await call('me/meeple',{meeple},'owner');
+    assert.deepEqual((await call('state',null,'owner')).me.meeple,meeple);
+    assert.deepEqual((await tables(null))[0].players.find(p=>p.id===playerId).meeple,meeple);
+  }
+  const base={style:'navidad',face:'smile',tint:'#123abc',badge:'comic'};
+  await call('me/meeple',{meeple:{...base,text:[]}},'owner',400);
+  await call('me/meeple',{meeple:{...base,text:'  ABCDEFGHIJKLMN  '}},'owner');
+  assert.equal((await call('state',null,'owner')).me.meeple.text,'ABCDEFGHIJKL');
+  await call('leave',{playerId},'owner');
 });
 
 test('El dueño propone, solo las plazas de esa mesa votan y el cierre conserva el resultado',async()=>{
