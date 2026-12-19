@@ -111,7 +111,7 @@ function starStrip(value){
 }
 function plaque(e,tb,g){
   const avg=average(g.votes),count=g.votes.length
-  const metal=!count||count<g.total?'pending':avg<3?'bronze':avg<5?'silver':'gold'
+  const metal=!count?'pending':avg<3?'bronze':avg<5?'silver':'gold'
   const finish={pending:choose('Votación abierta','Voting in progress','Głosowanie trwa'),bronze:choose('Bronce','Bronze','Brąz'),
     silver:choose('Plata','Silver','Srebro'),gold:choose('Oro','Gold','Złoto')}[metal]
   const progress=`${count}/${g.total}`
@@ -275,7 +275,7 @@ function history(e,tb,scene){
   if(!ready(e)||!tb.players.length)return ''
   const list=games(tb)
   const view=scene?`<div class="rs-frame"><div class="view3d rs-view" data-ev="${e.id}" data-tb="${tb.id}"></div>${badge(e,tb)}</div>`:''
-  const chosen=selectedRound(tb)
+  const {round:chosen}=selectedSlide(tb)
   return `<section class="rs-history">${view}${list.map(g=>{
     const rows=rounds(tb,g), key=tb.id+'/'+g.id, last=rows.at(-1)
     if(!rows.length&&!tb.canEditGames&&!mine(tb))return ''
@@ -301,23 +301,91 @@ document.addEventListener('toggle',event=>{
   const key=event.target.dataset?.history
   if(key&&event.target.isConnected)event.target.open?expanded.add(key):expanded.delete(key)
 },true)
-function selectedRound(tb){
-  return tb.rounds.find(r=>r.id===current.get(tb.id))||tb.rounds.findLast(r=>!r.provisional)||tb.rounds.at(-1)
+// Una pestaña por título. Con varias partidas, «Ver podio» permite elegir una anterior.
+function hasResult(r){
+  return !!r&&(!!r.outcome||r.entries.some(v=>v.place!=null||v.points!=null))
+}
+function selectedSlide(tb){
+  const list=games(tb).filter(g=>g.id)
+  const saved=current.get(tb.id)
+  const latest=tb.rounds.findLast(hasResult)||tb.rounds.findLast(r=>!r.provisional)||tb.rounds.at(-1)
+  const game=list.find(g=>g.id===saved?.gameId)||list.find(g=>g.id===latest?.gameId)||list.at(-1)
+  const rows=tb.rounds.filter(r=>r.gameId===(game?.id||''))
+  const round=rows.find(r=>r.id===saved?.roundId)||rows.findLast(hasResult)||rows.findLast(r=>!r.provisional)||rows.at(-1)
+  return {list,game,round}
 }
 function scene(host){
   const e=EV(host.dataset.ev),tb=e?.tables.find(x=>x.id===host.dataset.tb)
   if(!tb||!host.isConnected)return
-  const r=selectedRound(tb)
-  const list=games(tb).filter(g=>g.id)
-  const game=list.find(g=>g.id===r?.gameId)||list.at(-1)
-  const players=tb.players.map((p,i)=>({...p,name:pName(p),styleIndex:i+(tb.n===1?0:4),mine:p.id===mine(tb)?.id,
-    place:r?.entries.find(v=>v.playerId===p.id)?.place})).filter(p=>!r||r.entries.some(v=>v.playerId===p.id))
-  const label=host.parentElement.querySelector('.rs-caption')||document.createElement('span')
-  label.className='rs-caption';label.textContent=r&&game?mode('round')+' '+r.n+' · '+game.name:game?.name||''
-  host.parentElement.append(label)
-  import('./podio.js').then(m=>m.ceremony(host,list,tb.expByGame,players,r,db().me?.id)).catch(()=>{
+  const {list,game,round:r}=selectedSlide(tb)
+  const recorded=hasResult(r)
+  const me=mine(tb)
+  const players=tb.players.map((p,i)=>{
+    const entry=r?.entries.find(v=>v.playerId===p.id)
+    return {...p,name:pName(p),styleIndex:i+(tb.n===1?0:4),mine:p.id===me?.id,
+      place:entry?.place,won:entry?.place===1||!!entry&&r.outcome==='win'}
+  })
+  const frame=host.parentElement
+  const label=$('.rs-caption',frame)||document.createElement('div')
+  const multiple=list.length>1
+  const status=recorded?mode('round')+' '+r.n+(r.outcome?' · '+mode(r.outcome):''):
+    r&&!r.provisional?mode('round')+' '+r.n:choose('Sin resultados','No results','Brak wyników')
+  const text=[game?.name,status].filter(Boolean).join(' · ')
+  const nav=(direction,title)=>`<button type="button" class="rs-step" data-dir="${direction}" aria-label="${title}"><span></span></button>`
+  if(!label.isConnected){
+    label.className='rs-caption'
+    label.innerHTML=(multiple?nav(-1,choose('Juego anterior','Previous game','Poprzednia gra')):'')+
+      '<span class="rs-title" aria-live="polite" aria-atomic="true"></span>'+
+      (multiple?'<span class="rs-count"></span>'+nav(1,choose('Juego siguiente','Next game','Następna gra')):'')
+    frame.append(label)
+    if(multiple)bindSlides(host,label)
+  }
+  $('.rs-title',label).textContent=text
+  label.title=text
+  if(multiple)$('.rs-count',label).textContent=(list.indexOf(game)+1)+' / '+list.length
+  all('[data-rs=podium]',frame.closest('.rs-history')).forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.id===r?.id)))
+  import('./podio.js').then(m=>m.ceremony(host,{games:list,front:game,expByGame:tb.expByGame,players,round:r,account:db().me?.id})).catch(()=>{
+    delete host.dataset.motion
     host.textContent=players.map(p=>(medalIcon(p.place)||'')+' '+p.name).join(' · ')
   })
+}
+function bindSlides(host,label){
+  host.classList.add('rs-swipe')
+  host.tabIndex=0
+  host.setAttribute('role','group')
+  host.setAttribute('aria-label',choose('Desliza o usa las flechas para cambiar de juego','Swipe or use arrow keys to change games','Przesuń lub użyj strzałek, aby zmienić grę'))
+  function change(dir){
+    const tb=EV(host.dataset.ev)?.tables.find(t=>t.id===host.dataset.tb)
+    if(!tb)return
+    const {list,game}=selectedSlide(tb)
+    const next=list[(list.indexOf(game)+dir+list.length)%list.length]
+    if(!next)return
+    current.set(tb.id,{gameId:next.id})
+    scene(host)
+  }
+  label.onclick=ev=>{
+    const btn=ev.target.closest('.rs-step')
+    if(btn)change(Number(btn.dataset.dir))
+  }
+  label.parentElement.addEventListener('keydown',ev=>{
+    if(ev.target!==host&&!ev.target.closest('.rs-step'))return
+    if(!['ArrowLeft','ArrowRight'].includes(ev.key)||ev.altKey||ev.ctrlKey||ev.metaKey)return
+    ev.preventDefault()
+    if(!ev.repeat)change(ev.key==='ArrowRight'?1:-1)
+  })
+  let drag=null
+  host.onpointerdown=ev=>{
+    if(!ev.isPrimary||ev.button!==0)return
+    drag={id:ev.pointerId,x:ev.clientX,y:ev.clientY}
+    host.setPointerCapture(ev.pointerId)
+  }
+  host.onpointerup=ev=>{
+    if(drag?.id!==ev.pointerId)return
+    const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y
+    drag=null
+    if(Math.abs(dx)>=Math.min(55,host.clientWidth*.12)&&Math.abs(dx)>Math.abs(dy)*1.35)change(dx<0?1:-1)
+  }
+  host.onlostpointercapture=host.onpointercancel=()=>{drag=null}
 }
 const observer=new IntersectionObserver(items=>items.forEach(it=>{if(it.isIntersecting){observer.unobserve(it.target);scene(it.target)}}),{rootMargin:'100px'})
 function mount(root){
@@ -528,8 +596,7 @@ document.addEventListener('click',async ev=>{
     }
     if(rs==='podium'){
       const root=btn.closest('.rs-history')
-      current.set(tid,btn.dataset.id)
-      all('[data-rs=podium]',root).forEach(el=>el.setAttribute('aria-pressed',String(el===btn)))
+      current.set(tid,{gameId:game,roundId:btn.dataset.id})
       const host=$('.rs-view',root)
       if(host){scene(host);host.scrollIntoView({block:'center'})}
     }

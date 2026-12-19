@@ -8,6 +8,7 @@ import api from '../netlify/functions/api.mjs';
 import { coverImage, coverUrls, tableBoxes } from '../public/mesa/portadas.js';
 import { styles, stickerText } from '../public/mesa/opciones.js';
 import { outfit } from '../public/mesa/vestuario.js';
+import { lineup, crossingLanes, boxOrder } from '../public/mesa/reparto.js';
 
 const db = new PGlite();
 const origin = 'http://localhost:8888';
@@ -43,6 +44,53 @@ before(async()=>{
   }
 });
 after(async()=>{ await db.close(); delete globalThis.__IBG_DB__;delete globalThis.__IBG_TEST_USER__; });
+
+test('El podio conserva a toda la mesa, incluidos los que no jugaron esa partida',()=>{
+  const players=[1,2,3,4,5,null].map((place,id)=>({id,place,won:place===1}));
+  const {slots,stands,center}=lineup(players);
+  assert.equal(slots.size,players.length);
+  assert.deepEqual(stands.map(s=>s.rank),[2,1,3]);
+  assert.equal(center,slots.get(0).x);
+  assert.ok(slots.get(0).height>slots.get(1).height&&slots.get(1).height>slots.get(2).height);
+  assert.deepEqual([...slots.values()].filter(s=>!s.height).map(s=>s.won),[false,false,false]);
+  assert.ok(slots.get(3).x<slots.get(1).x&&slots.get(5).x>slots.get(2).x);
+  assert.equal(new Set([...slots.values()].map(s=>s.x)).size,players.length);
+});
+
+test('Empates, victoria cooperativa y partida sin ganador comparten la mesa sin inventar puestos',()=>{
+  const team=[{id:'a',won:true},{id:'b',won:true},{id:'c',won:false}];
+  const tie=lineup(team.map(p=>({...p,place:p.won?1:3})));
+  assert.deepEqual(tie.stands.map(s=>s.rank),[1,3]);
+  assert.equal(tie.slots.get('a').height,tie.slots.get('b').height);
+  const coop=lineup(team);
+  assert.deepEqual(coop.stands.map(s=>s.rank),[0]);
+  assert.equal(coop.slots.get('c').height,0);
+  assert.equal([...coop.slots.values()].filter(s=>s.won).length,2);
+  const pending=lineup(team.map(p=>({...p,won:false})));
+  assert.equal(pending.win,false);
+  assert.equal(pending.stands.length,0);
+  assert.equal(pending.slots.size,3);
+});
+
+test('Los meeples que intercambian puestos se cruzan a distintas profundidades',()=>{
+  const before=new Map([['a',{x:0}],['b',{x:1}],['c',{x:2}]]);
+  const after=new Map([['b',{x:0}],['a',{x:1}],['c',{x:2}]]);
+  const paths=crossingLanes(before,after);
+  assert.notEqual(paths.get('a'),paths.get('b'));
+  assert.deepEqual([...crossingLanes(after,after).values()],[0,0,0]);
+});
+
+test('Cambiar la caja frontal devuelve la anterior al montón y mantiene las expansiones elegidas',()=>{
+  const games=[{id:'a',exps:[{id:'e',owned:true},{id:'other',owned:true}]},{id:'b'},{id:'c'}];
+  const contents=tableBoxes(games,{a:['e']});
+  const order=(front,previous)=>boxOrder(contents,front,previous).map(g=>g.id);
+  const start=order('c');
+  assert.deepEqual(start,['exp:e','a','b','c']);
+  const first=order('a',start);
+  assert.deepEqual(first,['exp:e','b','c','a']);
+  assert.deepEqual(order('b',first),['exp:e','c','a','b']);
+  assert.deepEqual(order('a',first),first);
+});
 
 test('Solo el dueño vinculado por Identity o un administrador pueden cambiar los juegos',async()=>{
   const body={eventId,tableId:'existing',gameIds:['test-0','test-1'],owner:'Owner',role:'main'};
