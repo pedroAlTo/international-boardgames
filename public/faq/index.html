@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1d1027">
+  <title>El quiz del meeple · FAQ · International BoardGames</title>
+  <link rel="icon" href="/mesa/anfitrion.png">
+  <link rel="stylesheet" href="/fonts/fonts.css">
+  <link rel="stylesheet" href="./quiz.css">
+  <script type="module" src="./quiz.js"></script>
+</head>
+<body>
+  <header>
+    <a class="home" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+      <img src="/mesa/anfitrion.png" alt="" width="43" height="43">
+      <span>International <b>BoardGames</b></span>
+    </a>
+    <div class="langs">
+      <button data-lang="es" lang="es" aria-label="Español">ES</button>
+      <button data-lang="en" lang="en" aria-label="English">EN</button>
+      <button data-lang="pl" lang="pl" aria-label="Polski">PL</button>
+    </div>
+  </header>
+  <main>
+    <div class="headline">
+      <div>
+        <p id="kicker"></p>
+        <h1 tabindex="-1"></h1>
+      </div>
+      <a id="switch" href="#respuestas">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h13M8 12h13M8 19h13M3 5h.2M3 12h.2M3 19h.2"/></svg>
+        <span></span>
+      </a>
+    </div>
+    <div id="play">
+      <aside class="stage">
+        <div class="arch" aria-hidden="true"></div>
+        <div id="bubble"></div>
+        <div class="actor">
+          <canvas width="768" height="768" aria-hidden="true"></canvas>
+        </div>
+        <div class="stand">
+          <div class="score"><span class="star" aria-hidden="true">★</span><span id="scoreLabel"></span><strong id="points">0</strong></div>
+        </div>
+      </aside>
+      <div class="deck">
+        <section id="card" aria-labelledby="question"></section>
+      </div>
+    </div>
+    <section id="answers" hidden>
+      <div class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input type="search" autocomplete="off" id="query">
+      </div>
+      <div id="list"></div>
+      <p id="empty" role="status" hidden></p>
+    </section>
+    <noscript>Activa JavaScript para jugar. <a href="/">Volver al portal</a></noscript>
+  </main>
+</body>
+</html>

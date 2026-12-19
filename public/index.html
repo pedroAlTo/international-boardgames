@@ -1051,6 +1051,15 @@ html,body{overflow-x:clip}
 .gdopt:hover,.gdopt:focus-visible{border-color:var(--Ab);background:var(--As)}
 .gdic{flex-shrink:0;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--As);color:var(--btnA,var(--A))}
 .gdw .gdic{background:rgba(225,29,72,.14);color:#f43f5e}
+.faq-link{text-decoration:none}
+.faq-link img{width:38px;height:38px;object-fit:cover}
+#gdPanel .faq-link{font-weight:700;background:var(--As);border-color:var(--Ab)}
+#gdPanel .faq-link:hover{border-color:var(--At)}
+#nav .faq-link{display:none}
+@media(min-width:1280px),(min-width:375px) and (max-width:700px),(min-width:880px) and (max-width:1023px){
+  #nav .faq-link{display:flex;color:var(--mut)}
+  #nav .faq-link:hover{color:var(--ink)}
+}
 .gdbody{padding:6px 18px 4px}
 .gdneed{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:14px}
 .gdneed span{font-size:12.5px;color:var(--dim);margin-right:2px}
@@ -1286,6 +1295,7 @@ td .xtog{margin-left:8px;padding:2px 8px 2px 3px}
 <div id="gdTip" role="status" aria-live="polite" hidden></div>
 <footer><div class="wrap footin"><span id="foot"></span><span class="fright"><span id="footBy" class="fby"></span><a id="footDisc" class="fdisc" href="https://discord.gg/ybZbDTwWh" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg><span id="footDiscT">Discord</span></a></span><span id="footk" class="row"></span>
 <div class="fcred" id="fcred"><a class="fbgg txt" href="https://boardgamegeek.com" target="_blank" rel="noopener"><span>Powered by BGG</span></a>
+<a href="/faq/" id="footQuiz">FAQ</a>
 <a href="https://www.netlify.com" target="_blank" rel="noopener">This site is powered by Netlify</a>
 <a id="fOss" href="https://github.com/pedroAlTo/international-boardgames" target="_blank" rel="noopener"></a>
 <a id="fCoc" href="https://github.com/pedroAlTo/international-boardgames/blob/main/CODE_OF_CONDUCT.md" target="_blank" rel="noopener"></a></div></div></footer>
@@ -1717,6 +1727,7 @@ function starRow(cls,val){var s='<span style="display:inline-flex">';
 for(var v=1;v<=5;v++)s+='<button type="button" data-act="rate" data-cls="'+cls+'" data-v="'+v+'" class="'+cls+'" style="padding:2px;color:'+(v<=val?'#fbbf24':'var(--staroff)')+'" aria-label="'+v+'">'+ic('star','',true)+'</button>';
 return s+'</span>';}
 function measureNav(){var h=$('#nav').offsetHeight||64;document.documentElement.style.setProperty('--nav-h',h+'px');}
+function faqTitle(){return ({es:'Preguntas frecuentes',en:'Frequently asked questions',pl:'Najczęstsze pytania'})[LANG];}
 function renderNav(){
 document.documentElement.lang=LANG;
 welcome.update(READY,!!DB.me);
@@ -1725,6 +1736,8 @@ $('#brandName').innerHTML=esc(parts[0])+' <span style="color:var(--At)">'+esc(pa
 $('#brandTag').textContent=t('tagline');
 var tabs=[['events','cal',DB.events.filter(function(e){return !isPast(e);}).length],['games','dice',DB.games.length],['camps','book',(DB.campaigns||[]).length],['places','pin',DB.places.length],['ranking','trophy',null]].concat(isMain()?[['users','users',typeof USERS!=='undefined'&&USERS.list?USERS.list.length:null]]:[]);
 $('#tabs').innerHTML=tabs.map(function(x){return '<button class="tab'+(UI.tab===x[0]?' on':'')+'" data-act="tab" data-tab="'+x[0]+'">'+ic(x[1],'s')+t(x[0])+(x[2]!=null?'<span class="tabc">'+x[2]+'</span>':'')+'</button>';}).join('');
+$('#tabs').insertAdjacentHTML('beforeend','<a class="tab faq-link" href="/faq/" title="'+faqTitle()+'">'+ic('msg','s')+'FAQ</a>');
+$('#footQuiz').textContent='FAQ · '+faqTitle();
 $('#langs').innerHTML=['es','en','pl'].map(function(l){return '<button class="lang'+(LANG===l?' on':'')+'" data-act="lang" data-l="'+l+'">'+l.toUpperCase()+'</button>';}).join('');
 $('#navPortal').innerHTML=ic('palette');$('#navPortal').title=t('portal');$('#navPortal').style.display=isMain()?'':'none';
 $('#navMode').innerHTML=ic(MODE==='light'?'moon':'sun');$('#navMode').title=t('appearance')+': '+t(MODE==='light'?'mLight':'mDark');
@@ -2739,6 +2752,7 @@ return '<div class="popcard" style="width:260px"><div class="pophead"><span clas
 '<button class="popitem" data-act="meeple-open">'+meeple(true)+meepleName()+'</button>'+
 (isMain()?'<button class="popitem nav-extra" data-act="portal">'+ic('palette','s')+t('portal')+'</button>':'')+
 (isAdmin()?'<button class="popitem nav-extra" data-act="export">'+ic('download','s')+t('export')+'</button>':'')+
+'<a class="popitem faq-link" href="/faq/">'+ic('msg','s')+faqTitle()+'</a>'+
 '<button class="popitem" data-act="privacy">'+ic('info','s')+t('privT')+'</button>'+
 (me?'<button class="popitem" data-act="logout">'+ic('logout','s')+t('logout')+'</button>':'')+'</div></div>';}
 function themePop(){
@@ -3226,6 +3240,7 @@ function gdRender(){gdRenderFab();var p=$('#gdPanel');if(!p)return;p.hidden=!GD.
 if(GD.menu&&GD.ask){p.setAttribute('role','alertdialog');p.innerHTML='<div class="gdhead gdwarn">'+ic('alert','s')+'<div><b class="gdtitle">'+esc(gt('dirtyT'))+'</b><p>'+esc(gt('dirtyQ'))+'</p></div></div>'+
  '<div class="gdfoot"><button type="button" class="btn btn-g btn-sm" data-gd="cancel">'+esc(gt('dirtyN'))+'</button><button type="button" class="btn btn-p btn-sm" data-gd="cont">'+esc(gt('dirtyY'))+'</button></div>';}
 else if(GD.menu){p.setAttribute('role','dialog');p.innerHTML='<div class="gdhead"><b class="gdtitle">'+esc(gt('head'))+'</b><p>'+esc(gt('sub'))+'</p></div><div class="gdmenu">'+
+ '<a href="/faq/" class="gdopt faq-link"'+(modal?' target="_blank" rel="noopener"':'')+'><img src="/faq/presentador.webp" alt="">'+faqTitle()+' · Quiz</a>'+
  GUIDES.map(function(x){return '<button type="button" class="gdopt'+(x.id==='world'?' gdw':'')+(GD.g===x.id?' cur':'')+'" data-gd="pick" data-g="'+x.id+'"><span class="gdic">'+ic(x.ic,'s')+'</span><span>'+esc(gt(x.id).t)+'</span></button>';}).join('')+
  (GD.g?'<button type="button" class="gdend" data-gd="end">'+ic('x','xs')+esc(gt('end'))+'</button>':'')+'</div>';}
 gdTip();}
