@@ -151,6 +151,23 @@ function confetti(scene,center=2){
   }
 }
 
+// Cuando se detiene el render 3D, la lluvia sigue sobre la última imagen.
+// Cada podio es dueño de sus papeles, sin temporizadores ni bucles WebGL.
+function paperRain(host){
+  const rain=document.createElement('span')
+  rain.className='pod-rain'
+  rain.setAttribute('aria-hidden','true')
+  for(let i=0;i<34;i++){
+    const paper=document.createElement('i')
+    paper.style.left=(i*61.8%100)+'%'
+    paper.style.setProperty('--drift',((i*37%18)-9)+'cqw')
+    paper.style.animationDuration=(3.1+(i*17%20)*.1)+'s'
+    paper.style.animationDelay=(i*.107-.25)+'s'
+    rain.append(paper)
+  }
+  host.append(rain)
+}
+
 // Un solo lienzo por mesa. Si llegan varios gestos seguidos, el siguiente
 // movimiento parte de la última postura completa y no deja dos escenas activas.
 const states=new WeakMap()
@@ -190,6 +207,7 @@ async function showSlide(host,state,{games=[],front,expByGame,players,round,acco
   const contents=boxOrder(tableBoxes(titles,expByGame),front?.id,last?.order)
   const key=[host.dataset.tb,front?.id,round?.id,round?.version].join('/')
   if(last?.key===key)return
+  host.querySelector('.pod-rain')?.remove()
   const gift=await boxes(contents)
   if(!canvas.isConnected){disposeGroup(gift);return}
   const names=players.map(p=>league?p.place+'. '+p.name:p.name)
@@ -200,8 +218,8 @@ async function showSlide(host,state,{games=[],front,expByGame,players,round,acco
   const layout=lineup(players,{league})
   if(league)leagueDetails(scene,cam,host,players,layout)
   const paths=crossingLanes(last?.layout.slots,layout.slots)
-  const animate=!matchMedia('(prefers-reduced-motion: reduce)').matches&&
-    (league||!!last||layout.win&&!celebrated.has(key))
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  const animate=!reduced&&(league||!!last||layout.win&&!celebrated.has(key))
   if(layout.win&&!league)celebrated.add(key)
   const oldStands=last?.layout.stands.map(s=>plinth(scene,s))||[]
   const stands=layout.stands.map(s=>plinth(scene,s))
@@ -215,11 +233,15 @@ async function showSlide(host,state,{games=[],front,expByGame,players,round,acco
     return {piece,from,to,lane:paths.get(player.id),delay:(i%4)*.012}
   })
   const cameraY=cam.position.y
-  function pose(t){
+  const duration=last?(layout.win?2250:1360):(league?1960:1350)
+  const clapStart=duration*(last ? .59 : (.59-.54)/.46)
+  const clapDuration=5200
+  const clapEnd=layout.win&&players.some(p=>!p.won)?clapStart+clapDuration:0
+  function pose(t,clapTime){
     const down=last?1-ease(t,0,.25):0
     const walk=last?ease(t,.245,.54):1
     const rise=ease(t,.54,.755)
-    const clap=ease(t,.59,.68)*(1-ease(t,.944,1))
+    const clap=ease(clapTime,0,240)*(1-ease(clapTime,clapDuration-400,clapDuration))
     const jump=clamp((t-.735)/.2)
     const leap=layout.win?4*jump*(1-jump):0
     cam.position.y=cameraY+leap*.3
@@ -237,8 +259,8 @@ async function showSlide(host,state,{games=[],front,expByGame,players,round,acco
       const size=mix(from.scale,to.scale,walk)
       const face=mix(last?.layout.center??layout.center,layout.center,walk)
       const yaw=T.MathUtils.clamp((face-x)*(.075+.054*clap),-.52,.52)
-      const beat=clamp((t-.625-delay)/.31)*Math.PI*3
-      const contact=Math.sin(beat)**2
+      const beat=(clapTime-170-delay*3200)*Math.PI/(305+delay*920)
+      const contact=clap?Math.sin(Math.max(0,beat))**2:0
       const applause=layout.win&&!to.won?clap:0
       piece.obj.position.set(x,height+hop,z)
       piece.obj.scale.setScalar(size)
@@ -258,19 +280,28 @@ async function showSlide(host,state,{games=[],front,expByGame,players,round,acco
   }
   try{
     await new Promise((resolve,reject)=>{
-      let start,elapsed=0
+      let start,elapsed=0,raining=false
       function frame(now){
         if(!canvas.isConnected)return resolve()
+        if(!state.next&&elapsed>=duration&&now-start<32){
+          requestAnimationFrame(frame)
+          return
+        }
         if(start!==undefined)elapsed+=Math.max(0,now-start)*(state.next?3:1)
         start=now
-        const t=!animate?1:last?clamp(elapsed/(layout.win?2250:1360)):
-          .54+.46*clamp(elapsed/(league?1960:1350))
-        const w=Math.min(t<1?960:1520,Math.max(640,Math.round(host.clientWidth*devicePixelRatio)))
+        const progress=animate?clamp(elapsed/duration):1
+        const t=last?progress:.54+.46*progress
+        const done=progress===1&&(!animate||state.next||elapsed>=clapEnd)
+        const w=Math.min(done?1520:960,Math.max(640,Math.round(host.clientWidth*devicePixelRatio)))
         try{
-          pose(t)
+          pose(t,done?clapDuration:elapsed-clapStart)
           paint(scene,cam,canvas,w,Math.round(w/2.5))
+          if(!raining&&layout.win&&!reduced&&!state.next&&t>=.71){
+            paperRain(host)
+            raining=true
+          }
         }catch(error){reject(error);return}
-        if(t===1)return resolve()
+        if(done)return resolve()
         requestAnimationFrame(frame)
       }
       frame(performance.now())

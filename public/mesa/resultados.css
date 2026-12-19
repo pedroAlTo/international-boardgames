@@ -17,6 +17,20 @@ body:has(#drawer.on,#mroot.on,#bulk.on) > #gdFab:not(.on){display:none}
 .rs-config :is(.rs-low,.rs-team,[data-suggest]){margin-top:12px;font-size:14px}
 .rs-config [hidden],.rs-config:not(:has([value=points]:checked)) .rs-low,.rs-config:not(:has(:is([value=points],[value=rank]):checked)) .rs-team{display:none}
 .rs-history{width:100%;min-width:0;display:grid;gap:8px;grid-template-columns:100%;container-type:inline-size}
+.pod-rain{position:absolute;inset:0;pointer-events:none;overflow:hidden;container-type:size}
+.pod-rain i{position:absolute;top:0;height:100%;width:clamp(3px,.68cqw,7px);color:#ffdc62;animation:paper-fall linear infinite both}
+.pod-rain i:nth-child(4n+2){color:#14e0db}
+.pod-rain i:nth-child(4n+3){color:#ff75a1}
+.pod-rain i:nth-child(4n){color:#fc9650}
+.pod-rain i:before{content:"";display:block;width:100%;aspect-ratio:.48;background:currentColor;animation:paper-spin 1.6s linear infinite}
+.pod-rain i:nth-child(odd):before{animation-duration:1.13s;animation-direction:reverse}
+@keyframes paper-fall{
+  0%{transform:translate(0,-8%);opacity:.98}
+  50%{transform:translate(var(--drift),43%);opacity:.88}
+  94%,100%{transform:translate(0,104%);opacity:0}
+}
+@keyframes paper-spin{to{transform:rotateZ(360deg) rotateY(720deg)}}
+@media(prefers-reduced-motion:reduce){.pod-rain{display:none}}
 .rk-stage{position:relative;margin:0 0 16px;container-type:inline-size}
 .rk-view{border-radius:14px;box-shadow:0 1px 0 #f6bd6940,0 6px 12px #1609182b}
 .rk-replay{position:absolute;top:7px;right:7px;display:grid;place-items:center;
@@ -25,7 +39,7 @@ body:has(#drawer.on,#mroot.on,#bulk.on) > #gdFab:not(.on){display:none}
 .rk-replay svg{width:55%;height:auto}
 .rk-replay:disabled{opacity:0;pointer-events:none}
 .rk-replay:hover,.rk-replay:focus-visible{background:#713c24;color:white;outline:1px solid #ffdc91}
-.rk-name{position:absolute;bottom:3.3%;transform:translateX(-50%);display:flex;justify-content:center;
+.rk-name{position:absolute;z-index:1;bottom:3.3%;transform:translateX(-50%);display:flex;justify-content:center;
   container:plate/inline-size;font:700 clamp(10px,2cqw,15px)/1.3 var(--body)}
 .rk-plate{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   background:linear-gradient(#3a2024,#170e1a);color:var(--metal);border:1px solid var(--metal);border-radius:5px;

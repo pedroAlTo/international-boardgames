@@ -10,6 +10,7 @@ import { coverImage, coverUrls, tableBoxes } from '../public/mesa/portadas.js';
 import { styles, stickerText } from '../public/mesa/opciones.js';
 import { outfit } from '../public/mesa/vestuario.js';
 import { lineup, crossingLanes, boxOrder } from '../public/mesa/reparto.js';
+import { cards } from '../public/faq/preguntas.js';
 
 const db = new PGlite();
 const origin = 'http://localhost:8888';
@@ -63,6 +64,41 @@ before(async()=>{
   }
 });
 after(async()=>{ await db.close(); delete globalThis.__IBG_DB__;delete globalThis.__IBG_TEST_USER__; });
+
+test('La bienvenida se ve una vez por navegador y el registro acompaña solo a los invitados',async()=>{
+  const store=new Map(),fab={querySelector:()=>({})};
+  const dialog={
+    open:false,addEventListener(){},showModal(){this.open=true;},close(){this.open=false;},
+    querySelector:()=>({setAttribute(){}}),querySelectorAll:()=>[]
+  };
+  const ui={
+    document:{querySelector:s=>s==='#welcome'?dialog:fab},
+    matchMedia:()=>({matches:true})
+  };
+  runInNewContext(await readFile(new URL('../public/mesa/bienvenida.js',import.meta.url),'utf8'),ui);
+  const visit=()=>ui.createWelcome({
+    lang:()=>'en',t:k=>k,lsGet:key=>store.get(key),lsSet:(key,value)=>store.set(key,value)
+  });
+  const guest=visit();
+  guest.update(false,false);
+  assert.equal(fab.hidden,true);
+  guest.update(true,false);
+  guest.show();
+  assert.equal(dialog.open,true);
+  guest.close();
+  guest.show();
+  visit().show();
+  assert.equal(dialog.open,false);
+  assert.equal(fab.hidden,false);
+  store.clear();
+  const member=visit();
+  member.update(true,true);
+  assert.equal(fab.hidden,true);
+  member.update(true,false);
+  member.show();
+  assert.equal(dialog.open,false);
+  assert.equal(fab.hidden,false);
+});
 
 // Ejercitar el mismo cálculo que usa la página y la exportación, sin montar la interfaz.
 const listeners={addEventListener(){}};
@@ -758,4 +794,54 @@ test('Solo Main Admin puede guardar imágenes de lugares y se sirven desde Blobs
   assert.equal(r.headers.get('content-type'),'image/png');
   await call('admin',{action:'place.save',place:{...place,id,picture:''}},'admin');
   assert.equal((await call('state')).places.find(p=>p.id===id).picture,'');
+});
+
+test('El quiz y el índice tienen las mismas respuestas en los tres idiomas',()=>{
+  for(const lang of ['es','en','pl']){
+    const questions=new Set();
+    for(const card of cards){
+      const [question,options,answer]=card[lang];
+      assert.ok(question && answer && options[card.correct]);
+      assert.equal(new Set(options).size,3);
+      questions.add(question);
+    }
+    assert.equal(questions.size,cards.length);
+  }
+});
+
+test('Ejemplo de la FAQ: los 42 puntos y los puestos de ayer sobreviven al borrado sin atribuirse al jugador',async()=>{
+  await db.exec(`
+    INSERT INTO users (id,nick,nick_key,created_at,updated_at)
+      VALUES ('quiz-a','Ada','ada',0,0),('quiz-b','Bea','bea',0,0);
+    INSERT INTO events (id,date,organizer,max_tables,created_at,updated_at)
+      VALUES ('quiz-night','2022-01-03','Host',2,0,0);
+    INSERT INTO event_tables (id,event_id,n,game_id) VALUES ('quiz-table','quiz-night',1,'test-39');
+    INSERT INTO players (id,table_id,event_id,name,name_key,user_id,guest,rating,created_at) VALUES
+      ('quiz-1','quiz-table','quiz-night','Ada','ada','quiz-a',false,5,0),
+      ('quiz-2','quiz-table','quiz-night','Bea','bea','quiz-b',false,4,0);
+    INSERT INTO table_rounds (id,table_id,game_id,game_name,n,scoring)
+      VALUES ('quiz-round','quiz-table','test-39','Test',1,'points');
+    INSERT INTO round_entries (round_id,player_id,points) VALUES ('quiz-round','quiz-1',42),('quiz-round','quiz-2',27);
+    INSERT INTO reviews (id,event_id,game_id,player_id,user_id,stars,author,body,created_at)
+      VALUES ('quiz-review','quiz-night','test-39','quiz-1','quiz-a',5,'Ada','Great!',0);
+  `);
+  const night=data=>data.events.find(e=>e.id==='quiz-night');
+  const before=night(await call('state'));
+  assert.equal(stats([before])[0].name,'Ada');
+  await call('me/stats-delete',{},'quiz-a');
+  const data=await call('state',null,'quiz-a'),event=night(data),tb=event.tables[0];
+  assert.equal(data.me.nick,'Ada');
+  assert.equal(tb.players.find(p=>p.id==='quiz-1').anon,true);
+  assert.equal(tb.players.find(p=>p.id==='quiz-1').name,'');
+  assert.deepEqual(tb.rounds[0].entries.map(v=>[v.points,v.place]),[[42,1],[27,2]]);
+  assert.deepEqual(tb.tableVotes.find(v=>v.stars===5),{stars:5});
+  const review=data.reviews.find(r=>r.id==='quiz-review');
+  assert.equal(review.author,'Guest');
+  assert.equal(review.text,'Great!');
+  assert.deepEqual(Array.from(stats([event]),p=>p.name),['Bea']);
+  await call('me/delete',{},'quiz-b');
+  const after=night(await call('state'));
+  assert.ok(after.tables[0].players.every(p=>p.anon&&!p.name));
+  assert.deepEqual(after.tables[0].rounds,tb.rounds);
+  assert.equal(stats([after]).length,0);
 });
