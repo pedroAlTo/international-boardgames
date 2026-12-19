@@ -1251,6 +1251,7 @@ td .xtog{margin-left:8px;padding:2px 8px 2px 3px}
 <link rel="stylesheet" href="/mesa/selector.css">
 <link rel="stylesheet" href="/mesa/mesa.css">
 <link rel="stylesheet" href="/mesa/resultados.css">
+<link rel="stylesheet" href="/mesa/bienvenida.css">
 <link rel="stylesheet" href="/mesa/votacion.css">
 <link rel="stylesheet" href="/place-media.css">
 </head>
@@ -1280,6 +1281,7 @@ td .xtog{margin-left:8px;padding:2px 8px 2px 3px}
 <main class="wrap sect" id="main"></main>
 
 <button id="gdFab" type="button" aria-controls="gdPanel" aria-expanded="false" aria-label="?"><span class="gq" aria-hidden="true">?</span><span class="gx" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></button>
+<button id="registerFab" type="button" data-act="auth" data-mode="register" hidden><img src="/mesa/anfitrion.png" alt=""><span></span></button>
 <div id="gdPanel" role="dialog" aria-label="?" hidden></div>
 <div id="gdTip" role="status" aria-live="polite" hidden></div>
 <footer><div class="wrap footin"><span id="foot"></span><span class="fright"><span id="footBy" class="fby"></span><a id="footDisc" class="fdisc" href="https://discord.gg/ybZbDTwWh" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg><span id="footDiscT">Discord</span></a></span><span id="footk" class="row"></span>
@@ -1295,8 +1297,29 @@ td .xtog{margin-left:8px;padding:2px 8px 2px 3px}
 <div id="bulk"></div>
 <div id="toasts"></div>
 <div id="gtip" role="tooltip"></div>
+<dialog id="welcome" aria-labelledby="wc-title">
+  <div class="wc-top">
+    <div class="wc-langs">
+      <button type="button" data-act="lang" data-l="es" lang="es" aria-label="Español">ES</button>
+      <button type="button" data-act="lang" data-l="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-act="lang" data-l="pl" lang="pl" aria-label="Polski">PL</button>
+    </div>
+    <button class="wc-close" type="button">×</button>
+  </div>
+  <h2 id="wc-title"></h2>
+  <div class="wc-players">
+    <canvas aria-hidden="true" width="1440" height="576"></canvas>
+    <button class="wc-choice" type="button" data-act="auth" data-mode="register" aria-labelledby="wc-account" aria-describedby="wc-perks">
+      <span class="wc-joke" aria-hidden="true"></span><strong id="wc-account"></strong><small id="wc-perks"></small>
+    </button>
+    <button class="wc-choice" type="button" aria-labelledby="wc-guest" aria-describedby="wc-seat">
+      <span class="wc-joke" aria-hidden="true"></span><strong id="wc-guest"></strong><small id="wc-seat"></small>
+    </button>
+  </div>
+</dialog>
 
 <script src="/place-media.js"></script>
+<script src="/mesa/bienvenida.js"></script>
 <script src="/mesa/resultados.js"></script>
 <script>
 (function(){
@@ -1461,8 +1484,9 @@ return o;}
 var LSP='ibg_prefs_v3',LSSES='ibg_ses_v3',LSTOK='ibg_tokens_v3',LSV='ibg_views_v3',LSEVK='ibg_evkeys_v1',EVK={};
 var DB={games:[],places:[],events:[],reviews:[],views:[],portal:defaultPortal()},SES={nick:'',pin:''},TOK={},READY=false,OFFLINE=false;
 var book=createResults({esc,t,lang:function(){return LANG;},db:function(){return DB;},G,EV,api,reload:load,sync,pName,medalIcon,errMsg,toast,signIn:function(){openModal('auth',{mode:'login',rating:true});},token:function(id){return TOK[id];},closePop,px});
+var welcome=createWelcome({lang:function(){return LANG;},lsGet,lsSet,t});
 var compactNav=matchMedia('(max-width:1023px)');
-function placeHelp(){var btn=$('#gdFab');if(compactNav.matches)$('.navbar').append(btn);else $('#gdPanel').before(btn);}
+function placeHelp(){var btn=$('#gdFab'),reg=$('#registerFab');if(compactNav.matches)$('.navbar').append(reg,btn);else $('#gdPanel').before(reg,btn);}
 placeHelp();compactNav.addEventListener('change',placeHelp);
 var UI={tab:'events',ev:{q:'',when:'upcoming',place:'',sort:'date'},gm:{q:'',owner:'',pl:'',cx:'',sort:'sortMine',view:'box',sel:{}},banner:true};
 var modal=null,mctx=null,drawer=null,pop=null,dragId=null,lastFocus=null;
@@ -1515,7 +1539,10 @@ function load(){return api('state').then(function(s){applyState(s);READY=true;OF
 function rerender(){applyTheme();renderAll();refreshDrawer();pwGuard();}
 function usersAuto(){if(typeof USERS!=='undefined'&&isMain()&&!USERS.list&&!USERS.busy){USERS.busy=1;usersLoad();}}
 function pwGuard(){usersAuto();if(DB.me&&DB.me.mustChangePw&&modal!=='newpass')openModal('newpass',{force:true});}
-function sync(){return load().then(function(){rerender();maybeNick();},function(){if(!READY)renderAll();});}
+function sync(){return load().then(function(){
+rerender();maybeNick();
+if(!DB.me&&!fromAuth&&!modal&&!drawer&&!pop&&!document.querySelector('dialog[open]'))welcome.show();
+},function(){if(!READY)renderAll();});}
 /* Ejecuta una mutación en el servidor, recarga el estado y repinta. Devuelve la respuesta o null si falló. */
 function act(path,body,ok){return api(path,body).then(function(r){return load().then(function(){rerender();if(ok)ok(r);return r;},function(){if(ok)ok(r);return r;});})
 .catch(function(e){toast(errMsg(e),{type:'warn'});return null;});}
@@ -1692,6 +1719,7 @@ return s+'</span>';}
 function measureNav(){var h=$('#nav').offsetHeight||64;document.documentElement.style.setProperty('--nav-h',h+'px');}
 function renderNav(){
 document.documentElement.lang=LANG;
+welcome.update(READY,!!DB.me);
 var nm=DB.portal.name||'International BoardGames',parts=nm.split(' ');
 $('#brandName').innerHTML=esc(parts[0])+' <span style="color:var(--At)">'+esc(parts.slice(1).join(' '))+'</span>';
 $('#brandTag').textContent=t('tagline');
@@ -1802,7 +1830,7 @@ function mHead(icon,title,sub,color){var c=color||'#8b5cf6';
 return '<div class="mhead"><span style="width:40px;height:40px;border-radius:12px;display:grid;place-items:center;border:1px solid '+hexA(c,.45)+';background:'+hexA(c,.14)+';color:'+c+';flex-shrink:0">'+ic(icon)+'</span>'+
 '<div class="grow"><h2 class="t-lg">'+title+'</h2>'+(sub?'<p class="t-xs t-dim" style="margin-top:3px">'+sub+'</p>':'')+'</div>'+
 '<button class="ib" data-act="modal-close" aria-label="'+t('close')+'">'+ic('x','s')+'</button></div>';}
-function openModal(kind,ctx){closePop();modal=kind;mctx=ctx||{};lastFocus=document.activeElement;
+function openModal(kind,ctx){welcome.close();closePop();modal=kind;mctx=ctx||{};lastFocus=document.activeElement;
 refreshModal();$('#mroot').classList.add('on');document.body.style.overflow='hidden';
 if(kind==='pform')placeMedia.editor($('#pForm'),PL(mctx.id),LANG,t);
 setTimeout(function(){var f=$('#mcard input:not([type=hidden]):not([type=checkbox]),#mcard select,#mcard textarea');if(f)f.focus();},70);}
@@ -1819,6 +1847,9 @@ function profileNick(){var f=$('#avNick')||$('#nickIn');return f&&f.value.trim()
 function showMeeple(){
 var pic=$('.profile-piece img');if(!pic)return;
 preview3d.then(function(m){if(pic.isConnected)pic.src=m.profilePicture(profileNick());}).catch(function(){pic.hidden=true;});}
+function dismissModal(){
+if(modal==='auth'&&mctx.join&&!DB.me){openModal('join',mctx.join);return;}
+closeModal();}
 function closeModal(){if(modal==='newpass'&&mctx&&mctx.force&&!mctx.done&&DB.me&&DB.me.mustChangePw)return;if(typeof gtipHide==='function')gtipHide();modal=null;mctx=null;$('#mroot').classList.remove('on');if(!drawer)document.body.style.overflow='';
 if(lastFocus&&lastFocus.focus){try{lastFocus.focus();}catch(e){}}}
 function openDrawer(kind,id){closePop();drawer={kind:kind,id:id};lastFocus=document.activeElement;
@@ -2386,8 +2417,8 @@ e=EV(c.ev);if(!e)return '';p=PL(e.placeId);
 var jt=e.tables.filter(usedT),anyFree=jt.some(function(x){return freeSeats(x)>0;});
 return mHead('hand',t('joinT'),esc(fLong(e.date))+' · '+esc(p?p.name:''),'#a3e635')+
 '<div class="mbody"><p class="t-sm t-mut">'+t('joinS')+'</p>'+
-fld(t('nick'),'<input id="jName" class="in big" maxlength="30" value="'+esc(SES.nick||'')+'" placeholder="'+t('nickPh')+'"'+(DB.me&&DB.me.nick?' readonly':'')+'>',true)+
-(!DB.me?'<p class="t-xs t-dim">'+t('guestCta')+' <button type="button" data-act="auth" style="color:var(--C);text-decoration:underline">'+t('signInUp')+'</button></p>':'')+
+fld(t('nick'),'<input id="jName" class="in big" maxlength="30" value="'+esc(DB.me?.nick||c.nick||SES.nick||'')+'" placeholder="'+t('nickPh')+'"'+(DB.me&&DB.me.nick?' readonly':'')+'>',true)+
+(!DB.me?welcome.joinTip():'')+
 '<div><div class="mono up t-xs t-dim" style="margin-bottom:8px">'+t('pickTable')+'</div>'+
 '<div class="slim" style="display:flex;flex-direction:column;gap:8px;max-height:42vh;overflow-y:auto;padding-right:4px">'+
 (jt.length?'':'<p class="t-sm t-mut">'+t('noTables')+'</p>')+
@@ -2734,6 +2765,7 @@ return '<button class="popitem" data-act="'+x[0]+'"><span style="width:36px;heig
 '<b style="font-weight:500;color:var(--ink)">'+x[3]+'</b></button>';}).join('')+'</div></div>';}
 /* ═══ Cuentas (Netlify Identity) ═══ */
 var ID=null,AUTH_HASH=/^#(confirmation_token|recovery_token|invite_token|email_change_token|access_token)=/;
+var fromAuth=AUTH_HASH.test(location.hash);
 function loadIdentity(){
 return import('./vendor/identity.js').then(function(m){ID=m;
 try{m.onAuthChange(function(ev){if(ev==='login'||ev==='logout'){
@@ -2749,10 +2781,13 @@ else if(r&&r.type!=='invite')toast(t('accountOk'),{type:'success'});
 function authMsg(e){var m=String(e&&e.message||'');
 if(e&&(e.status===400||e.status===401)&&!/registered|exists/i.test(m))return t('authErr');
 return m||t('authErr');}
-function afterLogin(nick){
+function afterLogin(nick,join){
 return load().then(function(){
 if(DB.me&&DB.me.needsNick&&nick)return api('me/nick',{nick:nick}).then(load).catch(function(e){toast(errMsg(e),{type:'warn'});});
-}).then(function(){rerender();maybeNick();if(DB.me&&DB.me.nick)toast(t('hi',{x:esc(DB.me.nick)}),{type:'success'});},function(){renderAll();});}
+}).then(function(){rerender();maybeNick();if(DB.me&&DB.me.nick){
+toast(t('hi',{x:esc(DB.me.nick)}),{type:'success'});
+if(join&&!modal&&EV(join.ev)&&!mineIn(EV(join.ev)))openModal('join',join);
+}},function(){renderAll();});}
 function maybeNick(){if(DB.me&&DB.me.needsNick&&!modal&&!UI.nickAsked){UI.nickAsked=true;openModal('nickpick',{});}}
 function doLogout(){var done=function(){DB.me=null;SES.nick='';saveSes();UI.nickAsked=false;closeModal();closePop();sync();toast(t('loggedOut'),{type:'info'});};
 if(ID)ID.logout().then(done,done);else done();}
@@ -2766,6 +2801,8 @@ function privLink(){return '<button type="button" data-act="privacy" style="colo
 function authModal(c){var mode=c.mode||'login',dis=!ID,ttl=mode==='register'?t('register'):mode==='forgot'?t('forgot'):t('signIn');
 var prompt=c.rating&&mode==='login'?({es:'Entra con la cuenta con la que jugaste y vuelve a pulsar las estrellas para votar.',en:'Sign in with the account you played with, then tap the stars to vote.',pl:'Zaloguj się na konto użyte do gry i ponownie wybierz gwiazdki, aby zagłosować.'})[LANG]:t('guestCta');
 return mHead('user',ttl,prompt,'#22d3ee')+'<form id="authForm" class="mbody" data-mode="'+mode+'" novalidate>'+
+(c.join?'<button class="join-back" type="button" data-act="modal-close">← '+welcome.back()+'</button>':'')+
+(mode==='forgot'?'':'<div class="auth-switch">'+['register','login'].map(function(m){return '<button type="button" data-act="auth-mode" data-mode="'+m+'" aria-pressed="'+(mode===m)+'">'+t(m)+'</button>';}).join('')+'</div>')+
 (dis?'<p class="panel t-xs" style="color:#fcd34d">'+t('authOff')+'</p>':'')+
 (mode!=='forgot'?'<button type="button" class="btn btn-g btn-full btn-lg" data-act="google"'+(dis?' disabled':'')+'>'+ic('google','s')+t('google')+'</button>'+
 '<p class="t-xs t-dim" style="text-align:center">'+t('orEmail')+'</p>':'')+
@@ -2778,9 +2815,8 @@ fld(t('email'),'<input id="aEmail" type="email" class="in big" autocomplete="ema
 (c.info?'<p class="row t-xs" style="color:var(--lime)">'+ic('okc','xs')+esc(c.info)+'</p>':'')+
 '<button type="submit" class="btn btn-p btn-full btn-lg"'+(dis?' disabled':'')+'>'+(mode==='register'?t('register'):mode==='forgot'?t('sendReset'):t('login'))+'</button>'+
 '<div class="row wrapf t-xs" style="justify-content:space-between">'+
-(mode==='login'?'<button type="button" data-act="auth-mode" data-mode="register" style="color:var(--C);text-decoration:underline">'+t('register')+'</button>'+
-'<button type="button" data-act="auth-mode" data-mode="forgot" style="color:var(--dim);text-decoration:underline">'+t('forgot')+'</button>'
-:'<button type="button" data-act="auth-mode" data-mode="login" style="color:var(--C);text-decoration:underline">'+t('login')+'</button>')+
+(mode==='login'?'<button type="button" data-act="auth-mode" data-mode="forgot" style="color:var(--dim);text-decoration:underline">'+t('forgot')+'</button>':'')+
+(mode==='forgot'?'<button type="button" data-act="auth-mode" data-mode="login" style="color:var(--C);text-decoration:underline">'+t('login')+'</button>':'')+
 privLink()+'</div></form>';}
 function nickpickModal(c){var me=DB.me||{},creating=!!me.needsNick;
 return mHead('pencil',t('pickNick'),'','#22d3ee')+'<form id="nickpickForm" class="mbody"><p class="t-sm t-mut">'+t('pickNickS')+(creating?' '+t('rankNotice'):'')+'</p>'+
@@ -3291,8 +3327,12 @@ var pv=$('#gImgPrev');if(pv)pv.innerHTML='<img src="'+esc(r.url)+'" alt="" style
 return load();}).then(function(){renderMain();refreshDrawer();toast(t('coverOk'),{type:'success'});}).catch(function(e){toast(errMsg(e),{type:'warn'});});});break;}
 case 'mode':PREFMODE=MODE==='light'?'dark':'light';savePrefs();applyTheme();renderNav();if(modal==='settings')refreshModal();break;
 case 'mode-set':PREFMODE=el.getAttribute('data-m');savePrefs();applyTheme();renderNav();refreshModal();break;
-case 'auth':closePop();openModal('auth',{mode:el.getAttribute('data-mode')||'login'});break;
-case 'auth-mode':mctx.mode=el.getAttribute('data-mode');mctx.err=null;mctx.info=null;mctx.email=(($('#aEmail')||{}).value||mctx.email||'');refreshModal();break;
+case 'auth':{
+var joinFrom=modal==='join'?{ev:mctx.ev,tb:mctx.tb,nick:$('#jName').value}:null;
+openModal('auth',{mode:el.getAttribute('data-mode')||'login',join:joinFrom,nick:joinFrom?.nick});break;}
+case 'auth-mode':if(mctx.mode===el.getAttribute('data-mode'))break;
+if($('#aNick'))mctx.nick=$('#aNick').value;
+mctx.mode=el.getAttribute('data-mode');mctx.err=null;mctx.info=null;mctx.email=$('#aEmail').value;refreshModal();break;
 case 'google':if(ID){try{ID.oauthLogin('google');}catch(e){toast(t('authErr'),{type:'warn'});}}else toast(t('authOff'),{type:'warn'});break;
 case 'me':closePop();openModal('me',{});break;
 case 'logout':doLogout();break;
@@ -3370,7 +3410,7 @@ case 'req-no':declineReq(eid,el.getAttribute('data-req'));break;
 case 'ev':openDrawer('event',id);break;
 case 'game':openDrawer('game',id);break;
 case 'drawer-close':closeDrawer();break;
-case 'modal-close':closeModal();break;
+case 'modal-close':dismissModal();break;
 case 'g-approve':adm('game.approve',{id:id},function(){toast(t('gApproved'),{type:'success'});});break;
 case 'g-decline':askConfirm(t('decline'),t('gDeclineS'),function(){adm('game.delete',{id:id},function(){toast(t('gDeclined'),{type:'success'});});});break;
 case 'ev-propose':openModal('propose',{});break;
@@ -3528,6 +3568,7 @@ var pn=$('#pName').value.trim();if(pn.length<2){toast(t('nameReq'),{type:'warn'}
 placeMedia.save(f,{id:mctx.id||undefined,name:pn,address:$('#pAddr').value.trim(),city:$('#pCity').value.trim(),map:$('#pMap').value.trim()},LANG,function(place){return adm('place.save',{place:place});})
 .then(function(saved){if(!saved)return;if(modal==='pform'&&f===$('#pForm'))closeModal();toast(t('pSaved'),{type:'success'});});}
 else if(f.id==='authForm'){
+var joinReturn=mctx.join;
 var amode=f.getAttribute('data-mode'),email=$('#aEmail').value.trim(),pass=($('#aPass')||{}).value||'';
 var aerr=function(m){mctx.err=m;mctx.info=null;mctx.email=email;if($('#aNick'))mctx.nick=$('#aNick').value;if($('#aPriv'))mctx.priv=$('#aPriv').checked;refreshModal();if($('#aPass'))$('#aPass').value=pass;};
 if(!ID){aerr(t('authOff'));return;}
@@ -3538,9 +3579,9 @@ if(amode==='register'){var anick=$('#aNick').value.trim();
 if(nrm(anick).length<2||!/^[\p{L}\p{N} ._-]+$/u.test(anick)){aerr(t('nickBad'));return;}
 if(!$('#aPriv').checked){aerr(t('privReq'));return;}lsSet('ibg_priv_ok',true);
 ID.signup(email,pass,{nick:anick,full_name:anick}).then(function(u){
-gdEv('reg');if(u&&u.confirmedAt){closeModal();afterLogin(anick);}else{mctx.info=t('confirmSent');mctx.err=null;mctx.email=email;mctx.mode='login';refreshModal();}
+gdEv('reg');if(u&&u.confirmedAt){closeModal();afterLogin(anick,joinReturn);}else{mctx.info=t('confirmSent');mctx.err=null;mctx.email=email;mctx.mode='login';refreshModal();}
 }).catch(function(e){aerr(authMsg(e));});return;}
-ID.login(email,pass).then(function(){closeModal();afterLogin();}).catch(function(e){aerr(authMsg(e));});}
+ID.login(email,pass).then(function(){closeModal();afterLogin(null,joinReturn);}).catch(function(e){aerr(authMsg(e));});}
 else if(f.id==='nickpickForm'){
 var pn2=$('#npNick').value.trim(),creating=!!(DB.me&&DB.me.needsNick);
 var nerr=function(m){mctx.err=m;mctx.nick=pn2;if($('#npPriv'))mctx.priv=$('#npPriv').checked;refreshModal();};
@@ -3578,8 +3619,8 @@ DB.views.push({id:uid(),name:vn,cfg:{q:UI.gm.q,owner:UI.gm.owner,pl:UI.gm.pl,cx:
 saveViews();closePop();toast(t('viewSaved',{x:esc(vn)}),{type:'success'});}
 else if(f.getAttribute('data-review'))submitReview(f);});
 document.addEventListener('keydown',function(ev){
-if(document.querySelector('.rs-dialog[open]'))return;
-if(ev.key==='Escape'){if(pop)closePop();else if(modal)closeModal();else if(drawer)closeDrawer();return;}
+if(document.querySelector('.rs-dialog[open],#welcome[open]'))return;
+if(ev.key==='Escape'){if(pop)closePop();else if(modal)dismissModal();else if(drawer)closeDrawer();return;}
 if(ev.key==='Enter'&&ev.target&&ev.target.id==='bggQ'){ev.preventDefault();bggSearch();return;}
 if(ev.key==='Enter'&&ev.target&&ev.target.classList&&ev.target.classList.contains('gtrow')){ev.preventDefault();gtipHide();closeModal();openDrawer('game',ev.target.getAttribute('data-id'));return;}
 var tag=(document.activeElement&&document.activeElement.tagName)||'';

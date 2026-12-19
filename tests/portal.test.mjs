@@ -64,6 +64,41 @@ before(async()=>{
 });
 after(async()=>{ await db.close(); delete globalThis.__IBG_DB__;delete globalThis.__IBG_TEST_USER__; });
 
+test('La bienvenida se ve una vez por navegador y el registro acompaña solo a los invitados',async()=>{
+  const store=new Map(),fab={querySelector:()=>({})};
+  const dialog={
+    open:false,addEventListener(){},showModal(){this.open=true;},close(){this.open=false;},
+    querySelector:()=>({setAttribute(){}}),querySelectorAll:()=>[]
+  };
+  const ui={
+    document:{querySelector:s=>s==='#welcome'?dialog:fab},
+    matchMedia:()=>({matches:true})
+  };
+  runInNewContext(await readFile(new URL('../public/mesa/bienvenida.js',import.meta.url),'utf8'),ui);
+  const visit=()=>ui.createWelcome({
+    lang:()=>'en',t:k=>k,lsGet:key=>store.get(key),lsSet:(key,value)=>store.set(key,value)
+  });
+  const guest=visit();
+  guest.update(false,false);
+  assert.equal(fab.hidden,true);
+  guest.update(true,false);
+  guest.show();
+  assert.equal(dialog.open,true);
+  guest.close();
+  guest.show();
+  visit().show();
+  assert.equal(dialog.open,false);
+  assert.equal(fab.hidden,false);
+  store.clear();
+  const member=visit();
+  member.update(true,true);
+  assert.equal(fab.hidden,true);
+  member.update(true,false);
+  member.show();
+  assert.equal(dialog.open,false);
+  assert.equal(fab.hidden,false);
+});
+
 // Ejercitar el mismo cálculo que usa la página y la exportación, sin montar la interfaz.
 const listeners={addEventListener(){}};
 runInNewContext(await readFile(new URL('../public/mesa/resultados.js',import.meta.url),'utf8'),
