@@ -1449,7 +1449,7 @@ return o;}
 /* ═══ Datos: servidor (Netlify Database) · localStorage solo para preferencias del dispositivo ═══ */
 var LSP='ibg_prefs_v3',LSSES='ibg_ses_v3',LSTOK='ibg_tokens_v3',LSV='ibg_views_v3',LSEVK='ibg_evkeys_v1',EVK={};
 var DB={games:[],places:[],events:[],reviews:[],views:[],portal:defaultPortal()},SES={nick:'',pin:''},TOK={},READY=false,OFFLINE=false;
-var book=createResults({esc,t,lang:function(){return LANG;},db:function(){return DB;},G,EV,api,reload:load,sync,pName,medalIcon,errMsg,toast,token:function(id){return TOK[id];},closePop,px});
+var book=createResults({esc,t,lang:function(){return LANG;},db:function(){return DB;},G,EV,api,reload:load,sync,pName,medalIcon,errMsg,toast,signIn:function(){openModal('auth',{mode:'login',rating:true});},token:function(id){return TOK[id];},closePop,px});
 var compactNav=matchMedia('(max-width:1023px)');
 function placeHelp(){var btn=$('#gdFab');if(compactNav.matches)$('.navbar').append(btn);else $('#gdPanel').before(btn);}
 placeHelp();compactNav.addEventListener('change',placeHelp);
@@ -2745,7 +2745,8 @@ function statTiles(s){return '<div class="statgrid">'+[[t('sessions'),s.sessions
 function pName(p){return p.anon?t('anon'):p.private?t('privatePlayer'):p.name;}
 function privLink(){return '<button type="button" data-act="privacy" style="color:var(--C);text-decoration:underline">'+t('privT')+'</button>';}
 function authModal(c){var mode=c.mode||'login',dis=!ID,ttl=mode==='register'?t('register'):mode==='forgot'?t('forgot'):t('signIn');
-return mHead('user',ttl,t('guestCta'),'#22d3ee')+'<form id="authForm" class="mbody" data-mode="'+mode+'" novalidate>'+
+var prompt=c.rating&&mode==='login'?({es:'Entra con la cuenta con la que jugaste y vuelve a pulsar las estrellas para votar.',en:'Sign in with the account you played with, then tap the stars to vote.',pl:'Zaloguj się na konto użyte do gry i ponownie wybierz gwiazdki, aby zagłosować.'})[LANG]:t('guestCta');
+return mHead('user',ttl,prompt,'#22d3ee')+'<form id="authForm" class="mbody" data-mode="'+mode+'" novalidate>'+
 (dis?'<p class="panel t-xs" style="color:#fcd34d">'+t('authOff')+'</p>':'')+
 (mode!=='forgot'?'<button type="button" class="btn btn-g btn-full btn-lg" data-act="google"'+(dis?' disabled':'')+'>'+ic('google','s')+t('google')+'</button>'+
 '<p class="t-xs t-dim" style="text-align:center">'+t('orEmail')+'</p>':'')+
@@ -3588,7 +3589,7 @@ var scrollTick=false;
 window.addEventListener('scroll',function(){if(pop&&!scrollTick){scrollTick=true;requestAnimationFrame(function(){closePop();scrollTick=false;});}},{passive:true});
 window.addEventListener('resize',function(){closePop();measureNav();});
 /* Sincronización: cada 25 s con la pestaña visible, sin pisar formularios abiertos */
-function quiet(){var a=document.activeElement;return !modal&&!pop&&!dragId&&!document.querySelector('dialog[open],[data-motion]')&&!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));}
+function quiet(){var a=document.activeElement;return !modal&&!pop&&!dragId&&!document.querySelector('dialog[open],[data-motion],.rs-hover.peek,.rs-stars[aria-busy]')&&!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));}
 setInterval(function(){if(!document.hidden&&quiet())sync();},25000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&quiet())sync();});
 setInterval(function(){if(READY&&actTheme()!==curTheme){applyTheme();renderAll();}},60000);

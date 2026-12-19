@@ -11,7 +11,7 @@ body:has(#drawer.on,#mroot.on,#bulk.on) > #gdFab:not(.on){display:none}
 .rs-config label,.rs-entry label,.rs-history summary,.rs-stats summary{cursor:pointer}
 .rs-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .rs-modes label{padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:14px}
-.rs-modes label:has(:checked),.rs-line button[aria-pressed=true]{background:var(--As);border-color:var(--At);color:var(--At)}
+.rs-modes label:has(:checked),.rs-line .btn[aria-pressed=true]{background:var(--As);border-color:var(--At);color:var(--At)}
 .rs-config input,.rs-dialog input[type=checkbox]{width:18px;height:18px;flex-shrink:0;accent-color:var(--btnA,var(--A))}
 .rs-config small,.rs-dialog small,.rs-history small{display:block;color:var(--mut);font-weight:500;line-height:1.35;font-size:12px;margin-top:3px}
 .rs-config :is(.rs-low,.rs-team,[data-suggest]){margin-top:12px;font-size:14px}
@@ -42,16 +42,15 @@ body:has(#drawer.on,#mroot.on,#bulk.on) > #gdFab:not(.on){display:none}
 .rs-badge:after{inset:auto 11% -9px auto;width:15px;height:15px}
 .rs-stars{--unit:var(--size,19px);display:inline-flex;flex:none;gap:0;align-items:center;vertical-align:middle}
 .rs-gem{display:block;position:relative;width:var(--unit);height:var(--unit);padding:0;flex:none;border-radius:9px;transition:transform .16s ease}
-.rs-gem:before,.rs-gem:after{content:'';position:absolute;inset:2%;background:url('./estrella.svg') center/contain no-repeat;pointer-events:none}
-.rs-gem:before{filter:grayscale(1) brightness(.7);opacity:.54}
-.rs-plaque .rs-gem:before{filter:sepia(.85) saturate(1.2) brightness(.75);opacity:.77}
-.rs-plaque:is([data-metal=silver],[data-metal=bronze]) .rs-gem:before{filter:grayscale(1) brightness(.58)}
-.rs-gem:after{filter:var(--tone,none);clip-path:inset(0 calc(100% - var(--fill)) 0 0);transition:clip-path .1s}
+.rs-gem:before,.rs-gem:after{content:'';position:absolute;inset:2%;background:center/contain no-repeat;pointer-events:none}
+.rs-gem:before{background-image:url('./hueco.svg')}
+.rs-plaque[data-metal=silver] .rs-gem:before{filter:grayscale(1)}
+.rs-gem:after{background-image:url('./estrella.svg');filter:var(--tone,none);clip-path:inset(0 calc(100% - var(--fill)) 0 0);transition:clip-path .1s}
 button.rs-gem{min-height:38px;touch-action:manipulation}
 .rs-stars:has(button:focus-visible) .rs-gem:after{clip-path:inset(0 100% 0 0)}
 .rs-stars .rs-gem:is(:focus-visible,:has(~button:focus-visible)):after{clip-path:inset(0);filter:brightness(1.08)}
 .rs-stars button:focus-visible,.rs-toggle:focus-visible{outline:2px solid #fff4b7;outline-offset:1px}
-@media (hover:hover){
+@media (any-hover:hover){
   .rs-stars:has(button:hover) .rs-gem:after{clip-path:inset(0 100% 0 0)}
   .rs-stars:has(button:hover) .rs-gem:is(:hover,:has(~button:hover)):after{clip-path:inset(0);filter:brightness(1.08)}
   .rs-stars button:hover{transform:translateY(-3px) scale(1.14) rotate(-5deg);filter:drop-shadow(0 0 4px #ffcf46ae)}
@@ -124,7 +123,7 @@ button.rs-gem{min-height:38px;touch-action:manipulation}
 .rs-dialog header button{font-size:25px;flex:none}
 .rs-dialog footer{bottom:0;border-top:1px solid var(--line);flex-wrap:wrap;justify-content:flex-end}
 .rs-dialog [role=alert]{color:var(--At);flex:1 0 100%;font-size:14px}
-.rs-dialog [role=alert]:empty,.rs-dialog [hidden],.rs-game:not(:has(.rs-played:checked)) .rs-extra{display:none}
+.rs-dialog [role=alert]:empty,.rs-dialog [hidden],.rs-game:not(:has(.rs-played:checked)) .rs-secret{display:none}
 .rs-dialog[aria-busy] form{opacity:.6;pointer-events:none}
 .rs-content{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:12px 16px}
 .rs-content:has(.rs-breakdown){gap:0;padding-block:6px}
@@ -144,6 +143,11 @@ button.rs-gem{min-height:38px;touch-action:manipulation}
 .rs-fields .rs-pts{width:95px;min-width:0}
 .rs-entry select.in,.rs-fields select.in{width:127px;min-width:0}
 .rs-personal .rs-fields{margin-top:6px}
+.rs-personal .rs-fields label{display:grid;flex:1;min-width:0;gap:4px;font-size:13px;font-weight:600}
+.rs-personal .rs-fields .in{width:100%;min-width:0;font-size:16px}
+.rs-game .rs-line{justify-content:space-between}
+.rs-game .rs-secret{margin:0}
+.rs-game .rs-line img{width:36px;height:36px;object-fit:cover;border-radius:7px}
 .rs-rate{--size:38px}
 .rs-stats p{margin-top:7px}
 @container (max-width:610px){

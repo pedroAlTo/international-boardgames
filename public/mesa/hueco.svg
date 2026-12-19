@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <path id="slot" d="M41 11Q50-3 59 11L69 29Q70 31 74 31.5L90 34Q103 36 94 48L80 62Q78 64 79 69L81 83Q83 98 68 92L53 84Q50 82 47 84L32 92Q17 98 19 83L21 69Q22 64 20 62L6 48Q-3 36 10 34L26 31.5Q30 31 31 29Z"/>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#846551"/><stop offset=".48" stop-color="#bc9669"/>
+      <stop offset="1" stop-color="#f8d08a"/>
+    </linearGradient>
+    <linearGradient id="inset" x2="0" y2="1">
+      <stop stop-color="#10080c" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#190e15" stop-opacity=".45"/>
+    </linearGradient>
+  </defs>
+  <use href="#slot" transform="translate(0 2)" fill="url(#inset)" stroke="url(#rim)" stroke-width="4.3"/>
+  <use href="#slot" fill="none" stroke="#12090e" stroke-opacity=".84" stroke-width="3"/>
+</svg>

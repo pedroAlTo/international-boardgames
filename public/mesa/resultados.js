@@ -1,5 +1,5 @@
 // Las reglas se editan en el catálogo, las partidas solo recogen los resultados.
-window.createResults=function({esc,t,lang,db,G,EV,api,reload,sync,pName,medalIcon,errMsg,toast,seat,token,closePop,px}){
+window.createResults=function({esc,t,lang,db,G,EV,api,reload,sync,pName,medalIcon,errMsg,toast,signIn,token,closePop,px}){
 const choose=(es,en,pl)=>({es,en,pl})[lang()]||en
 const $=(s,root=document)=>root.querySelector(s)
 const all=(s,root=document)=>Array.from(root.querySelectorAll(s))
@@ -57,7 +57,7 @@ function art(g){
 }
 const rounds=(tb,g)=>tb.rounds.filter(r=>r.gameId===g.id).sort((a,b)=>a.n-b.n)
 const current=new Map(),expanded=new Set()
-function mine(tb){return tb.players.find(p=>p.mine||(p.guest&&token(p.id)))}
+function mine(tb){return tb.players.find(p=>p.mine)||tb.players.find(p=>p.guest&&token(p.id))}
 function ready(e){
   const now=new Date(),timeZone='Europe/Warsaw'
   const day=new Intl.DateTimeFormat('en-CA',{timeZone}).format(now)
@@ -111,12 +111,13 @@ function starStrip(value){
 }
 function plaque(e,tb,g){
   const avg=average(g.votes),count=g.votes.length
-  const metal=!count||count<g.total?'pending':avg===5?'gold':avg===1?'bronze':'silver'
+  const metal=!count||count<g.total?'pending':avg<3?'bronze':avg<5?'silver':'gold'
   const finish={pending:choose('Votación abierta','Voting in progress','Głosowanie trwa'),bronze:choose('Bronce','Bronze','Brąz'),
     silver:choose('Plata','Silver','Srebro'),gold:choose('Oro','Gold','Złoto')}[metal]
   const progress=`${count}/${g.total}`
   const label=esc(`${g.name} · ${count?avg.toFixed(1)+'/5':t('campRateNone')} · ${progress} ${choose('votos','votes','głosów')} · ${finish}`)
-  const controls=g.canVote?i=>`data-rs="rate" ${ref(e,tb,g)} data-score="${i}" aria-label="${esc(g.name)} · ${i} / 5"`:null
+  const login=!g.canVote&&!db().me
+  const controls=g.canVote||login?i=>`data-rs="${login?'signin':'rate'}" ${ref(e,tb,g)} data-score="${i}" aria-label="${login?t('signIn')+' · ':''}${esc(g.name)} · ${i} / 5"`:null
   const strip=`<span class="rs-stars"${controls?' role="group" aria-label="'+label+'"':' aria-hidden="true"'}>${gems(avg,controls)}</span>`
   const score=`<span class="rs-total">${count?'<b>'+avg.toFixed(1)+'</b>':'<b>–</b>'}<small>${progress}</small></span>`
   const toggle=`<button class="rs-toggle" type="button" data-rs="peek" ${ref(e,tb)} aria-expanded="false" aria-label="${choose('Ver valoraciones','View ratings','Zobacz oceny')} · ${label}">${controls?'':strip}${score}</button>`
@@ -127,7 +128,10 @@ function plaque(e,tb,g){
 function badge(e,tb){
   if(!ready(e)||!tb.players.length)return ''
   const [main,...games]=scopes(e,tb)
-  const hint=games.some(g=>g.confirmPlay)?choose('Valorar un juego confirma que lo jugaste.','Rating a game confirms you played it.','Ocena gry potwierdza udział w rozgrywce.'):''
+  const hint=!main.canVote?(db().me?
+    choose('Solo pueden votar quienes participaron en esta mesa.','Only participants at this table can vote.','Głosować mogą tylko uczestnicy tego stołu.'):
+    choose('Inicia sesión con la cuenta con la que jugaste para votar.','Sign in with the account you played with to vote.','Aby zagłosować, zaloguj się na konto użyte do gry.')):
+    games.some(g=>g.confirmPlay)?choose('Valorar un juego confirma que lo jugaste.','Rating a game confirms you played it.','Ocena gry potwierdza udział w rozgrywce.'):''
   return `<div class="rs-hover" data-tb="${esc(tb.id)}">${plaque(e,tb,main)}
     <div class="rs-peek" popover="manual" inert>
       <div class="rs-list">${hint?'<small>'+hint+'</small>':''}
@@ -253,7 +257,7 @@ function report(e,tb,privacyOnly=false,selectedGame=''){
       ${g.votes.map(v=>`<div class="rs-voter"><span>${esc(!locked&&v.name?v.name:anon())}</span>${starStrip(v.stars)}</div>`).join('')||'<small>'+t('campRateNone')+'</small>'}
     </details>`
   }).join('')
-  const links=me&&!privacyOnly?`<div class="rs-line"><button class="btn btn-p btn-sm" data-rs="mine" ${ref(e,tb)}>★ ${mode('general')}</button>${privacyButton(e,tb)}</div>`:''
+  const links=me&&!privacyOnly?`<div class="rs-line"><button class="btn btn-p btn-sm" data-rs="mine" ${ref(e,tb)}>${t('myRes')}</button>${privacyButton(e,tb)}</div>`:''
   dialog(head,t('table',{n:tb.n})+' · '+e.date,links+(privacyOnly?'<p>'+explain()+'</p>':'')+rows,
     privacyOnly?async root=>{
       const privacy=all('[data-private]:checked:enabled',root).map(box=>box.dataset.private)
@@ -264,7 +268,7 @@ function report(e,tb,privacyOnly=false,selectedGame=''){
 function tools(e,tb){
   if(!ready(e)||!tb.players.length)return ''
   const attrs=ref(e,tb)
-  return (mine(tb)?`<button class="btn btn-p btn-sm" data-rs="mine" ${attrs}>★ ${mode('general')}</button>`:'')+
+  return (mine(tb)?`<button class="btn btn-p btn-sm" data-rs="mine" ${attrs}>${t('myRes')}</button>`:'')+
     (tb.canEditGames&&games(tb).length?`<button class="btn btn-g btn-sm" data-rs="pick" ${attrs}>${mode('result')}</button>`:'')
 }
 function history(e,tb,scene){
@@ -363,12 +367,14 @@ function picker(e,id){
   }).join('')}`).join('')
   dialog(mode('result'),e.title||e.date,buttons||t('noPlayers'))
 }
-function scoreFields(r,v,n){
+function scoreFields(r,v,n,labels=false){
   if(!['points','rank'].includes(r.scoring))return ''
   const pos=v?.pos
-  return `<div class="rs-fields">${r.scoring==='points'?`<input type="number" step="any" min="-999999" max="999999" class="in sm rs-pts" placeholder="${t('points')}" aria-label="${t('points')}" value="${v?.points??''}">`:''}
-  <select class="in sm rs-pos" aria-label="${t('myPos')}"><option value="">${r.scoring==='points'?choose('Auto','Auto','Auto'):choose('Sin puesto','Unranked','Bez miejsca')}</option>
-  ${Array.from({length:n},(_,i)=>`<option value="${i+1}"${selected(pos===i+1)}>${medalIcon(i+1)} ${t('posN',{n:i+1})}</option>`).join('')}</select></div>`
+  const field=(title,control)=>labels?`<label>${title}${control}</label>`:control
+  const points=`<input type="number" step="any" min="-999999" max="999999" class="in sm rs-pts" placeholder="${labels?'—':t('points')}" aria-label="${t('points')}" value="${v?.points??''}">`
+  const position=`<select class="in sm rs-pos" aria-label="${t('myPos')}"><option value="">${r.scoring==='points'?'Auto':choose('Sin puesto','Unranked','Bez miejsca')}</option>
+    ${Array.from({length:n},(_,i)=>`<option value="${i+1}"${selected(pos===i+1)}>${medalIcon(i+1)} ${t('posN',{n:i+1})}</option>`).join('')}</select>`
+  return `<div class="rs-fields">${r.scoring==='points'?field(t('points'),points):''}${field(t('myPos'),position)}</div>`
 }
 const readScore=root=>({points:$('.rs-pts',root)?.value||null,pos:$('.rs-pos',root)?.value||null})
 function edit(e,tb,g,round){
@@ -432,7 +438,7 @@ function stars(value,label){
 function personalScore(r,me,n){
   if(r.teams||!['rank','points'].includes(r.scoring))return ''
   const v=r.entries?.find(e=>e.playerId===me.id)
-  return `<div class="rs-personal" data-round="${r.n?r.id:''}" data-version="${r.version||0}"><small>${mode('round')} ${r.n||1} · ${rules(r)}</small>${scoreFields(r,v,n)}</div>`
+  return `<div class="rs-personal" data-round="${r.n?r.id:''}" data-version="${r.version||0}"><small>${mode('round')} ${r.n||1} · ${rules(r)}</small>${scoreFields(r,v,n,true)}</div>`
 }
 async function personal(e,tb,gid){
   const me=mine(tb)
@@ -446,15 +452,16 @@ async function personal(e,tb,gid){
     if(!played.length&&rows.length&&!rows[0].provisional)return ''
     return `<section class="rs-card rs-game" data-id="${g.id}"><label class="rs-line">${art(g)}<b>${esc(g.name)}</b>
       <input type="checkbox" class="rs-played"${checked(played.length||old)}${played.length?' disabled':''}>${choose('Jugué','Played','Grano')}</label>
-      <div class="rs-extra"><div class="rs-line">${t('rateGame')}${stars(old?.stars,g.name)}</div>
-        ${privacyCheck(tb,g.id)}
-      ${(played.length?played:[rows[0]||g]).map(r=>personalScore(r,me,tb.players.length)).join('')}</div></section>`
+      ${(played.length?played:[rows[0]||g]).map(r=>personalScore(r,me,tb.players.length)).join('')}
+      <div class="rs-line">${t('rateGame')}${stars(old?.stars,g.name)}</div>
+      ${privacyCheck(tb,g.id)}</section>`
   }).join('')
-  const d=dialog(mode('general'),t('table',{n:tb.n})+' · '+e.date,`<section class="rs-card"><div class="rs-line"><b>${choose('Experiencia en la mesa','Table experience','Ocena stołu')}</b>${stars(data.stars,mode('general'))}</div>
+  const d=dialog(t('myResT'),t('table',{n:tb.n})+' · '+e.date,`
+    ${cards?'<small>'+choose('Anotar un resultado o valorar un juego marca «Jugué».','Entering a result or rating a game selects “Played”.','Wpisanie wyniku lub oceny gry zaznacza udział.')+'</small>'+cards:''}
+    <section class="rs-card"><div class="rs-line"><b>${choose('Experiencia en la mesa','Table experience','Ocena stołu')}</b>${stars(data.stars,mode('general'))}</div>
     ${privacyCheck(tb,'')}<small>${explain()}</small>
     <textarea rows="2" class="in" maxlength="200" placeholder="${esc(t('rateNote'))}">${esc(data.note||'')}</textarea>
-    <small>${data.noteStatus?t('note'+data.noteStatus[0].toUpperCase()+data.noteStatus.slice(1))+' · ':''}${t('rateNoteS')}</small></section>
-    ${cards?'<h3>'+choose('Juegos y resultados','Games and results','Gry i wyniki')+'</h3>'+cards:''}`,async root=>{
+    <small>${data.noteStatus?t('note'+data.noteStatus[0].toUpperCase()+data.noteStatus.slice(1))+' · ':''}${t('rateNoteS')}</small></section>`,async root=>{
       const changes=[]
       for(const row of all('.rs-game',root)){
         if(!$('.rs-played',row).checked||!row.dataset.changed)continue
@@ -466,9 +473,11 @@ async function personal(e,tb,gid){
         }))
         changes.push({gameId:row.dataset.id,stars:score,anonymous:!!$('[data-private]:checked',row),results})
       }
-      return api('table/result',{...base,anonymous:!!$('[data-private=""]:checked',root),stars:Number($('.rs-rate',root).dataset.value)||null,note:$('textarea',root).value,games:changes})
+      return api('table/result',{...base,anonymous:!!$('[data-private=""]:checked',root),stars:Number($('.rs-card:not(.rs-game) .rs-rate',root).dataset.value)||null,note:$('textarea',root).value,games:changes})
     })
   function changed(target){
+    const game=target.closest('.rs-game')
+    if(game&&!target.matches('.rs-played'))$('.rs-played',game).checked=true
     for(const selector of ['.rs-game','.rs-personal']){
       const parent=target.closest(selector)
       if(parent)parent.dataset.changed='1'
@@ -492,6 +501,11 @@ document.addEventListener('click',async ev=>{
   if(!btn)return
   const {ev:id,tb:tid,game,rs}=btn.dataset
   const box=btn.closest('.rs-hover')
+  if(rs==='signin'){
+    showPeek(box,false)
+    signIn()
+    return
+  }
   if(rs==='peek'){
     showPeek(box,!box.classList.contains('pinned'),true)
     return
