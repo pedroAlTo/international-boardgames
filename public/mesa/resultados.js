@@ -397,6 +397,44 @@ function mount(root){
   })
 }
 
+function mountLeague(root,rows,previous){
+  const stage=$('.rk-stage',root)
+  if(!stage)return
+  const account=db().me?.id
+  const players=rows.map(({name,place,league,recent})=>{
+    // La última partida da el mismo color y accesorio de reserva que en la mesa.
+    const {tb,p}=recent[0]
+    const i=tb.players.findIndex(seat=>seat.id===p.playerId)
+    const seat=tb.players[i]
+    return {id:seat.id,name,place,league,won:place===1,meeple:seat.meeple,
+      mine:seat.id===mine(tb)?.id,styleIndex:i+(tb.n===1?0:4)}
+  })
+  // Mantener la instantánea al actualizar los datos en segundo plano.
+  const key=JSON.stringify([lang(),account,players])
+  if(previous?.leagueKey===key){
+    stage.replaceWith(previous)
+    return
+  }
+  stage.leagueKey=key
+  const view=$('.rk-view',stage),button=$('button',stage)
+  button.title=choose('Repetir celebración','Replay celebration','Powtórz świętowanie')
+  button.setAttribute('aria-label',button.title)
+  async function play(){
+    button.disabled=true
+    try{
+      const {ceremony}=await import('./podio.js')
+      await ceremony(view,{league:true,players,account})
+      button.disabled=false
+    }catch(error){
+      // La clasificación sigue disponible en navegadores sin WebGL.
+      stage.remove()
+      console.warn('Podium',error)
+    }
+  }
+  button.onclick=play
+  play()
+}
+
 function dialog(title,sub,content,save){
   closePop()
   const d=document.createElement('dialog')
@@ -633,9 +671,14 @@ function stats(events,onlyMine=false){
     }
   }
   // Reservar una plaza no es jugar. Sí cuentan las partidas sin puntos ni podio.
-  return [...people.values()].filter(r=>onlyMine||r.sessions>0).map(r=>({...r,gc:r.games.size,pts:r.league,
+  const rows=[...people.values()].filter(r=>onlyMine||r.sessions>0).map(r=>({...r,gc:r.games.size,pts:r.league,
     avg:r.rates.length?r.rates.reduce((a,b)=>a+b,0)/r.rates.length:null}))
     .sort((a,b)=>b.league-a.league||b.wins-a.wins||b.pod-a.pod)
+  // Los desempates de orden visual no rompen un empate en puntos de liga.
+  if(!onlyMine)rows.forEach((row,i)=>{
+    row.place=i>0&&row.league===rows[i-1].league?rows[i-1].place:i+1
+  })
+  return rows
 }
 function details(r){
   if(!r?.sessions)return ''
@@ -655,5 +698,5 @@ function exportRows(events){
   }
   return {rows,head}
 }
-return {settings,config,suggest,history,tools,ready,picker,mount,mine,stats,details,exportRows,mode,privacyButton,anon}
+return {settings,config,suggest,history,tools,ready,picker,mount,mountLeague,mine,stats,details,exportRows,mode,privacyButton,anon}
 }
