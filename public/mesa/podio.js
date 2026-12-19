@@ -1,6 +1,7 @@
 import * as T from './three.module.js'
 import {figure,boxes,block,styles,camera,environment,disposeGroup} from './modelos.js'
-import {paint} from './escena.js'
+import {paint,arrangeBoxes} from './escena.js'
+import {tableBoxes} from './portadas.js'
 import {outfitData,readLook} from './personalizar.js'
 
 const metals=['#ffbf35','#c2d4eb','#e28b52']
@@ -31,16 +32,20 @@ function plinth(scene,x,width,height,place){
   return stage
 }
 
-export async function ceremony(host,game,players,round,account){
+export async function ceremony(host,games,expByGame,players,round,account){
+  const front=games.find(g=>g.id===round?.gameId)||games.at(-1)
+  const titles=front?[...games.filter(g=>g!==front),front]:[]
+  const contents=tableBoxes(titles,expByGame)
   const canvas=document.createElement('canvas')
   canvas.setAttribute('role','img')
-  canvas.setAttribute('aria-label',[game?.name,...players.map(p=>p.name)].filter(Boolean).join(' · '))
+  canvas.setAttribute('aria-label',[...contents.map(g=>g.name),...players.map(p=>p.name)].join(' · '))
   host.replaceChildren(canvas)
-  const gift=await boxes(game?[game]:[])
+  const gift=await boxes(contents)
   if(!canvas.isConnected){disposeGroup(gift);return}
   const scene=environment(),cam=camera(),pieces=[],stands=[]
   scene.add(gift)
-  if(gift.children.length){
+  if(gift.children.length>1)arrangeBoxes(gift,0)
+  else if(gift.children.length){
     const rig=gift.children[0],pack=rig.children[0]
     const {w,h}=rig.userData,scale=Math.min(3.9/h,3.8/w)
     rig.position.set(-4.65,0,-.23);rig.rotation.y=.48

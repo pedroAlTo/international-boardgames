@@ -479,6 +479,7 @@ test('Equipos, ganador sin puntos, cooperativo y participación sin clasificaci�
     await call('table/round',{...roundData,gameId,outcome:gameId==='test-9'?'win':'',score:40},'owner');
   }
   const byGame=Object.fromEntries((await history()).rounds.map(r=>[r.gameId,r]));
+  assert.equal((await history()).rounds.at(-1).gameId,'test-10');
   assert.deepEqual(byGame['test-8'].entries.map(v=>v.place),[1,null,1]);
   assert.deepEqual(byGame['test-11'].entries.map(v=>v.place),[2,1,2]);
   assert.equal(byGame['test-9'].score,40);
@@ -531,9 +532,42 @@ test('El anonimato solicitado protege votos pasados y futuros por separado para 
     const tb=(await call('state',null,who)).events.find(e=>e.id===finished.eventId).tables.find(t=>t.id===finished.tableId);
     assert.ok(tb.players.every(p=>!p.rating&&!p.note&&!p.noteStatus));
     assert.deepEqual(tb.tableVotes,[{stars:4},{stars:2}]);
+    assert.deepEqual(tb.gameRatings['test-7'],{total:3,votes:[{stars:4},{stars:2},{stars:1}]});
     assert.ok(tb.privateRatings.includes(''));
   }
   assert.equal((await call('table/result',{...member,read:true},'owner')).stars,4);
+});
+
+test('Un juego en dos mesas cuenta sus propios participantes y conserva la reseña al pulsar otra estrella',async()=>{
+  const eventId='stars',gameId='test-7';
+  await db.exec(`
+    INSERT INTO events(id,date,organizer,max_tables,created_at,updated_at)
+      VALUES ('stars','2020-03-01','Owner',2,0,0);
+    INSERT INTO event_tables(id,event_id,n,game_id,owner_user_id) VALUES
+      ('red','stars',1,'test-7','owner'),('blue','stars',2,'test-7','org');
+    INSERT INTO players(id,table_id,event_id,name,name_key,user_id,guest,created_at) VALUES
+      ('r1','red','stars','Owner','owner','owner',false,0),
+      ('r2','red','stars','Other','other','guest',false,1),
+      ('b1','blue','stars','Organizer','organizer','org',false,2);`);
+  const red={eventId,tableId:'red',playerId:'r1'};
+  const blue={eventId,tableId:'blue',playerId:'b1'};
+  const state=async()=>Object.fromEntries((await call('state')).events.find(e=>e.id===eventId).tables.map(t=>[t.id,t]));
+  await call('table/result',{...red,stars:5,games:[{gameId,stars:2,text:'A keeper'}]},'owner');
+  await call('table/result',{...blue,games:[{gameId,stars:1}]},'org');
+  const first=await state();
+  assert.equal(first.red.gameRatings[gameId].total,2);
+  assert.deepEqual(first.red.gameRatings[gameId].votes.map(v=>v.stars),[2]);
+  assert.deepEqual(first.blue.gameRatings[gameId].votes.map(v=>v.stars),[1]);
+  const r=first.red.rounds[0];
+  await call('table/round',{...red,gameId,id:r.id,version:r.version,entries:[{playerId:'r1',points:10}]},'owner');
+  await call('table/result',{...red,games:[{gameId,stars:4}]},'owner');
+  const later=await state();
+  assert.equal(later.red.gameRatings[gameId].total,1);
+  assert.deepEqual(later.red.gameRatings[gameId].votes.map(v=>v.stars),[4]);
+  assert.equal(later.red.tableVotes[0].stars,5);
+  const data=await call('table/result',{...red,read:true},'owner');
+  assert.equal(data.games[0].body,'A keeper');
+  assert.equal(later.red.rounds[0].entries[0].points,10);
 });
 
 test('La privacidad puede pedirse con antelación pero no adelanta el voto',async()=>{

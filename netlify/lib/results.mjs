@@ -51,7 +51,7 @@ export function resultService({q,tx,E,uid,okId,sha,str,eventEnded}){
         'playerId',p.player_id,'team',p.team,'points',p.points,'pos',p.pos)
         ORDER BY p.player_id) FILTER(WHERE p.player_id IS NOT NULL),'[]'::jsonb) AS entries
       FROM table_rounds r LEFT JOIN round_entries p ON p.round_id=r.id
-      GROUP BY r.id ORDER BY r.table_id,r.game_id,r.n`);
+      GROUP BY r.id ORDER BY r.table_id,r.recorded_at,r.n,r.id`);
     const tables=new Map();
     for(const r of rows){
       if(!tables.has(r.table_id))tables.set(r.table_id,[]);
@@ -122,7 +122,8 @@ export function resultService({q,tx,E,uid,okId,sha,str,eventEnded}){
         });
         if(r.teams&&teams.size<2)invalid();
         if(entries.some(e=>e.pos>(r.teams?teams.size:people.size)))invalid();
-        await x("UPDATE table_rounds SET provisional=false,version=version+1,outcome=$2,score=$3 WHERE id=$1",
+        await x(`UPDATE table_rounds SET recorded_at=CASE WHEN provisional THEN now() ELSE recorded_at END,
+          provisional=false,version=version+1,outcome=$2,score=$3 WHERE id=$1`,
           [r.id,outcome,r.scoring==='coop'?num(b.score):null]);
         await x("DELETE FROM round_entries WHERE round_id=$1",[r.id]);
         await x(`INSERT INTO round_entries(round_id,player_id,team,points,pos)

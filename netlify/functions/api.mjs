@@ -274,6 +274,31 @@ async function state(req, user, prof, adminMode) {
       noteStatus: !secret && p.rating_note && (mine || adminMode) ? p.note_status : "",
     });
   });
+  // El catálogo agrupa reseñas por juego. Aquí cada plaza cuenta una vez y
+  // solo en su mesa, aunque se hayan jugado varias partidas del mismo título.
+  const seatReviews=new Map();
+  for(const r of reviews){
+    if(!r.player_id)continue;
+    if(!seatReviews.has(r.player_id))seatReviews.set(r.player_id,new Map());
+    seatReviews.get(r.player_id).set(r.game_id,r);
+  }
+  function gameRatings(t){
+    const plays=rounds.get(t.id)||[], seats=byTable[t.id]||[];
+    const ids=new Set([...gameIdsOf(t),...plays.map(r=>r.gameId)]);
+    return Object.fromEntries([...ids].map(id=>{
+      const rows=plays.filter(r=>r.gameId===id);
+      const played=new Set(rows.flatMap(r=>r.entries.map(v=>v.playerId)));
+      const voters=!rows.length||rows.some(r=>r.provisional)?seats:seats.filter(p=>played.has(p.id));
+      const secret=protectedGames.has(t.event_id+'/'+id);
+      const votes=[];
+      for(const p of voters){
+        const r=seatReviews.get(p.id)?.get(id);
+        if(r?.event_id!==t.event_id)continue;
+        votes.push(secret||p.anon||p.private?{stars:r.stars}:{stars:r.stars,name:r.author});
+      }
+      return [id,{total:voters.length,votes:votes.sort((a,b)=>b.stars-a.stars)}];
+    }));
+  }
   const byEvent = {};
   const polls = await latestPolls(user);
   tables.forEach((t) => (byEvent[t.event_id] ||= []).push({
@@ -283,6 +308,7 @@ async function state(req, user, prof, adminMode) {
     canEditGames: canEditGames(t, user, prof, adminMode),
     poll: polls.get(t.id) || null,
     rounds:rounds.get(t.id)||[],
+    gameRatings:gameRatings(t),
     privateRatings:[...(protectedScopes.get(t.id)||[])],
     tableVotes:(tableVotes.get(t.id)||[]).sort((a,b)=>b.stars-a.stars),
     start: t.start_t, end: t.end_t, rules: t.rules, ownerAv: AV[nrm(t.owner)] || "", rulesAv: AV[nrm(t.rules)] || "", expIds: Array.isArray(t.exp_ids) ? t.exp_ids : null, players: byTable[t.id] || [],

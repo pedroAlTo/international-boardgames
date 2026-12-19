@@ -758,6 +758,80 @@ body[data-mode="light"] .ribbody{border-color:rgba(110,59,36,.14)}
 }
 @media(prefers-reduced-motion:reduce){.rib{animation:none!important}.ribhead::after{display:none}}
 
+/* La barra ocupa una fila en escritorio y dos en pantallas pequeñas. */
+#nav .navbar{gap:6px 10px;padding-block:6px;height:auto}
+#nav .tab{padding:7px 11px;gap:6px;font-size:13px;min-height:36px}
+#nav .brandmark{width:34px;height:34px}
+#nav .brandtxt b{font-size:15px}
+#nav .navact{gap:5px}
+#nav .tabc{font-size:10px;padding:0 5px}
+#nav .sess{padding-block:3px}
+#nav .thchip span{display:none}
+#nav .thchip{padding:7px}
+#pop .popcard{max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;border-radius:13px}
+#pop .pophead{padding:8px 12px}
+#pop .poplist{padding:4px;max-height:min(65dvh,380px)}
+#pop .popitem{gap:8px;padding:6px 9px;min-height:35px}
+#pop .popitem:hover{background:var(--card2)}
+#pop .nav-extra{display:none}
+@media(min-width:1024px){
+  #nav .navbar{flex-wrap:nowrap}
+  #nav .tabs{flex:1;order:0;width:auto;padding:0;gap:2px;justify-content:safe center}
+}
+@media(min-width:1024px) and (max-width:1279px){
+  #nav .wrap{padding-inline:16px}
+  #nav .tab{padding-inline:8px}
+  #nav .tabc,#nav .sess .who{display:none}
+}
+@media(min-width:1024px) and (max-width:1460px){
+  #nav:has(#navExp:not([hidden])) :is(.tabc,#brandTag){display:none}
+  #nav:has(#navExp:not([hidden])) .tab{padding-inline:6px;gap:4px}
+}
+@media(min-width:1024px) and (max-width:1160px){
+  #nav #addBtn{font-size:0;gap:0;padding:0;width:36px;height:36px}
+  #nav .lang{padding-inline:6px}
+  #nav .navact{gap:3px}
+}
+@media(max-width:1023px){
+  #nav .navbar{display:grid;grid-template-columns:1fr auto auto;gap:3px 6px;padding:5px 12px}
+  #nav .tabs{grid-column:1/-1;width:100%;order:4;justify-content:space-between;padding:0}
+  #nav .tab{justify-content:center;flex:1}
+  #nav .lang{min-height:28px;padding:2px 6px}
+  #nav .langs{padding:1px}
+  #nav .navact{gap:4px}
+  #nav #addBtn{font-size:0;gap:0;padding:0;width:34px;height:34px}
+  #pop .popitem{min-height:40px}
+}
+@media(max-width:700px){
+  #nav .tabs{gap:0}
+  #nav .tab{flex-direction:column;gap:2px;font-size:11px;line-height:1.15;min-height:42px;padding:3px 4px;border-radius:11px}
+  #nav .tabc,#nav .sess .who{display:none}
+  #nav .brand{gap:6px}
+  #nav .brandtxt b{font-size:13px}
+  #nav .brandtxt span{font-size:10px}
+}
+@media(max-width:540px){
+  #nav #navPortal,#nav #navExp{display:none}
+  #pop .nav-extra{display:flex}
+  #nav .navbar{padding-inline:9px}
+  #nav .sess{gap:2px;padding:3px 5px 3px 3px}
+  #nav .brandtxt{max-width:96px;overflow:hidden}
+  #nav .brandtxt b,#nav .brandtxt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #nav .navact .ib{width:33px;height:33px}
+  .calpast .calm{grid-template-columns:100%;gap:8px}
+  .calpast .calstick{flex-direction:row;align-items:baseline;gap:7px}
+  .calpast .calmon{writing-mode:horizontal-tb;transform:none;font-size:22px}
+  .calpast .ribbody{padding:21px 8px 9px}
+  .calpast .tbl{padding:10px;gap:9px}
+}
+@media(max-width:409px){
+  #nav:has(#navExp:not([hidden])) .brandtxt{display:none}
+}
+@media(max-width:369px){
+  #nav .brandtxt{display:none}
+  #nav .tab{font-size:10px;padding-inline:3px}
+}
+
 /* Próxima noche: el título va sobre una banderola de color que sale del borde de la tarjeta */
 .card.hero{--hp:clamp(22px,4vw,44px)}
 .card.hero h3.htitle{display:inline-block;max-width:calc(100% + var(--hp));margin-left:calc(-1 * var(--hp))!important;padding:.14em calc(.5em + 14px) .2em var(--hp);
@@ -1185,7 +1259,6 @@ td .xtog{margin-left:8px;padding:2px 8px 2px 3px}
       <div class="langs" id="langs"></div>
       <button class="ib" id="navMode" data-act="mode"></button>
       <button class="ib" id="navPortal" data-act="portal"></button>
-      <button class="ib" id="navSet" data-act="settings"></button>
       <button class="ib" id="navExp" data-act="export"></button>
       <button class="sess" id="sessChip" data-act="sess-pop"></button>
       <button class="btn btn-p" id="addBtn" data-act="add-pop"></button>
@@ -1376,7 +1449,7 @@ return o;}
 /* ═══ Datos: servidor (Netlify Database) · localStorage solo para preferencias del dispositivo ═══ */
 var LSP='ibg_prefs_v3',LSSES='ibg_ses_v3',LSTOK='ibg_tokens_v3',LSV='ibg_views_v3',LSEVK='ibg_evkeys_v1',EVK={};
 var DB={games:[],places:[],events:[],reviews:[],views:[],portal:defaultPortal()},SES={nick:'',pin:''},TOK={},READY=false,OFFLINE=false;
-var book=createResults({esc,t,lang:function(){return LANG;},db:function(){return DB;},G,EV,api,sync,pName,medalIcon,errMsg,toast,token:function(id){return TOK[id];},closePop,px});
+var book=createResults({esc,t,lang:function(){return LANG;},db:function(){return DB;},G,EV,api,reload:load,sync,pName,medalIcon,errMsg,toast,token:function(id){return TOK[id];},closePop,px});
 var compactNav=matchMedia('(max-width:1023px)');
 function placeHelp(){var btn=$('#gdFab');if(compactNav.matches)$('.navbar').append(btn);else $('#gdPanel').before(btn);}
 placeHelp();compactNav.addEventListener('change',placeHelp);
@@ -1615,14 +1688,15 @@ var tabs=[['events','cal',DB.events.filter(function(e){return !isPast(e);}).leng
 $('#tabs').innerHTML=tabs.map(function(x){return '<button class="tab'+(UI.tab===x[0]?' on':'')+'" data-act="tab" data-tab="'+x[0]+'">'+ic(x[1],'s')+t(x[0])+(x[2]!=null?'<span class="tabc">'+x[2]+'</span>':'')+'</button>';}).join('');
 $('#langs').innerHTML=['es','en','pl'].map(function(l){return '<button class="lang'+(LANG===l?' on':'')+'" data-act="lang" data-l="'+l+'">'+l.toUpperCase()+'</button>';}).join('');
 $('#navPortal').innerHTML=ic('palette');$('#navPortal').title=t('portal');$('#navPortal').style.display=isMain()?'':'none';
-$('#navSet').innerHTML=ic('key');$('#navSet').title=t('settings');
 $('#navMode').innerHTML=ic(MODE==='light'?'moon':'sun');$('#navMode').title=t('appearance')+': '+t(MODE==='light'?'mLight':'mDark');
 $('#footBy').innerHTML=t('madeBy')+' <a href="https://altor-portfolio.netlify.app/" target="_blank" rel="noopener">Pedro Almagro (Altor)</a>';var fo=$('#fOss');if(fo){fo.textContent=t('ossLink');$('#fCoc').textContent=t('cocLink');}var fdt=$('#footDiscT');if(fdt){fdt.textContent=t('discord');$('#footDisc').setAttribute('aria-label',t('discordA'));$('#footDisc').title=t('discord');}$('#navExp').innerHTML=ic('download');$('#navExp').title=t('export');$('#navExp').hidden=!isAdmin();
 var nick=SES.nick||t('guest'),role=isAdmin()?t('admin'):DB.me&&DB.me.nick?t('member'):t('guest');
 var bg=isAdmin()?'var(--B)':SES.nick?avc(SES.nick):'#6f6791';
 $('#sessChip').innerHTML=(DB.me&&DB.me.avatar?avatarHtml(nick,DB.me.avatar):'<span class="avatar" style="border:0;background:'+bg+'">'+esc(nick.charAt(0).toUpperCase())+'</span>')+'<span class="who"><b>'+esc(nick)+'</b><i>'+role+'</i></span>'+ic('chevD','xs');
 $('#addBtn').innerHTML=ic('plus','s')+t('add');$('#addBtn').style.display=isAdmin()?'':'none';
-$('#foot').innerHTML='<b class="mono" style="color:var(--mut)">'+esc(nm)+'</b> · Wrocław · '+t('privacy')+' · <button data-act="privacy" style="color:var(--C);text-decoration:underline">'+t('privT')+'</button>';
+$('#addBtn').setAttribute('aria-label',t('add'));$('#sessChip').setAttribute('aria-label',nick+' · '+t('myAccount'));
+$('#themeChip').setAttribute('aria-label',t('theme'));
+$('#foot').innerHTML='<b class="mono" style="color:var(--mut)">'+esc(nm)+'</b> · Wrocław · '+t('privacy')+' · <button data-act="privacy" style="color:var(--C);text-decoration:underline">'+t('privT')+'</button> · <button data-act="settings">'+t('settings')+'</button>';
 $('#footk').innerHTML='<span class="kbd">/</span> '+t('search')+' · <span class="kbd">Esc</span> '+t('close');
 requestAnimationFrame(measureNav);
 }
@@ -2507,7 +2581,7 @@ return '<div class="schrow"'+(act?' style="border-color:'+hexA(y.a,.5)+';backgro
 '<div class="mfoot"><button class="btn btn-g" data-act="th-mode" data-m="auto">'+ic('refresh','s')+t('auto')+'</button><button class="btn btn-p" data-act="modal-close">'+ic('check','s')+t('close')+'</button></div></div>';}
 function settingsModal(){
 var url=location.origin.indexOf('http')===0?location.origin+location.pathname:'https://your-site.netlify.app/';
-return mHead('key',t('setT'),'','#e879f9')+'<div class="mbody">'+
+return mHead('gauge',t('setT'),'','#e879f9')+'<div class="mbody">'+
 '<div><h4 class="mono up t-xs t-dim" style="margin-bottom:8px">'+t('appearance')+'</h4><div class="row">'+
 [['dark','mDark','sun'],['light','mLight','moon'],['system','mSystem','gauge']].map(function(m){return '<button class="btn btn-g" data-act="mode-set" data-m="'+m[0]+'"'+(PREFMODE===m[0]?' style="background:var(--As);border-color:var(--Ab);color:var(--ink)"':'')+'>'+ic(m[2],'s')+t(m[1])+'</button>';}).join('')+'</div></div>'+
 '<div><h4 class="mono up t-xs t-dim" style="margin-bottom:8px">'+t('language')+'</h4><div class="row">'+
@@ -2613,7 +2687,8 @@ return '<div class="popcard" style="width:260px"><div class="pophead"><span clas
 '<button class="popitem" data-act="auth">'+ic('user','s')+t('signInUp')+'</button><button class="popitem" data-act="nick-open">'+ic('pencil','s')+t('nick')+'</button>')+
 (me&&me.nick?'<button class="popitem" data-act="avatar-open">'+(me.avatar?'<img src="'+esc(me.avatar)+'" alt="" class="popav">':ic('user','s'))+t('avatarPick')+'</button>':'')+(isMain()?'<button class="popitem" data-act="users-open">'+ic('users','s')+t('usersManage')+'</button>':'')+
 '<button class="popitem" data-act="meeple-open">'+meeple(true)+meepleName()+'</button>'+
-(isAdmin()?'<div class="popitem" style="cursor:default">'+ic('key','s')+'<span class="grow">'+(isMain()?t('roleMain'):t('roleEvent'))+'</span></div>':'')+
+(isMain()?'<button class="popitem nav-extra" data-act="portal">'+ic('palette','s')+t('portal')+'</button>':'')+
+(isAdmin()?'<button class="popitem nav-extra" data-act="export">'+ic('download','s')+t('export')+'</button>':'')+
 '<button class="popitem" data-act="privacy">'+ic('info','s')+t('privT')+'</button>'+
 (me?'<button class="popitem" data-act="logout">'+ic('logout','s')+t('logout')+'</button>':'')+'</div></div>';}
 function themePop(){
@@ -3338,7 +3413,7 @@ case 'th-mode':DB.portal.mode=el.getAttribute('data-m');savePortal(true);applyTh
 case 'sch-on':{var s=DB.portal.schedules[+el.getAttribute('data-i')];if(!s)break;s.on=!s.on;savePortal();applyTheme();renderAll();refreshModal();break;}
 case 'fx-p':DB.portal.fx.particles=!DB.portal.fx.particles;savePortal();applyTheme();refreshModal();break;
 case 'fx-b':DB.portal.fx.banner=!DB.portal.fx.banner;UI.banner=true;savePortal();renderMain();refreshModal();break;
-case 'export':exportData();break;
+case 'export':closePop();exportData();break;
 case 'copy-inv':copyText(t('inviteMsg',{url:location.origin.indexOf('http')===0?location.origin+location.pathname:'https://your-site.netlify.app/'}));break;
 case 'toast-do':{var x2=TOASTS[el.getAttribute('data-t')];if(x2&&x2.onAction)x2.onAction();killToast(el.getAttribute('data-t'));break;}
 case 'toast-x':killToast(el.getAttribute('data-t'));break;

@@ -28,16 +28,29 @@ function showBoxes(row,animate){
   const {scene,games,id,nav}=row;
   const latest=games.at(-1),count=games.length-1;
   const end=count-(pages.get(id)||0)*spines, start=Math.max(0,end-spines);
-  const slice=latest?[...games.slice(start,end),latest]:[];
+  const zoomed=pages.has(id);
+  const slice=zoomed&&latest?[...games.slice(start,end),latest]:games;
   nav.replaceChildren();
   if(count>spines){
+    const zoom=el('button','btn btn-g btn-sm');
+    const labels={es:['Ampliar lomos','Ver todas'],en:['Enlarge spines','Show all'],pl:['Powiększ grzbiety','Pokaż wszystkie']};
+    zoom.textContent=(labels[document.documentElement.lang]||labels.es)[Number(zoomed)];
+    zoom.type='button';zoom.classList.add('spine-zoom');
+    zoom.onclick=()=>{
+      if(zoomed)pages.delete(id);else pages.set(id,0);
+      showBoxes(row,false);
+      nav.querySelector('.spine-zoom').focus({preventScroll:true});
+    };
+    nav.append(zoom);
+  }
+  if(count>spines&&zoomed){
     const change=(text,delta,disabled)=>{
       const b=el('button','btn btn-g btn-sm',text);
       b.type='button';b.disabled=disabled;
       b.onclick=()=>{
         pages.set(id,(pages.get(id)||0)+delta);
         showBoxes(row,false);
-        nav.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
+        nav.querySelector('button:not(.spine-zoom):not(:disabled)')?.focus({preventScroll:true});
       };
       return b;
     };
@@ -45,7 +58,7 @@ function showBoxes(row,animate){
     label.setAttribute('aria-live','polite');
     nav.append(change('‹',1,!start),label,change('›',-1,end===count));
     const names={es:['Lomos anteriores','Lomos siguientes'],en:['Previous spines','Next spines'],pl:['Poprzednie grzbiety','Następne grzbiety']};
-    nav.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-label',(names[document.documentElement.lang]||names.es)[i]));
+    nav.querySelectorAll('button:not(.spine-zoom)').forEach((b,i)=>b.setAttribute('aria-label',(names[document.documentElement.lang]||names.es)[i]));
   }
   scene.games(slice,animate);
 }

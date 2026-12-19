@@ -86,6 +86,44 @@ function makeRoom(p,to,target,t){
   p.mood(alert<.38?null:t<.695?(distance<.45?'sky':side>0?'sky-right':'sky-left'):t<.77?'impact':t<.93?'hello':null);
   position(p,point,hop,lean,(yaw-point.yaw)*turn,pitch);
 }
+export function arrangeBoxes(group,open,elapsed=Infinity){
+  if(!group)return;
+  const count=group.children.length;
+  // Limitar la altura de una pila larga sin ocultar títulos del podio.
+  const thickness=Math.min(1,5/Math.max(1,count-1));
+  let stack=0;
+  group.children.forEach((rig,i)=>{
+    const {w,h,d}=rig.userData;
+    const [pack,shade]=rig.children;
+    const t=elapsed-i*interval;
+    rig.visible=t>=0;
+    if(!rig.visible)return;
+    const f=clamp(t/730),bounce=clamp((t-730)/(landed-730));
+    const lay=i===count-1?0:smooth((t-landed)/(interval-landed));
+    const fall=f<1?5.15*(1-f*f):.36*Math.abs(Math.sin(2.5*Math.PI*bounce))*(1-bounce)**2;
+    const roll=(i%2?1:-1)*(f<1?.095*(1-f):.061*Math.sin(4*Math.PI*bounce)*(1-bounce)**2);
+    // La caja de pie se mantiene delante y a la derecha de los títulos.
+    const flatScale=mix(2.68,count>5?3.12:3.54,open)/Math.max(w,h);
+    const standing=i?Math.min(mix(2.19,3.72,open)/w,mix(3.55,3.82,open)/h):1;
+    const scale=mix(standing,flatScale,lay);
+    const x=i?mix(-2.78,1.72,open):mix(-4.5,0,open);
+    const z=i?mix(1.38,1.03,open):mix(-.45,-.2,open);
+    rig.position.set(mix(x,mix(-5.48,-2.05,open),lay),0,mix(z,mix(-.68,-.25,open),lay));
+    rig.rotation.y=mix(i?mix(-.07,-.39,open):mix(.55,.34,open),.025,lay);
+    pack.scale.set(scale,scale,scale*mix(1,thickness,lay));
+    const portrait=h>w*1.04;
+    pack.rotation.set(-lay*Math.PI/2,.27*(1-f),roll-(portrait?lay*Math.PI/2:0),'XYZ');
+    // La proyección de las semidimensiones da la altura de apoyo durante el giro.
+    const m=rotation.makeRotationFromEuler(pack.rotation).elements;
+    const floor=stack*smooth(2*lay);
+    const lift=fall+.55*Math.sin(Math.PI*lay);
+    pack.position.y=floor+lift+scale*(Math.abs(m[1])*w+Math.abs(m[5])*h+Math.abs(m[9])*d*mix(1,thickness,lay))/2;
+    shade.position.y=floor+.006;
+    shade.scale.set(scale*mix(1,Math.max(w,h)/w,lay),scale*mix(1,Math.min(w,h)/d,lay),1);
+    shade.material.opacity=.95*clamp(1-lift*.64);
+    stack+=d*flatScale*thickness;
+  });
+}
 export class Stage{
   constructor(studio=false){
     this.studio=studio;
@@ -126,41 +164,8 @@ export class Stage{
     this.spreadBoxes(this.people.length?0:1);
     if(drop&&list.length)this.dropBoxes(append?pivot*interval+landed:0);else this.draw();
   }
-  spreadBoxes(open,elapsed=Infinity){
-    if(!this.box)return;
-    const count=this.box.children.length;
-    let stack=0;
-    this.box.children.forEach((rig,i)=>{
-      const {w,h,d}=rig.userData;
-      const [pack,shade]=rig.children;
-      const t=elapsed-i*interval;
-      rig.visible=t>=0;
-      if(!rig.visible)return;
-      const f=clamp(t/730),bounce=clamp((t-730)/(landed-730));
-      const lay=i===count-1?0:smooth((t-landed)/(interval-landed));
-      const fall=f<1?5.15*(1-f*f):.36*Math.abs(Math.sin(2.5*Math.PI*bounce))*(1-bounce)**2;
-      const roll=(i%2?1:-1)*(f<1?.095*(1-f):.061*Math.sin(4*Math.PI*bounce)*(1-bounce)**2);
-      // La caja de pie se mantiene delante y a la derecha de los títulos.
-      const flatScale=mix(2.68,count>5?3.12:3.54,open)/Math.max(w,h);
-      const standing=i?Math.min(mix(2.19,3.72,open)/w,mix(3.55,3.82,open)/h):1;
-      const scale=mix(standing,flatScale,lay);
-      const x=i?mix(-2.78,1.72,open):mix(-4.5,0,open);
-      const z=i?mix(1.38,1.03,open):mix(-.45,-.2,open);
-      rig.position.set(mix(x,mix(-5.48,-2.05,open),lay),0,mix(z,mix(-.68,-.25,open),lay));
-      rig.rotation.y=mix(i?mix(-.07,-.39,open):mix(.55,.34,open),.025,lay);
-      pack.scale.setScalar(scale);
-      const portrait=h>w*1.04;
-      pack.rotation.set(-lay*Math.PI/2,.27*(1-f),roll-(portrait?lay*Math.PI/2:0),'XYZ');
-      // La proyección de las semidimensiones da la altura de apoyo durante el giro.
-      const m=rotation.makeRotationFromEuler(pack.rotation).elements;
-      const floor=stack*smooth(2*lay);
-      const lift=fall+.55*Math.sin(Math.PI*lay);
-      pack.position.y=floor+lift+scale*(Math.abs(m[1])*w+Math.abs(m[5])*h+Math.abs(m[9])*d)/2;
-      shade.position.y=floor+.006;
-      shade.scale.set(scale*mix(1,Math.max(w,h)/w,lay),scale*mix(1,Math.min(w,h)/d,lay),1);
-      shade.material.opacity=.95*clamp(1-lift*.64);
-      stack+=d*flatScale;
-    });
+  spreadBoxes(open,elapsed){
+    arrangeBoxes(this.box,open,elapsed);
   }
   dropBoxes(offset=0){
     if(!this.box||this.moving)return;

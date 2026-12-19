@@ -1,5 +1,5 @@
 // Las reglas se editan en el catálogo, las partidas solo recogen los resultados.
-window.createResults=function({esc,t,lang,db,G,EV,api,sync,pName,medalIcon,errMsg,toast,seat,token,closePop,px}){
+window.createResults=function({esc,t,lang,db,G,EV,api,reload,sync,pName,medalIcon,errMsg,toast,seat,token,closePop,px}){
 const choose=(es,en,pl)=>({es,en,pl})[lang()]||en
 const $=(s,root=document)=>root.querySelector(s)
 const all=(s,root=document)=>Array.from(root.querySelectorAll(s))
@@ -55,7 +55,7 @@ function art(g){
   const src=g.image||g.cover
   return src?`<img src="${esc(px(src,120))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''
 }
-const rounds=(tb,g)=>tb.rounds.filter(r=>r.gameId===g.id)
+const rounds=(tb,g)=>tb.rounds.filter(r=>r.gameId===g.id).sort((a,b)=>a.n-b.n)
 const current=new Map(),expanded=new Set()
 function mine(tb){return tb.players.find(p=>p.mine||(p.guest&&token(p.id)))}
 function ready(e){
@@ -88,30 +88,159 @@ function privacyButton(e,tb){
   return mine(tb)?`<button class="btn btn-g btn-sm" data-rs="privacy" ${ref(e,tb)}>${privacyLabel()}</button>`:''
 }
 function scopes(e,tb){
-  return [{id:'',name:t('table',{n:tb.n}),votes:tb.tableVotes||[]},...games(tb).filter(g=>g.id).map(g=>({
-    ...g,votes:db().reviews.filter(r=>r.gameId===g.id&&r.eventId===e.id).map(r=>({name:r.author,stars:r.stars}))
-  }))]
+  const me=mine(tb)
+  return [{id:'',name:t('table',{n:tb.n}),votes:tb.tableVotes||[],total:tb.players.length,canVote:!!me},
+    ...games(tb).filter(g=>g.id).map(g=>{
+      const rows=rounds(tb,g)
+      const played=me&&rows.some(r=>r.entries.some(v=>v.playerId===me.id))
+      const canVote=!!me&&(played||!rows.length||rows[0].provisional)
+      return {...g,...(tb.gameRatings?.[g.id]||{votes:[],total:tb.players.length}),canVote,confirmPlay:canVote&&!played}
+    })]
 }
 function average(votes){return votes.length?votes.reduce((sum,v)=>sum+v.stars,0)/votes.length:0}
+const levels=[1,2,3,4,5]
+function gems(value,attrs){
+  return levels.map(i=>{
+    const fill=Math.max(0,Math.min(1,value-i+1))*100
+    const style=`class="rs-gem" style="--fill:${fill}%"`
+    return attrs?`<button type="button" ${style} ${attrs(i)}></button>`:`<span ${style}></span>`
+  }).join('')
+}
 function starStrip(value){
-  return `<span class="rs-stars" style="--pct:${value*20}%">★★★★★</span>${value?'<b>'+value.toFixed(1)+'</b>':''}`
+  return `<span class="rs-stars" aria-hidden="true">${gems(value)}</span>${value?'<b>'+value.toFixed(1)+'</b>':''}`
+}
+function plaque(e,tb,g){
+  const avg=average(g.votes),count=g.votes.length
+  const metal=!count||count<g.total?'pending':avg===5?'gold':avg===1?'bronze':'silver'
+  const finish={pending:choose('Votación abierta','Voting in progress','Głosowanie trwa'),bronze:choose('Bronce','Bronze','Brąz'),
+    silver:choose('Plata','Silver','Srebro'),gold:choose('Oro','Gold','Złoto')}[metal]
+  const progress=`${count}/${g.total}`
+  const label=esc(`${g.name} · ${count?avg.toFixed(1)+'/5':t('campRateNone')} · ${progress} ${choose('votos','votes','głosów')} · ${finish}`)
+  const controls=g.canVote?i=>`data-rs="rate" ${ref(e,tb,g)} data-score="${i}" aria-label="${esc(g.name)} · ${i} / 5"`:null
+  const strip=`<span class="rs-stars"${controls?' role="group" aria-label="'+label+'"':' aria-hidden="true"'}>${gems(avg,controls)}</span>`
+  const score=`<span class="rs-total">${count?'<b>'+avg.toFixed(1)+'</b>':'<b>–</b>'}<small>${progress}</small></span>`
+  const toggle=`<button class="rs-toggle" type="button" data-rs="peek" ${ref(e,tb)} aria-expanded="false" aria-label="${choose('Ver valoraciones','View ratings','Zobacz oceny')} · ${label}">${controls?'':strip}${score}</button>`
+  return `<div class="rs-plaque${g.id?'':' rs-badge'}" data-metal="${metal}" title="${label}">
+    ${g.id?strip+score:(controls?strip:'')+toggle}
+  </div>`
 }
 function badge(e,tb){
   if(!ready(e)||!tb.players.length)return ''
   const [main,...games]=scopes(e,tb)
-  const title=choose('Ver valoraciones','View ratings','Zobacz oceny')
-  return `<div class="rs-hover"><button type="button" class="rs-badge" data-rs="votes" ${ref(e,tb)} aria-haspopup="dialog" aria-label="${title} · ${main.name} · ${average(main.votes).toFixed(1)}/5">${starStrip(average(main.votes))}</button>
-    <div class="rs-peek" aria-hidden="true">${games.map(g=>`<div data-rs="votes" ${ref(e,tb,g)}><span>${esc(g.name)}</span>${starStrip(average(g.votes))}</div>`).join('')}</div></div>`
+  const hint=games.some(g=>g.confirmPlay)?choose('Valorar un juego confirma que lo jugaste.','Rating a game confirms you played it.','Ocena gry potwierdza udział w rozgrywce.'):''
+  return `<div class="rs-hover" data-tb="${esc(tb.id)}">${plaque(e,tb,main)}
+    <div class="rs-peek" popover="manual" inert>
+      <div class="rs-list">${hint?'<small>'+hint+'</small>':''}
+      ${games.map(g=>`<div class="rs-option"><span>${art(g)}${esc(g.name)}</span>${plaque(e,tb,g)}</div>`).join('')}</div>
+      <button type="button" class="rs-info" data-rs="votes" ${ref(e,tb)} aria-haspopup="dialog">+ ${choose('Información','More info','Więcej informacji')}</button>
+    </div></div>`
+}
+// La tarjeta del calendario recorta su contenido. El desplegable se pinta
+// en la capa superior y se abre hacia arriba si no hay sitio debajo.
+function placePeek(box){
+  const menu=$('.rs-peek',box),rect=box.getBoundingClientRect()
+  const below=innerHeight-rect.bottom-10,above=rect.top-10
+  if(rect.bottom<0||rect.top>innerHeight)return showPeek(box,false)
+  const needed=$('.rs-list',menu).scrollHeight+$('.rs-info',menu).offsetHeight+18
+  const up=below<Math.min(needed,410)&&above>below
+  menu.classList.toggle('above',up)
+  menu.style.maxHeight=Math.min(410,up?above:below)+'px'
+  menu.style.left=Math.max(10,rect.right-menu.offsetWidth)+'px'
+  menu.style.top=(up?rect.top-menu.offsetHeight:rect.bottom)+'px'
+}
+function movePeek(){
+  for(const box of all('.rs-hover.peek'))placePeek(box)
+}
+window.addEventListener('resize',movePeek)
+window.addEventListener('scroll',ev=>{if(!ev.target.closest?.('.rs-peek'))movePeek()},true)
+function showPeek(box,open,pin=false){
+  if(!box)return
+  box.classList.toggle('peek',open)
+  box.classList.toggle('pinned',open&&pin)
+  $('.rs-toggle',box).setAttribute('aria-expanded',String(open))
+  const menu=$('.rs-peek',box)
+  menu.inert=!open
+  if(open){
+    if(menu.showPopover&&!menu.matches(':popover-open'))menu.showPopover()
+    placePeek(box)
+  }else if(menu.hidePopover&&menu.matches(':popover-open'))menu.hidePopover()
+}
+function closeOutside(ev){
+  for(const box of all('.rs-hover.peek'))if(!box.contains(ev.target))showPeek(box,false)
 }
 document.addEventListener('pointerover',ev=>{
   const box=ev.target.closest('.rs-hover')
-  if(box&&ev.pointerType==='mouse'&&!box.contains(ev.relatedTarget)){
-    box.classList.add('peek')
-    box.onpointerleave=()=>box.classList.remove('peek')
+  if(box&&ev.pointerType==='mouse'&&!box.contains(ev.relatedTarget)&&!box.classList.contains('peek')){
+    closeOutside(ev)
+    showPeek(box,true)
   }
 })
-document.addEventListener('pointerdown',ev=>all('.rs-hover.peek').forEach(el=>{if(!el.contains(ev.target))el.classList.remove('peek')}),true)
-document.addEventListener('focusin',ev=>all('.rs-hover.peek').forEach(el=>{if(!el.contains(ev.target))el.classList.remove('peek')}))
+document.addEventListener('pointerout',ev=>{
+  const box=ev.target.closest('.rs-hover.peek:not(.pinned)')
+  if(box&&ev.pointerType==='mouse'&&!box.contains(ev.relatedTarget)&&!$('.rs-peek :focus-visible',box))showPeek(box,false)
+})
+document.addEventListener('pointerdown',closeOutside,true)
+document.addEventListener('focusin',closeOutside)
+document.addEventListener('keydown',ev=>{
+  if(ev.key!=='Escape')return
+  for(const box of all('.rs-hover.peek')){
+    if(box.contains(document.activeElement))$('.rs-toggle',box).focus({preventScroll:true})
+    showPeek(box,false)
+  }
+})
+
+// Repintar solo las valoraciones mantiene el podio y el menú en su sitio.
+function refreshRatings(e,tb){
+  for(const box of all('.rs-hover').filter(el=>el.dataset.tb===tb.id)){
+    const list=$('.rs-list',box),scroll=list.scrollTop
+    const focus=all('button',box).indexOf(document.activeElement)
+    const tmp=document.createElement('template')
+    tmp.innerHTML=badge(e,tb)
+    box.replaceChildren(...tmp.content.firstElementChild.children)
+    showPeek(box,box.classList.contains('peek'),box.classList.contains('pinned'))
+    $('.rs-list',box).scrollTop=scroll
+    if(focus>=0)all('button',box)[focus]?.focus({preventScroll:true})
+    const root=box.closest('.rs-history')
+    if(!root)continue
+    tmp.innerHTML=history(e,tb,false)
+    all('details',root).forEach(el=>el.remove())
+    root.append(...tmp.content.firstElementChild.children)
+  }
+}
+
+const pending=new Map()
+let saving=null
+async function flushVotes(){
+  while(pending.size){
+    const changed=new Map()
+    for(const [key,vote] of pending){
+      pending.delete(key)
+      const {body,score}=vote
+      changed.set(body.tableId,body.eventId)
+      try{
+        await api('table/result',body)
+        if(!pending.has(key))toast(choose('Tu valoración','Your rating','Twoja ocena')+' · '+score+'/5',{type:'success',dur:1600})
+      }catch(err){toast(errMsg(err),{type:'warn'})}
+    }
+    try{await reload()}catch(err){toast(errMsg(err),{type:'warn'})}
+    for(const [tid,id] of changed){
+      const e=EV(id),tb=e?.tables.find(x=>x.id===tid)
+      if(tb?.players.length&&ready(e))refreshRatings(e,tb)
+    }
+  }
+}
+function quickVote(e,tb,game,btn){
+  const me=mine(tb),score=Number(btn.dataset.score)
+  if(!me||!ready(e)||!levels.includes(score))return
+  const body={eventId:e.id,tableId:tb.id,playerId:me.id,token:token(me.id),
+    ...(game?{games:[{gameId:game,stars:score}]}:{stars:score})}
+  const strip=btn.closest('.rs-stars')
+  strip.setAttribute('aria-busy','true')
+  all('button',strip).forEach(el=>el.style.setProperty('--fill',+el.dataset.score<=score?'100%':'0%'))
+  pending.set([tb.id,me.id,game].join('/'),{body,score})
+  if(!saving)saving=flushVotes().finally(()=>{saving=null})
+  return saving
+}
 function report(e,tb,privacyOnly=false,selectedGame=''){
   const me=mine(tb)
   if(privacyOnly&&!me)return
@@ -142,13 +271,11 @@ function history(e,tb,scene){
   if(!ready(e)||!tb.players.length)return ''
   const list=games(tb)
   const view=scene?`<div class="rs-frame"><div class="view3d rs-view" data-ev="${e.id}" data-tb="${tb.id}"></div>${badge(e,tb)}</div>`:''
-  const prev=current.get(tb.id)
-  const chosen=tb.rounds.find(r=>r.id===prev)||tb.rounds.at(-1)
-  if(chosen)current.set(tb.id,chosen.id)
+  const chosen=selectedRound(tb)
   return `<section class="rs-history">${view}${list.map(g=>{
     const rows=rounds(tb,g), key=tb.id+'/'+g.id, last=rows.at(-1)
     if(!rows.length&&!tb.canEditGames&&!mine(tb))return ''
-    const ratings=db().reviews.filter(r=>r.eventId===e.id&&r.gameId===g.id)
+    const ratings=tb.gameRatings?.[g.id]?.votes||[]
     const mean=ratings.length?(ratings.reduce((s,r)=>s+r.stars,0)/ratings.length).toFixed(1):''
     return `<details data-history="${esc(key)}"${expanded.has(key)?' open':''}>
       <summary>${art(g)}<span><b>${esc(g.name)}</b><small>${last?mode('round')+' '+last.n+' · '+summary(tb,last):rules(g)}</small></span>${mean?'<b class="rs-avg">★ '+mean+'</b>':''}</summary>
@@ -170,17 +297,21 @@ document.addEventListener('toggle',event=>{
   const key=event.target.dataset?.history
   if(key&&event.target.isConnected)event.target.open?expanded.add(key):expanded.delete(key)
 },true)
+function selectedRound(tb){
+  return tb.rounds.find(r=>r.id===current.get(tb.id))||tb.rounds.findLast(r=>!r.provisional)||tb.rounds.at(-1)
+}
 function scene(host){
   const e=EV(host.dataset.ev),tb=e?.tables.find(x=>x.id===host.dataset.tb)
   if(!tb||!host.isConnected)return
-  const r=tb.rounds.find(r=>r.id===current.get(tb.id))
-  const game=games(tb).find(g=>g.id===r?.gameId)||games(tb)[0]
+  const r=selectedRound(tb)
+  const list=games(tb).filter(g=>g.id)
+  const game=list.find(g=>g.id===r?.gameId)||list.at(-1)
   const players=tb.players.map((p,i)=>({...p,name:pName(p),styleIndex:i+(tb.n===1?0:4),mine:p.id===mine(tb)?.id,
     place:r?.entries.find(v=>v.playerId===p.id)?.place})).filter(p=>!r||r.entries.some(v=>v.playerId===p.id))
   const label=host.parentElement.querySelector('.rs-caption')||document.createElement('span')
-  label.className='rs-caption';label.textContent=r?mode('round')+' '+r.n+' · '+game.name:game?.name||''
+  label.className='rs-caption';label.textContent=r&&game?mode('round')+' '+r.n+' · '+game.name:game?.name||''
   host.parentElement.append(label)
-  import('./podio.js').then(m=>m.ceremony(host,game,players,r,db().me?.id)).catch(()=>{
+  import('./podio.js').then(m=>m.ceremony(host,list,tb.expByGame,players,r,db().me?.id)).catch(()=>{
     host.textContent=players.map(p=>(medalIcon(p.place)||'')+' '+p.name).join(' · ')
   })
 }
@@ -258,7 +389,8 @@ function edit(e,tb,g,round){
   const base={eventId:e.id,tableId:tb.id,gameId:g.id,id:round?.id,version:round?.version,previous:last?.n||0}
   const submit=async payload=>{
     const result=await api('table/round',{...base,...payload})
-    current.set(tb.id,result.id);expanded.add(tb.id+'/'+g.id)
+    if(!round||round.provisional||payload.remove)current.delete(tb.id)
+    expanded.add(tb.id+'/'+g.id)
     return result
   }
   const d=dialog(g.name,`${t('table',{n:tb.n})} · ${mode('round')} ${round?.n||(last?.n||0)+1}`,
@@ -294,8 +426,8 @@ function edit(e,tb,g,round){
   }
 }
 function stars(value,label){
-  return `<div class="rs-rate" data-value="${value||0}" role="group" aria-label="${esc(label)}">
-    ${[1,2,3,4,5].map(i=>`<button type="button" aria-label="${i} / 5" data-star="${i}" aria-pressed="${i===value}" class="${i<=value?'on':''}">★</button>`).join('')}</div>`
+  return `<div class="rs-stars rs-rate" data-value="${value||0}" role="group" aria-label="${esc(label)}">
+    ${gems(value||0,i=>`aria-label="${i} / 5" data-star="${i}" aria-pressed="${i===value}"`)}</div>`
 }
 function personalScore(r,me,n){
   if(r.teams||!['rank','points'].includes(r.scoring))return ''
@@ -349,7 +481,7 @@ async function personal(e,tb,gid){
     const parent=btn.parentElement
     const value=+parent.dataset.value===+btn.dataset.star?0:+btn.dataset.star
     parent.dataset.value=value
-    all('button',parent).forEach(b=>{b.classList.toggle('on',+b.dataset.star<=value);b.setAttribute('aria-pressed',String(+b.dataset.star===value))})
+    all('button',parent).forEach(b=>{b.style.setProperty('--fill',+b.dataset.star<=value?'100%':'0%');b.setAttribute('aria-pressed',String(+b.dataset.star===value))})
     changed(btn)
   }
   const card=all('.rs-game',d).find(el=>el.dataset.id===gid)
@@ -359,12 +491,19 @@ document.addEventListener('click',async ev=>{
   const btn=ev.target.closest('[data-rs]')
   if(!btn)return
   const {ev:id,tb:tid,game,rs}=btn.dataset
+  const box=btn.closest('.rs-hover')
+  if(rs==='peek'){
+    showPeek(box,!box.classList.contains('pinned'),true)
+    return
+  }
+  if(saving&&['votes','mine','pick','edit'].includes(rs))await saving
   const e=EV(id),tb=e?.tables.find(x=>x.id===tid)
   if(!tb)return
   try{
+    if(rs==='rate')return await quickVote(e,tb,game,btn)
     if(rs==='votes'||rs==='privacy'||rs==='mine')btn.closest('dialog')?.close()
     if(rs==='votes'||rs==='privacy'){
-      btn.closest('.rs-hover')?.classList.remove('peek')
+      showPeek(box,false)
       report(e,tb,rs==='privacy',game)
     }
     if(rs==='pick')picker(e,tid)
