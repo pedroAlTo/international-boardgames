@@ -36,6 +36,12 @@ body:has(#welcome[open]){overflow:hidden}
   transition:transform .2s,filter .2s}
 .wc-choice strong{grid-row:3;min-height:2.8em;line-height:1.13;width:87%;border-radius:18px;margin-top:8px;
   font:800 clamp(15px,2.9vw,23px)/1.14 var(--disp);letter-spacing:-.02em;text-wrap:balance;padding:.48em .55em}
+#wc-recommended{position:absolute;bottom:calc(100% - .43em);left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:.45em;padding:.35em .9em;white-space:nowrap;
+  font:800 clamp(10px,1.8vw,14px)/1 var(--disp);letter-spacing:.045em;text-transform:uppercase;
+  color:#fff9de;background:linear-gradient(#dd3659,#a7143b);border:1.5px solid #ffdc84;border-radius:20px;
+  box-shadow:inset 0 1px #ffffff57,0 2px 0 #7f2335,0 3px 7px #39101c59;text-shadow:0 1px #821731}
+#wc-recommended:before,#wc-recommended:after{content:'★' / '';color:#ffe27d}
 .wc-choice small{grid-row:4;width:81%;font-size:clamp(13px,1.98vw,16px);line-height:1.35;color:#e4cfdb;margin-top:18px;text-wrap:balance}
 .wc-choice:focus-visible{outline:none}
 .wc-choice:focus-visible strong,.wc-top button:focus-visible,#registerFab:focus-visible{outline:3px solid #fff;outline-offset:4px}
@@ -45,7 +51,8 @@ body:has(#welcome[open]){overflow:hidden}
 @media(max-width:540px){
   .wc-top{padding:11px 12px 8px}
   .wc-choice strong,.wc-choice small{width:91%}
-  .wc-choice strong{border-radius:13px;font-size:clamp(14px,4vw,18px)}
+  .wc-choice strong{border-radius:13px;font-size:clamp(14px,4vw,18px);margin-top:13px}
+  #wc-recommended{padding-inline:.6em;gap:.3em;letter-spacing:.02em}
   .wc-choice small{margin-top:15px}
   .wc-joke{max-width:91%;border-radius:14px;padding:.6em .8em}
   .wc-joke:after{border-width:8px 0 0 10px}
@@ -65,6 +72,7 @@ body:has(#welcome[open]){overflow:hidden}
   #welcome h2:before,#welcome h2:after{display:none}
   .wc-joke{display:none}
   .wc-choice strong{font-size:clamp(13px,3.8dvh,16px);min-height:36px;margin-top:0;padding:.38em}
+  #wc-recommended{font-size:10px;bottom:calc(100% - .25em);padding-block:.25em}
   .wc-choice small{font-size:12px;margin-top:11px;width:94%}
   .wc-top{padding:8px 10px 0}
 }
