@@ -21,7 +21,7 @@ body:has(#drawer.on,#mroot.on,#bulk.on) > #gdFab:not(.on){display:none}
 .rk-view{border-radius:14px;box-shadow:0 1px 0 #f6bd6940,0 6px 12px #1609182b}
 .rk-replay{position:absolute;top:7px;right:7px;display:grid;place-items:center;
   width:clamp(31px,6cqw,38px);aspect-ratio:1;border-radius:50%;border:1px solid #ffda8e70;
-  color:#ffe2a1;background:#251428cf;box-shadow:0 2px 6px #12061680;transition:opacity .2s,background .2s}
+  color:rgb(255 227 165);background:rgb(38 19 42 / 82%);box-shadow:0 2px 6px rgb(20 6 24 / 50%);transition:opacity .2s,background .2s}
 .rk-replay svg{width:55%;height:auto}
 .rk-replay:disabled{opacity:0;pointer-events:none}
 .rk-replay:hover,.rk-replay:focus-visible{background:#713c24;color:white;outline:1px solid #ffdc91}
