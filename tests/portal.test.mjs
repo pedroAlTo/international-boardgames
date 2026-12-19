@@ -110,6 +110,55 @@ test('Una cuenta nueva entra por defecto, pero reservar y valorar la mesa no bas
   assert.equal(played.league,0);
 });
 
+function leagueResults(placements){
+  const players=placements.map((_,id)=>({id,name:'Player '+id,inRank:true}));
+  const rounds=Array.from({length:Math.max(...placements.map(p=>p.length))},(_,i)=>({
+    gameId:'game',entries:players.filter(p=>i<placements[p.id].length)
+      .map(p=>({playerId:p.id,place:placements[p.id][i]}))
+  }));
+  const rows=stats([{date:'2020-01-01',tables:[{players,rounds}]}]);
+  const cast=Array.from(rows,r=>({id:r.name,place:r.place,won:r.place===1}));
+  return {rows,layout:lineup(cast,{league:true})};
+}
+
+test('La liga comparte la plata por puntos aunque haya distinto número de victorias y podios',()=>{
+  const {rows,layout}=leagueResults([[1,2,2],[1,3],[2,3,3],[1],[]]);
+  assert.deepEqual(Array.from(rows,r=>[r.league,r.place]),[[7,1],[4,2],[4,2],[3,4]]);
+  assert.deepEqual(layout.stands.map(s=>s.rank),[2,1]);
+  assert.equal(layout.slots.size,4);
+  const a=layout.slots.get('Player 1'),b=layout.slots.get('Player 2');
+  assert.equal(a.height,b.height);
+  assert.notEqual(a.x,b.x);
+  assert.equal(layout.slots.get('Player 3').height,0);
+  assert.equal(layout.slots.get('Player 3').won,false);
+});
+
+test('En la liga saltan todos los primeros y el tercer puesto admite varios meeples',()=>{
+  const gold=leagueResults([[1],[1],[2],[3]]);
+  assert.deepEqual(Array.from(gold.rows,r=>r.place),[1,1,3,4]);
+  assert.deepEqual(gold.layout.stands.map(s=>s.rank),[1,3]);
+  assert.equal([...gold.layout.slots.values()].filter(s=>s.won).length,2);
+  const bronze=leagueResults([[1],[2],[3],[3],[3],[null]]);
+  assert.deepEqual(Array.from(bronze.rows,r=>r.place),[1,2,3,3,3,6]);
+  const step=bronze.layout.stands.find(s=>s.rank===3);
+  for(const id of [2,3,4]){
+    const slot=bronze.layout.slots.get('Player '+id);
+    assert.equal(slot.height,step.height);
+    assert.ok(Math.abs(slot.x-step.x)<step.width/2);
+  }
+});
+
+test('Las gradas de la liga conservan a todo el público sin reducir el podio al tamaño de la grada',()=>{
+  const {layout}=leagueResults([[1],[2],[3],...Array.from({length:24},()=>[4])]);
+  assert.equal(layout.slots.size,27);
+  assert.equal(layout.stands.length,3);
+  assert.ok(layout.benches.length>0);
+  const audience=[...layout.slots.values()].filter(s=>s.z!=null);
+  assert.equal(audience.length,24);
+  assert.equal(new Set(audience.map(s=>s.x+'/'+s.z)).size,24);
+  assert.ok(audience.every(s=>!s.won&&Math.abs(s.x)<7&&s.scale<layout.slots.get('Player 0').scale));
+});
+
 test('El podio conserva a toda la mesa, incluidos los que no jugaron esa partida',()=>{
   const players=[1,2,3,4,5,null].map((place,id)=>({id,place,won:place===1}));
   const {slots,stands,center}=lineup(players);

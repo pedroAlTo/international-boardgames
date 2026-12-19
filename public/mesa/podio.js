@@ -105,7 +105,37 @@ function prepareBoxes(group,previous){
   }
 }
 
-function confetti(scene){
+function leagueDetails(scene,cam,host,players,layout){
+  if(layout.benches.length){
+    const wood=material('#6d3427',.1),rim=material('#c78c52')
+    for(const {x,z,height,depth,width} of layout.benches){
+      scene.add(block(width,height,depth,.035,wood,x,height/2,z),
+        block(width,.048,depth+.025,.018,rim,x,height-.03,z))
+    }
+  }
+  if(host.querySelector('.rk-plate'))return
+  // Las placas se colocan bajo cada ficha, incluso con varios nombres por puesto.
+  cam.updateMatrixWorld()
+  const project=x=>(new T.Vector3(x,0,0).project(cam).x+1)*50
+  const width=(project(layout.stride)-project(0))*.92
+  for(const p of players){
+    if(p.place>3)continue
+    const slot=layout.slots.get(p.id)
+    const holder=document.createElement('span'),label=document.createElement('span')
+    holder.className='rk-name'
+    holder.setAttribute('aria-hidden','true')
+    holder.style.left=project(slot.x)+'%'
+    holder.style.width=width+'%'
+    label.className='rk-plate'
+    label.style.setProperty('--metal',metals[p.place-1])
+    label.title=label.textContent=p.name
+    label.dataset.short=Array.from(p.name)[0].toUpperCase()
+    holder.append(label)
+    host.append(holder)
+  }
+}
+
+function confetti(scene,center=2){
   const group=new T.Group()
   const geom=new T.PlaneGeometry(.085,.17)
   const mats=['#ffdc62','#14e0db','#ff75a1','#fc9650'].map(color=>new T.MeshBasicMaterial({color,side:T.DoubleSide}))
@@ -115,7 +145,7 @@ function confetti(scene){
     group.visible=t>0&&t<1
     if(!group.visible)return
     group.children.forEach((m,i)=>{
-      m.position.set(2+4.4*Math.sin(i*9.3)+.36*Math.cos(i+t*10),5.2+Math.sin(i*7.9)*.8-7*t*t,1+Math.cos(i*3))
+      m.position.set(center+4.4*Math.sin(i*9.3)+.36*Math.cos(i+t*10),5.2+Math.sin(i*7.9)*.8-7*t*t,1+Math.cos(i*3))
       m.rotation.set(i+t*17,i+t*10,i+t*8)
     })
   }
@@ -153,26 +183,29 @@ export async function ceremony(host,slide){
   }
 }
 
-async function showSlide(host,state,{games,front,expByGame,players,round,account}){
-  const {canvas,last}=state
+async function showSlide(host,state,{games=[],front,expByGame,players,round,account,league=false}){
+  const {canvas}=state
+  const last=league?null:state.last
   const titles=front?[...games.filter(g=>g!==front),front]:games
   const contents=boxOrder(tableBoxes(titles,expByGame),front?.id,last?.order)
   const key=[host.dataset.tb,front?.id,round?.id,round?.version].join('/')
   if(last?.key===key)return
   const gift=await boxes(contents)
   if(!canvas.isConnected){disposeGroup(gift);return}
-  canvas.setAttribute('aria-label',[front?.name,...contents.slice(0,-1).map(g=>g.name),...players.map(p=>p.name)].filter(Boolean).join(' · '))
+  const names=players.map(p=>league?p.place+'. '+p.name:p.name)
+  canvas.setAttribute('aria-label',[front?.name,...contents.slice(0,-1).map(g=>g.name),...names].filter(Boolean).join(' · '))
   const scene=environment(),cam=camera()
   scene.add(gift)
   const slideBoxes=prepareBoxes(gift,last?.order)
-  const layout=lineup(players)
+  const layout=lineup(players,{league})
+  if(league)leagueDetails(scene,cam,host,players,layout)
   const paths=crossingLanes(last?.layout.slots,layout.slots)
   const animate=!matchMedia('(prefers-reduced-motion: reduce)').matches&&
-    (!!last||layout.win&&!celebrated.has(key))
-  if(layout.win)celebrated.add(key)
+    (league||!!last||layout.win&&!celebrated.has(key))
+  if(layout.win&&!league)celebrated.add(key)
   const oldStands=last?.layout.stands.map(s=>plinth(scene,s))||[]
   const stands=layout.stands.map(s=>plinth(scene,s))
-  const shower=layout.win&&animate?confetti(scene):null
+  const shower=layout.win&&animate?confetti(scene,league?layout.center:2):null
   const pieces=players.map((player,i)=>{
     const look=player.meeple||(player.mine&&readLook(account))
     const data=look?outfitData(look,player.name):{style:styles[player.styleIndex%8]}
@@ -198,8 +231,8 @@ async function showSlide(host,state,{games,front,expByGame,players,round,account
       const moving=Math.abs(from.x-to.x)>.05
       const run=moving?Math.sin(walk*Math.PI):0
       const stride=Math.sin(walk*Math.PI*5)*run
-      const z=lane*ease(t,.215,.33)*(1-ease(t,.455,.56))
-      const height=from.height*down+to.height*rise
+      const z=to.z??lane*ease(t,.215,.33)*(1-ease(t,.455,.56))
+      const height=to.z!=null?to.height:from.height*down+to.height*rise
       const hop=(to.won?leap*.46:0)+Math.abs(stride)*.115
       const size=mix(from.scale,to.scale,walk)
       const face=mix(last?.layout.center??layout.center,layout.center,walk)
@@ -231,7 +264,7 @@ async function showSlide(host,state,{games,front,expByGame,players,round,account
         if(start!==undefined)elapsed+=Math.max(0,now-start)*(state.next?3:1)
         start=now
         const t=!animate?1:last?clamp(elapsed/(layout.win?2250:1360)):
-          .54+.46*clamp(elapsed/1350)
+          .54+.46*clamp(elapsed/(league?1960:1350))
         const w=Math.min(t<1?960:1520,Math.max(640,Math.round(host.clientWidth*devicePixelRatio)))
         try{
           pose(t)

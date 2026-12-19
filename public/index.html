@@ -1757,8 +1757,10 @@ function renderMain(){closePop();
 if(!READY){$('#main').innerHTML=statusHtml();renderBulk();return;}
 var mm=$('#main');mm.classList.toggle('still',UI.lastTab===UI.tab);UI.lastTab=UI.tab;
 if(UI.tab==='users'&&!isMain())UI.tab='events';
-var page=UI.tab==='users'?usersPage():UI.tab==='events'?eventsPage():UI.tab==='games'?gamesPage():UI.tab==='camps'?campsPage():UI.tab==='places'?placesPage():rankPage();
+var standings=UI.tab==='ranking'?ranking():null,previous=standings&&mm.querySelector('.rk-stage');
+var page=UI.tab==='users'?usersPage():UI.tab==='events'?eventsPage():UI.tab==='games'?gamesPage():UI.tab==='camps'?campsPage():UI.tab==='places'?placesPage():rankPage(standings);
 $('#main').innerHTML=acctNotice()+bannerHtml()+page;renderBulk();
+if(standings&&standings.length)book.mountLeague(mm,standings,previous);
 var stamp=++previewStamp;
 voting.then(function(m){
  if(stamp===previewStamp)$$('#main [data-poll-table]').forEach(function(host){mountPoll(host,m);});
@@ -2344,16 +2346,18 @@ function rankingSwitch(account){
 return '<div class="row" style="justify-content:space-between"><span class="t-sm">'+t('inRankL')+'</span>'+
 '<button type="button" class="tgl'+(account.inRanking?' on':'')+'" data-act="me-rank" role="switch" aria-checked="'+!!account.inRanking+'" aria-label="'+esc(t('inRankL'))+'"></button></div>'+
 '<p class="t-xs t-dim" style="margin-top:6px">'+t('inRankS')+'</p>';}
-function rankPage(){
-var r=ranking(),me=SES.nick?r.filter(function(x){return nrm(x.name)===nrm(SES.nick);})[0]:null,recent=[];
+function rankPage(r){
+var me=SES.nick?r.filter(function(x){return nrm(x.name)===nrm(SES.nick);})[0]:null,recent=[];
 DB.events.filter(book.ready).sort(function(a,b){return pD(b.date)-pD(a.date);}).forEach(function(e){
 e.tables.forEach(function(tb){tb.rounds.forEach(function(round){recent.push({e:e,tb:tb,round:round});});});});
 var max=1;r.forEach(function(x){if(x.league>max)max=x.league;});
 var head='<div class="rkhead"><span style="width:28px">'+t('pos')+'</span><span class="grow">'+t('player')+'</span>'+
 '<span class="rknum">'+t('sessions')+'</span><span class="rknum">'+t('wins')+'</span><span class="rknum">'+t('podiums')+'</span><span class="rknum">'+t('games')+'</span><span style="width:64px;text-align:right">'+t('league')+'</span></div>';
-var rows=r.map(function(x,i){
-var md=i===0?'#fbbf24':i===1?'#cbd5e1':i===2?'#fb923c':null,isMe=me&&nrm(me.name)===nrm(x.name);
-return '<div class="rkrow'+(isMe?' me':'')+'"><span class="rkpos" style="'+(md?'background:'+md+'22;color:'+tc(md):'')+'">'+(i+1)+'</span>'+
+var podium='<div class="rk-stage"><div class="view3d rk-view"></div>'+
+'<button type="button" class="rk-replay" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a9 9 0 1 1 1.6 7M3 4v6h6"/><path d="M10 9l5 3-5 3z" fill="currentColor" stroke-width="1"/></svg></button></div>';
+var rows=r.map(function(x){
+var md=['#fbbf24','#cbd5e1','#fb923c'][x.place-1],isMe=me&&nrm(me.name)===nrm(x.name);
+return '<div class="rkrow'+(isMe?' me':'')+'"><span class="rkpos" style="'+(md?'background:'+md+'22;color:'+tc(md):'')+'">'+x.place+'</span>'+
 '<span class="row grow">'+avatarHtml(x.name,x.avatar)+'<b class="t-sm trunc" style="font-weight:500">'+esc(x.name)+'</b></span>'+
 '<span class="rkfigures"><span class="rknum" data-label="'+t('sessions')+'">'+x.sessions+'</span><span class="rknum" data-label="'+t('wins')+'" style="color:#fcd34d">'+x.wins+'</span>'+
 '<span class="rknum" data-label="'+t('podiums')+'" style="color:#67e8f9">'+x.pod+'</span><span class="rknum" data-label="'+t('games')+'">'+x.gc+'</span></span>'+
@@ -2367,7 +2371,7 @@ var tiles=acc?statTiles(myStats())+
 '<p class="t-xs t-mut">'+t('guestCta')+'</p><button class="btn btn-p btn-sm" data-act="auth" style="margin-top:10px">'+ic('user','xs')+t('signInUp')+'</button>';
 return '<div class="evhead reveal"><div><div class="row"><span class="hicon" style="border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.12);color:#fcd34d">'+ic('trophy')+'</span><h2 class="htitle">'+t('rankT')+'</h2></div>'+
 '<p class="t-sm t-mut" style="margin-top:6px">'+t('rankS')+' · '+t('ptsRule')+'</p></div></div>'+
-('<div class="rkgrid"><div class="glass reveal" style="padding:12px">'+(r.length?head+rows:'<p class="t-sm t-dim" style="padding:28px;text-align:center">'+t('rankEmpty')+'</p>')+'</div><div style="display:flex;flex-direction:column;gap:16px">'+
+('<div class="rkgrid"><div class="glass reveal" style="padding:12px">'+(r.length?podium+head+rows:'<p class="t-sm t-dim" style="padding:28px;text-align:center">'+t('rankEmpty')+'</p>')+'</div><div style="display:flex;flex-direction:column;gap:16px">'+
 '<div class="glass reveal" style="padding:16px"><h3 class="row t-md" style="margin-bottom:10px">'+ic('user','s')+t('myStats')+'</h3>'+tiles+'</div>'+
 '<div class="glass reveal" style="padding:16px"><h3 class="row t-md" style="margin-bottom:10px">'+ic('medal','s')+t('recent')+'</h3>'+
 (recent.slice(0,5).map(function(x){return '<button data-act="ev" data-id="'+x.e.id+'" class="popitem">'+thumb(x.round.name||'??','s32')+
@@ -3071,7 +3075,7 @@ return [g.name,isRpg(g)?t('kindRpg'):t('kindBoard'),gExps(g).map(function(x){ret
 g.rating==null?'':Math.round(g.rating*10)/10,g.ratingVotes||'',g.year||'',g.lang?langName(g.lang):'',gPlays(g.id),rt==null?'':Math.round(rt*10)/10,g.bggId?'https://boardgamegeek.com/boardgame/'+g.bggId:'',gDesc(g),g.notes||''];});
 X.utils.book_append_sheet(wb,xlSheet(X,gr,gh),H.gm);
 X.utils.book_append_sheet(wb,xlSheet(X,DB.places.map(function(p){return [p.name,p.address||'',p.city||'',p.map||''];}),[H.place,H.addr,H.city,H.map]),H.pl);
-X.utils.book_append_sheet(wb,xlSheet(X,ranking().map(function(r,i){return [i+1,r.name,r.sessions,r.wins,r.pod,r.coopWins,r.league,r.gc,r.avg==null?'':Math.round(r.avg*10)/10];}),
+X.utils.book_append_sheet(wb,xlSheet(X,ranking().map(function(r){return [r.place,r.name,r.sessions,r.wins,r.pod,r.coopWins,r.league,r.gc,r.avg==null?'':Math.round(r.avg*10)/10];}),
 [H.rpos,H.pl_,H.sess,H.wins,H.pod,book.mode('coop'),H.league,H.gc,H.avg]),H.rk);
 var rv=DB.reviews.slice().sort(function(a,b){return b.createdAt-a.createdAt;}).map(function(r){var e=EV(r.eventId);return [e?xlDate(e.date):'',(G(r.gameId)||{}).name||'',r.anonymous?book.anon():r.author||'',r.stars,r.text||''];});
 X.utils.book_append_sheet(wb,xlSheet(X,rv,[H.date,H.game,H.author,H.stars,H.comment]),H.rv);
