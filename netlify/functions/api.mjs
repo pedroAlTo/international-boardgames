@@ -12,6 +12,7 @@ import { getDatabase } from "@netlify/database";
 import { getUser, admin as identityAdmin } from "@netlify/identity";
 import { getStore } from "@netlify/blobs";
 import { canEditGames, gameIdsOf } from "../lib/table-access.mjs";
+import { resultService, suggestion } from "../lib/results.mjs";
 import { styles, faces, cleanText } from "../../public/mesa/opciones.js";
 import { createHash, randomBytes, timingSafeEqual, scryptSync } from "node:crypto";
 
@@ -106,6 +107,13 @@ const tm = (v, def) => (TIME.test(String(v ?? "")) ? String(v) : def);
 const todayWaw = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw" }).format(new Date());
 const pts = (v) => (v === "" || v == null ? null : int(v, 0, 999, null));
 const rate = (v) => (v == null || v === "" || +v < 1 ? null : int(v, 1, 5, null));
+function eventEnded(date,end){
+  const today=todayWaw();
+  if(date!==today)return date<today;
+  const time=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Warsaw",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date());
+  return time>=(end||"23:59");
+}
+const results=resultService({q,tx,E,uid,okId,sha,str,eventEnded});
 
 // Roles en la cuenta (users.role): "main" lo puede todo; "event" gestiona eventos, catálogo y campañas.
 // Main Admin solo se asigna en Netlify Identity (app_metadata.roles: «Main Admin»), que solo puede tocar el
@@ -209,7 +217,7 @@ function ownsGame(g, user, prof) {
 
 // ───────────── lectura ─────────────
 async function state(req, user, prof, adminMode) {
-  const [games, places, events, tables, players, requests, reviews, settings, users, exps] = await Promise.all([
+  const [games, places, events, tables, players, requests, reviews, settings, users, exps, rounds] = await Promise.all([
     q("SELECT * FROM games ORDER BY sort, created_at"),
     q("SELECT * FROM places ORDER BY sort, name"),
     q("SELECT * FROM events ORDER BY date"),
@@ -220,6 +228,7 @@ async function state(req, user, prof, adminMode) {
     q("SELECT value FROM settings WHERE key = 'portal'"),
     q("SELECT id, nick, in_ranking, created_at, avatar, meeple FROM users"),
     q("SELECT * FROM game_expansions ORDER BY sort, name"),
+    results.list(),
   ]);
   const camps = await campState(user, adminMode, users);
   const nr = await q("SELECT event_id, player_id, stars, comment FROM event_ratings");
@@ -235,23 +244,61 @@ async function state(req, user, prof, adminMode) {
   const today = todayWaw(), evDate = {}; events.forEach((e) => (evDate[e.id] = e.date));
   const ctx = { admin: adminMode, user, keys: evKeys(req), mineEv: new Set(players.filter((p) => user && p.user_id === user.id).map((p) => p.event_id)) };
   const shut = new Set(events.filter((e) => !evOpen(e, ctx)).map((e) => e.id));
-  const byTable = {};
+  // Aplicar la privacidad después de leer los votos. Ninguna vista pública,
+  // incluido el panel de administración, recibe las asociaciones ocultas.
+  const protectedScopes=new Map(), protectedGames=new Set();
+  for(const row of await q("SELECT a.*,t.event_id FROM anonymous_ratings a JOIN event_tables t ON t.id=a.table_id")){
+    if(!protectedScopes.has(row.table_id))protectedScopes.set(row.table_id,new Set());
+    protectedScopes.get(row.table_id).add(row.game_id);
+    if(row.game_id)protectedGames.add(row.event_id+'/'+row.game_id);
+  }
+  const byTable = {}, tableVotes=new Map();
   players.forEach((p) => {
     const mine = !!(user && p.user_id === user.id);
     const optedIn = p.user_id ? !!(U[p.user_id] && U[p.user_id].in_ranking) : !p.anon;
     // Resultados pasados de usuarios con estadísticas privadas: ocultos salvo para ellos y el admin.
     const hidden = !!p.user_id && !optedIn && !mine && !adminMode && evDate[p.event_id] < today;
+    const secret=protectedScopes.get(p.table_id)?.has('');
+    if(p.rating){
+      if(!tableVotes.has(p.table_id))tableVotes.set(p.table_id,[]);
+      tableVotes.get(p.table_id).push(secret||hidden||p.anon?{stars:p.rating}:{stars:p.rating,name:p.name});
+    }
     (byTable[p.table_id] ||= []).push({
-      id: p.id, name: p.anon || hidden ? "" : p.name, points: p.points, rating: p.rating, pos: p.pos, gameStars: mine ? p.game_stars : null, place: null,
+      id: p.id, name: p.anon || hidden ? "" : p.name, rating: secret?null:p.rating,
       guest: p.guest, member: !!p.user_id, mine, anon: p.anon, private: hidden, inRank: optedIn && !p.anon,
       avatar: p.user_id && !hidden && U[p.user_id] ? U[p.user_id].avatar || "" : "",
       meeple: !hidden && !p.anon ? U[p.user_id]?.meeple || null : null,
       // Texto de la valoración: público solo si está aprobado; su autor y el staff lo ven con su estado.
       // Con estadísticas privadas el texto aprobado se ve igual, pero sin nombre («Jugador privado»).
-      note: p.rating_note && (p.note_status === "approved" || mine || adminMode) ? p.rating_note : "",
-      noteStatus: p.rating_note && (mine || adminMode) ? p.note_status : "",
+      note: !secret && p.rating_note && (p.note_status === "approved" || mine || adminMode) ? p.rating_note : "",
+      noteStatus: !secret && p.rating_note && (mine || adminMode) ? p.note_status : "",
     });
   });
+  // El catálogo agrupa reseñas por juego. Aquí cada plaza cuenta una vez y
+  // solo en su mesa, aunque se hayan jugado varias partidas del mismo título.
+  const seatReviews=new Map();
+  for(const r of reviews){
+    if(!r.player_id)continue;
+    if(!seatReviews.has(r.player_id))seatReviews.set(r.player_id,new Map());
+    seatReviews.get(r.player_id).set(r.game_id,r);
+  }
+  function gameRatings(t){
+    const plays=rounds.get(t.id)||[], seats=byTable[t.id]||[];
+    const ids=new Set([...gameIdsOf(t),...plays.map(r=>r.gameId)]);
+    return Object.fromEntries([...ids].map(id=>{
+      const rows=plays.filter(r=>r.gameId===id);
+      const played=new Set(rows.flatMap(r=>r.entries.map(v=>v.playerId)));
+      const voters=!rows.length||rows.some(r=>r.provisional)?seats:seats.filter(p=>played.has(p.id));
+      const secret=protectedGames.has(t.event_id+'/'+id);
+      const votes=[];
+      for(const p of voters){
+        const r=seatReviews.get(p.id)?.get(id);
+        if(r?.event_id!==t.event_id)continue;
+        votes.push(secret||p.anon||p.private?{stars:r.stars}:{stars:r.stars,name:r.author});
+      }
+      return [id,{total:voters.length,votes:votes.sort((a,b)=>b.stars-a.stars)}];
+    }));
+  }
   const byEvent = {};
   const polls = await latestPolls(user);
   tables.forEach((t) => (byEvent[t.event_id] ||= []).push({
@@ -260,6 +307,10 @@ async function state(req, user, prof, adminMode) {
     expByGame: Object.fromEntries(gameIdsOf(t).map(id=>[id, selectedExpansionIds(t,id,expBy[id]||[])])),
     canEditGames: canEditGames(t, user, prof, adminMode),
     poll: polls.get(t.id) || null,
+    rounds:rounds.get(t.id)||[],
+    gameRatings:gameRatings(t),
+    privateRatings:[...(protectedScopes.get(t.id)||[])],
+    tableVotes:(tableVotes.get(t.id)||[]).sort((a,b)=>b.stars-a.stars),
     start: t.start_t, end: t.end_t, rules: t.rules, ownerAv: AV[nrm(t.owner)] || "", rulesAv: AV[nrm(t.rules)] || "", expIds: Array.isArray(t.exp_ids) ? t.exp_ids : null, players: byTable[t.id] || [],
   }));
   const reqByEvent = {};
@@ -269,6 +320,7 @@ async function state(req, user, prof, adminMode) {
   return {
     games: games.filter((g) => g.status !== "pending" || adminMode || (user && g.owner_user_id === user.id)).map((g) => ({
       id: g.id, name: g.name, owner: g.owner, min: g.min_p, max: g.max_p, teams: g.teams, slotsRaw: g.slots_raw,
+      scoring:g.scoring, lowScore:g.low_score,
       cx: g.cx, notes: g.notes, src: g.src, bggId: g.bgg_id, image: g.image, year: g.year,
       member: !!g.owner_user_id, mine: ownsGame(g, user, prof), status: g.status,
       cover: g.cover, description: g.description, descI18n: g.desc_i18n || {}, lang: g.lang || "", playMin: g.play_min, playMax: g.play_max, rating: g.rating,
@@ -285,11 +337,13 @@ async function state(req, user, prof, adminMode) {
       proposalNote: adminMode ? e.proposal_note : "", ownEv: !!(user && (e.creator_user_id === user.id || e.host_user_id === user.id)), myProposal: !!(user && e.proposer_user_id === user.id), createdAt: Number(e.created_at), updatedAt: Number(e.updated_at),
       tables: byEvent[e.id] || [], requests: reqByEvent[e.id] || [], nightRates: adminMode || ctx.mineEv.has(e.id) || (user && e.host_user_id === user.id) ? campRates({ n: NR[e.id] || [] }, "me").n || { n: 0, avg: null, comments: [], mine: null } : null,
     })),
-    reviews: reviews.filter((r) => !shut.has(r.event_id)).map((r) => ({
+    reviews: reviews.filter((r) => !shut.has(r.event_id)).map((r) => protectedGames.has(r.event_id+'/'+r.game_id)
+      ? {eventId:r.event_id,gameId:r.game_id,anonymous:true,author:"",text:"",stars:r.stars,createdAt:0}
+      : ({
       id: r.id, eventId: r.event_id, gameId: r.game_id, author: r.author, stars: r.stars, text: r.body,
       guest: r.guest, mine: !!(user && r.user_id === user.id), createdAt: Number(r.created_at),
       avatar: r.user_id && U[r.user_id] && U[r.user_id].in_ranking ? U[r.user_id].avatar || "" : "",
-    })),
+    })).sort((a,b)=>a.createdAt-b.createdAt||b.stars-a.stars),
     portal: settings[0] ? settings[0].value : null,
     me: user ? (prof
       ? { id: user.id, email: user.email || "", nick: prof.nick, meeple: prof.meeple || null, inRanking: prof.in_ranking, createdAt: Number(prof.created_at), avatar: prof.avatar || "", role: roleOf(prof, user), status: prof.status || "", mustChangePw: !!prof.must_change_pw }
@@ -310,10 +364,10 @@ async function join(b, user, prof) {
   if (!prof && (await nickReserved(nrm(name), null))) throw new E("nickreserved", 409);
   return tx(async (x) => {
     const t = (await x(
-      "SELECT t.*, e.date FROM event_tables t JOIN events e ON e.id = t.event_id WHERE t.id = $1 AND t.event_id = $2 AND e.status = 'approved' FOR UPDATE OF t",
+      "SELECT t.*, e.date,e.end_t AS event_end FROM event_tables t JOIN events e ON e.id = t.event_id WHERE t.id = $1 AND t.event_id = $2 AND e.status = 'approved' FOR UPDATE OF t",
       [b.tableId, b.eventId]))[0];
     if (!t) throw new E("notfound", 404);
-    if (t.date < todayWaw()) throw new E("past");
+    if (eventEnded(t.date,t.event_end)) throw new E("past");
     const dup = (await x(
       "SELECT t.n FROM players p JOIN event_tables t ON t.id = p.table_id WHERE p.event_id = $1 AND p.name_key = $2",
       [b.eventId, nrm(name)]))[0];
@@ -341,13 +395,11 @@ async function leave(b, admin, user) {
 // Si el host no tiene ninguno, se ofrece todo el catálogo.
 // Valorar una noche ya pasada: quien jugó, con su cuenta o con el token de invitado de su plaza.
 async function rateNight(b, user) {
-  const p = (await q("SELECT p.*, e.date AS ev_date, e.end_t AS ev_end FROM players p JOIN events e ON e.id = p.event_id WHERE p.id = $1", [b.playerId]))[0];
+  const p = (await q("SELECT p.*, e.date AS ev_date, e.end_t AS ev_end FROM players p JOIN events e ON e.id = p.event_id WHERE p.id = $1 AND e.status='approved'", [b.playerId]))[0];
   if (!p || p.event_id !== b.eventId) throw new E("notfound", 404);
-  const owner = user && p.user_id === user.id;
-  if (!owner && (!p.token_hash || p.token_hash !== sha(b.token || ""))) throw new E("forbidden", 403);
+  if (p.user_id ? p.user_id!==user?.id : !p.token_hash || p.token_hash!==sha(b.token||"")) throw new E("forbidden",403);
+  if (!eventEnded(p.ev_date,p.ev_end)) throw new E("notyet",409);
   if (b.remove) { await q("DELETE FROM event_ratings WHERE event_id = $1 AND player_id = $2", [p.event_id, p.id]); return { ok: true }; }
-  const today = todayWaw(), nowT = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
-  if (p.ev_date > today || (p.ev_date === today && nowT < (p.ev_end || "23:59"))) throw new E("notyet", 409);
   const stars = int(b.stars, 1, 5, null);
   if (!stars) throw new E("stars");
   await q(`INSERT INTO event_ratings (event_id, player_id, stars, comment, created_at) VALUES ($1,$2,$3,$4,$5)
@@ -379,19 +431,6 @@ async function request(b, user, prof) {
   if (c >= 40) throw new E("limit", 429);
   await q("INSERT INTO requests (id, event_id, game_id, name, name_key, note, status, user_id, created_at, exp_ids) VALUES ($1,$2,$3,$4,$5,$6,'pending',$7,$8,$9::jsonb)",
     [uid(), e.id, g.id, name, nrm(name), note, prof ? prof.id : null, Date.now(), await expFor(q, g.id, b.expIds)]);
-  return { ok: true };
-}
-
-async function review(b, prof) {
-  const stars = int(b.stars, 0, 5, 0);
-  if (stars < 1) throw new E("stars");
-  const e = (await q("SELECT id FROM events WHERE id = $1 AND status = 'approved'", [b.eventId]))[0];
-  const g = (await q("SELECT id FROM games WHERE id = $1", [b.gameId]))[0];
-  if (!e || !g) throw new E("notfound", 404);
-  let author = prof ? prof.nick : str(b.author, 30);
-  if (!prof && author && (await nickReserved(nrm(author), null))) author = "";
-  await q("INSERT INTO reviews (id, event_id, game_id, author, stars, body, guest, user_id, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
-    [uid(), e.id, g.id, author || "Guest", stars, str(b.text, 500), !prof, prof ? prof.id : null, Date.now()]);
   return { ok: true };
 }
 
@@ -430,7 +469,7 @@ async function bringOwn(b, user, prof) {
   return tx(async (x) => {
     const ev = (await x("SELECT * FROM events WHERE id = $1 AND status = 'approved' FOR UPDATE", [b.eventId]))[0];
     if (!ev) throw new E("notfound", 404);
-    if (ev.date < todayWaw()) throw new E("past");
+    if (eventEnded(ev.date,ev.end_t)) throw new E("past");
     const ownerKey = nrm(G.owner), now = Date.now();
     let g = (await x("SELECT * FROM games WHERE lower(name) = lower($1)", [G.name])).find((r) => nrm(r.owner) === ownerKey);
     if (!g) {
@@ -439,7 +478,7 @@ async function bringOwn(b, user, prof) {
         `INSERT INTO games (id, name, owner, min_p, max_p, teams, slots_raw, cx, notes, src, sort, bgg_id, image, year, owner_user_id, created_at, updated_at)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'brought',(SELECT coalesce(max(sort),0)+1 FROM games),$10,$11,$12,$13,$14,$14)`,
         [id, G.name, G.owner, G.min, G.max, G.teams, G.min ? G.min + "-" + (G.max || G.min) + " Players" : "", G.cx, G.notes, G.bggId, G.image, G.year, ownerUser, now]);
-      await x("UPDATE games SET status = 'pending' WHERE id = $1", [id]);
+      await x("UPDATE games SET status='pending', scoring=$2, low_score=$3 WHERE id=$1", [id,G.scoring,G.lowScore]);
       await saveBgg(x, id, G, G.bggId);
       g = (await x("SELECT * FROM games WHERE id = $1", [id]))[0];
     }
@@ -537,6 +576,8 @@ async function saveExps(x, gameId, list) {
 }
 const GAME_LANGS = ["en", "es", "pl", "de", "fr", "it", "pt", "nl", "cs", "uk", "ja", "zh", "ko", "xx"];
 function cleanGame(g = {}) {
+  if(g.scoring!==undefined&&!['points','rank','coop','play'].includes(g.scoring))throw new E("invalid");
+  const scoring=g.scoring||(g.kind==='rpg'?'play':'points');
   const name = str(g.name, 80);
   if (name.length < 2) throw new E("name");
   let mn = g.min == null || g.min === "" ? null : int(g.min, 1, 99, null);
@@ -544,7 +585,7 @@ function cleanGame(g = {}) {
   if (mn != null && mx != null && mn > mx) [mn, mx] = [mx, mn];
   const img = str(g.image, 400);
   return {
-    name, owner: str(g.owner, 30), min: mn, max: mx, teams: !!g.teams, slotsRaw: str(g.slotsRaw, 40),
+    name, owner: str(g.owner, 30), min: mn, max: mx, scoring, lowScore:scoring==='points'&&g.lowScore===true, teams: ['points','rank'].includes(scoring)&&!!g.teams, slotsRaw: str(g.slotsRaw, 40),
     cx: numOrNull(g.cx, 0, 5), notes: str(g.notes, 600), bggId: g.bggId ? int(g.bggId, 1, 1e9, null) : null,
     image: /^https:\/\//.test(img) || isImgUrl(img) ? img : "", year: g.year ? int(g.year, -5000, 3000, null) : null,
     lang: g.lang === undefined ? undefined : GAME_LANGS.includes(String(g.lang)) ? String(g.lang) : "",
@@ -881,14 +922,8 @@ const ADMIN = {
     if (!r.length) throw new E("notfound", 404);
     return { ok: true };
   },
-  async "results.save"(b) {
-    const list = Array.isArray(b.players) ? b.players.slice(0, 200) : [];
-    await tx(async (x) => {
-      for (const p of list) await x("UPDATE players SET points=$3, rating=$4 WHERE id=$1 AND event_id=$2", [p.id, b.eventId, pts(p.points), rate(p.rating)]);
-      await x("UPDATE events SET updated_at=$2 WHERE id=$1", [b.eventId, Date.now()]);
-    });
-    return { ok: true };
-  },
+  // El editor antiguo mezclaba puntuaciones y valoraciones ajenas.
+  async "results.save"() { throw new E("stale",409); },
 
   async "request.approve"(b) {
     return tx(async (x) => {
@@ -935,12 +970,12 @@ const ADMIN = {
   async "game.save"(b) {
     const G = cleanGame(b.game), id = okId(b.game?.id) ? b.game.id : uid(), now = Date.now();
     await q(
-      `INSERT INTO games (id, name, owner, min_p, max_p, teams, slots_raw, cx, notes, src, sort, bgg_id, image, year, created_at, updated_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'manual',(SELECT coalesce(min(sort),0)-1 FROM games),$10,$11,$12,$13,$13)
+      `INSERT INTO games (id, name, owner, min_p, max_p, teams, slots_raw, cx, notes, src, sort, bgg_id, image, year, created_at, updated_at, scoring, low_score)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'manual',(SELECT coalesce(min(sort),0)-1 FROM games),$10,$11,$12,$13,$13,$14,$15)
        ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, owner=EXCLUDED.owner, min_p=EXCLUDED.min_p, max_p=EXCLUDED.max_p,
-         teams=EXCLUDED.teams, slots_raw=EXCLUDED.slots_raw, cx=EXCLUDED.cx, notes=EXCLUDED.notes, bgg_id=EXCLUDED.bgg_id,
+         teams=EXCLUDED.teams, scoring=EXCLUDED.scoring, low_score=EXCLUDED.low_score, slots_raw=EXCLUDED.slots_raw, cx=EXCLUDED.cx, notes=EXCLUDED.notes, bgg_id=EXCLUDED.bgg_id,
          image=EXCLUDED.image, year=EXCLUDED.year, updated_at=EXCLUDED.updated_at`,
-      [id, G.name, G.owner, G.min, G.max, G.teams, G.slotsRaw, G.cx, G.notes, G.bggId, G.image, G.year, now]);
+      [id, G.name, G.owner, G.min, G.max, G.teams, G.slotsRaw, G.cx, G.notes, G.bggId, G.image, G.year, now,G.scoring,G.lowScore]);
     // El propietario se vincula a la cuenta cuyo apodo coincida (o se desvincula si no hay ninguna).
     await q("UPDATE games SET owner_user_id = (SELECT id FROM users WHERE nick_key = $2) WHERE id = $1", [id, nrm(G.owner)]);
     await saveBgg(q, id, G, G.bggId);
@@ -955,10 +990,10 @@ const ADMIN = {
         if (!okId(g.id)) continue;
         const G = cleanGame(g);
         await x(
-          `INSERT INTO games (id, name, owner, min_p, max_p, teams, slots_raw, cx, notes, src, sort, bgg_id, image, year, created_at, updated_at)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) ON CONFLICT (id) DO NOTHING`,
+          `INSERT INTO games (id, name, owner, min_p, max_p, teams, slots_raw, cx, notes, src, sort, bgg_id, image, year, created_at, updated_at, scoring, low_score)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) ON CONFLICT (id) DO NOTHING`,
           [g.id, G.name, G.owner, G.min, G.max, G.teams, G.slotsRaw, G.cx, G.notes, g.src === "excel" ? "excel" : "manual",
-            int(g.sort, -1e6, 1e6, 0), G.bggId, G.image, G.year, int(g.createdAt, 0, 9e15, Date.now()), Date.now()]);
+            int(g.sort, -1e6, 1e6, 0), G.bggId, G.image, G.year, int(g.createdAt, 0, 9e15, Date.now()), Date.now(),G.scoring,G.lowScore]);
         await saveBgg(x, g.id, G, G.bggId);
       }
     });
@@ -1383,34 +1418,9 @@ const ME = {
     await dropImg(prof.avatar);
     return { avatar: v };
   },
-  // Resultado propio en una noche ya jugada (o del mismo día): puntos, posición, valoración de la partida y del juego.
-  async result(b, user, prof) {
+  async result(b,user,prof) {
     needProfile(prof);
-    return tx(async (x) => {
-      const p = (await x("SELECT p.*, e.date AS ev_date FROM players p JOIN events e ON e.id = p.event_id WHERE p.id = $1 FOR UPDATE OF p", [b.playerId]))[0];
-      if (!p || p.user_id !== user.id) throw new E("notfound", 404);
-      if (p.ev_date > todayWaw()) throw new E("notyet", 409);
-      const { c } = (await x("SELECT count(*)::int AS c FROM players WHERE table_id = $1", [p.table_id]))[0];
-      const pos = b.pos == null || b.pos === "" ? null : int(b.pos, 1, Math.max(c, 1), null);
-      const gs = rate(b.gameStars);
-      await x("UPDATE players SET points = $2, pos = $3, rating = $4, game_stars = $5 WHERE id = $1", [p.id, pts(b.points), pos, rate(b.stars), gs]);
-      if (b.note !== undefined) {
-        const note = str(b.note, 200);
-        // Un texto nuevo o cambiado vuelve a quedar pendiente de aprobación.
-        if (note !== (p.rating_note || "")) await x("UPDATE players SET rating_note = $2, note_status = $3 WHERE id = $1", [p.id, note, note ? "pending" : ""]);
-      }
-      const t = (await x("SELECT game_id FROM event_tables WHERE id = $1", [p.table_id]))[0];
-      if (t && t.game_id) {
-        // La valoración del juego también cuenta como reseña: una por usuario, noche y juego (se conserva el comentario).
-        const rv = (await x("SELECT id FROM reviews WHERE user_id = $1 AND event_id = $2 AND game_id = $3 ORDER BY created_at DESC LIMIT 1", [user.id, p.event_id, t.game_id]))[0];
-        if (rv && gs) await x("UPDATE reviews SET stars = $2 WHERE id = $1", [rv.id, gs]);
-        else if (rv && !gs) await x("DELETE FROM reviews WHERE id = $1 AND body = ''", [rv.id]);
-        else if (gs) await x("INSERT INTO reviews (id, event_id, game_id, author, stars, body, guest, user_id, created_at) VALUES ($1,$2,$3,$4,$5,'',false,$6,$7)",
-          [uid(), p.event_id, t.game_id, prof.nick, gs, user.id, Date.now()]);
-      }
-      await x("UPDATE events SET updated_at = $2 WHERE id = $1", [p.event_id, Date.now()]);
-      return { ok: true };
-    });
+    return results.personal(b,user,true);
   },
   async "stats-delete"(b, user, prof) {
     needProfile(prof);
@@ -1454,7 +1464,7 @@ const ME = {
     return tx(async (x) => {
       const ev = (await x("SELECT * FROM events WHERE id = $1 AND status = 'approved' FOR UPDATE", [b.eventId]))[0];
       if (!ev) throw new E("notfound", 404);
-      if (ev.date < todayWaw()) throw new E("past");
+      if (eventEnded(ev.date,ev.end_t)) throw new E("past");
       const g = (await x("SELECT * FROM games WHERE id = $1", [b.gameId]))[0];
       if (!ownsGame(g, user, prof)) throw new E("forbidden", 403);
       if (!g.owner_user_id) await x("UPDATE games SET owner_user_id = $2 WHERE id = $1 AND owner_user_id IS NULL", [g.id, user.id]);
@@ -1564,8 +1574,11 @@ function parseThing(n, body) {
     if (np) poll.push({ n: np, best, rec, not });
   }
   const desc = txt("description").replace(/<[^>]+>/g, "").replace(/\r/g, "").replace(/\n{3,}/g, "\n\n").trim();
+  const mechanics=Array.from(body.matchAll(/<link\b[^>]*>/g),m=>m[0])
+    .filter(tag=>attr(tag,'type')==='boardgamemechanic').map(tag=>attr(tag,'value'));
   return {
     id: n, name: primary ? attr(primary[0], "value") : "", year: +one("yearpublished") || null,
+    scoringSuggestion:suggestion(mechanics),
     min: +one("minplayers") || null, max: +one("maxplayers") || null,
     playtime: +one("playingtime") || null, playMin: +one("minplaytime") || null, playMax: +one("maxplaytime") || null,
     weight: weight && +weight > 0 ? Math.round(+weight * 100) / 100 : null,
@@ -1605,6 +1618,11 @@ export default async (req) => {
     if (!b || typeof b !== "object") return json({ error: "json" }, 400);
     if (["join", "request", "review", "bring", "me/bring", "me/result", "rate-night"].includes(path) && b.eventId) await evGuard(req, user, b.eventId, staff);
     switch (path) {
+      case "table/round":
+      case "table/result":
+        if(!okId(b.eventId)||!okId(b.tableId))throw new E("invalid");
+        await evGuard(req,user,b.eventId,staff);
+        return json(await (path==="table/round"?results.saveRound(b,user,prof,staff):results.personal(b,user)));
       case "poll/start":
       case "poll/vote":
       case "poll/close":
@@ -1623,7 +1641,10 @@ export default async (req) => {
       case "join": return json(await join(b, user, prof));
       case "leave": return json(await leave(b, staff, user));
       case "request": return json(await request(b, user, prof));
-      case "review": return json(await review(b, prof));
+      case "review":
+        if(!okId(b.playerId)||!okId(b.tableId)||!b.stars)throw new E("forbidden",403);
+        return json(await results.personal({eventId:b.eventId,tableId:b.tableId,playerId:b.playerId,token:b.token,
+          games:[{gameId:b.gameId,stars:b.stars,text:b.text}]},user));
       case "bring": return json(await bringOwn(b, user, prof));
       case "propose": return json(await propose(b, user, prof));
       case "rate-night": return json(await rateNight(b, user));

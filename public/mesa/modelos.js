@@ -23,7 +23,7 @@ patchGeo.computeVertexNormals();
 
 // El brazo es una pieza rígida. Ambas tallas comparten el dibujo de la veta en reposo.
 const shoulder=new T.Vector3(.435,1.175,0);
-function carving(arm=false){
+function carving(arm=false,twoArms=false){
   const profile=new T.Shape();
   const half=[
     [ .346,2.175,.542,1.805,.337,1.51 ],
@@ -43,18 +43,18 @@ function carving(arm=false){
     profile.bezierCurveTo(.165,1.108,.198,1.37,.393,1.412);
   }else{
     profile.moveTo(0,2.175);
-    for(const p of half.slice(0,2))profile.bezierCurveTo(...p);
-    profile.bezierCurveTo(.49,1.374,.526,1.294,.519,1.19);
-    profile.bezierCurveTo(.51,1.03,.447,.973,.437,.892);
-    for(const p of half.slice(5))profile.bezierCurveTo(...p);
-    for(let i=half.length-1;i>=0;i--){
-      const [a,b,c,d]=half[i];
-      const prev=half[i-1];
+    const body=[...half.slice(0,2),[.49,1.374,.526,1.294,.519,1.19],
+      [.51,1.03,.447,.973,.437,.892],...half.slice(5)];
+    for(const p of body)profile.bezierCurveTo(...p);
+    const left=twoArms?body:half;
+    for(let i=left.length-1;i>=0;i--){
+      const [a,b,c,d]=left[i];
+      const prev=left[i-1];
       profile.bezierCurveTo(-c,d,-a,b,prev?-prev[4]:0,prev?prev[5]:2.175);
     }
   }
   profile.closePath();
-  const depth=arm?.542:.55;
+  const depth=arm?(twoArms ? .39 : .542):.55;
   const g=new T.ExtrudeGeometry(profile,{depth,bevelSegments:6,bevelSize:.065,bevelThickness:.065,curveSegments:11});
   g.translate(0,0,-depth/2);
   const {position:p,uv,normal}=g.attributes;
@@ -89,7 +89,8 @@ function carving(arm=false){
   return g;
 }
 const slab=carving(),armShape=carving(true);
-export function figure(style,tint,sticker,faceId){
+let podiumBody,podiumArm;
+export function figure(style,tint,sticker,faceId,twoArms=false){
   const i=Math.max(0,styles.indexOf(style))%colors.length;
   const resting=restingFace(style,faceId);
   if(!wardrobe.has(style)){
@@ -113,8 +114,13 @@ export function figure(style,tint,sticker,faceId){
     obj.children[0].material=obj.children[0].material.clone();
     obj.children[0].material.color.set(tint);
   }
-  const arm=mesh(armShape,obj.children[0].material);
+  const arm=mesh(twoArms?(podiumArm??=carving(true,true)):armShape,obj.children[0].material);
   arm.position.copy(shoulder);arm.castShadow=arm.receiveShadow=true;obj.add(arm);
+  const left=twoArms?arm.clone():null;
+  if(left){
+    obj.children[0].geometry=podiumBody??=carving(false,true);
+    left.scale.x=-1;left.position.x=-shoulder.x;obj.add(left);
+  }
   const shade=shadow(2.78,1.66,.94);
   let badge;
   if(sticker){
@@ -134,8 +140,17 @@ export function figure(style,tint,sticker,faceId){
     },
     pose(wave=0,stride=0){
       arm.rotation.z=wave*1.04;
+      if(left)left.rotation.z=-arm.rotation.z;
       joints[0]=Math.max(0,-stride);
       joints[1]=Math.max(0,stride);
+    },
+    // Los brazos giran desde los hombros y se encuentran delante del pecho.
+    clap(raise,contact){
+      if(!left)return;
+      const yaw=raise*(.86+1.09*contact),tilt=raise*.44;
+      arm.position.z=left.position.z=.29*raise;
+      arm.rotation.set(0,-yaw,tilt,'YZX');
+      left.rotation.set(0,yaw,-tilt,'YZX');
     }};
 }
 
@@ -159,7 +174,7 @@ function roundBox(w,h,d,r){
   }
   return g;
 }
-function block(w,h,d,r,m,x,y,z){
+export function block(w,h,d,r,m,x,y,z){
   const o=mesh(roundBox(w,h,d,r),m);
   o.position.set(x,y,z);o.receiveShadow=true;o.castShadow=true;
   return o;

@@ -61,8 +61,9 @@
 .all-games summary{cursor:pointer;font:700 clamp(16px,1.8vw,22px) var(--disp)}
 .all-games>div{display:grid;max-height:180px;overflow:auto;gap:8px;margin:10px 0}
 #main .set3d .all-games button[data-act=game]{font-size:15px!important}
-.spine-nav:not(:empty){display:flex;align-items:center;gap:10px;margin:10px 18px 0;font-size:13px;font-variant-numeric:tabular-nums}
+.spine-nav:not(:empty){display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:6px 12px 0;font-size:13px;font-variant-numeric:tabular-nums}
 .spine-nav button{min-width:36px;font-size:20px}
+.spine-nav .spine-zoom{font-size:12px}
 .view3d,.test3d{background:linear-gradient(90deg,#421d23,#25112d);position:relative;overflow:hidden;aspect-ratio:2.5;isolation:isolate;color:#f8edff}
 .view3d canvas,.test3d canvas{display:block;width:100%;height:auto;aspect-ratio:2.5}
 .foot3d,.player3d,.closet3d header,.actions3d{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
