@@ -222,7 +222,7 @@ async function state(req, user, prof, adminMode) {
     q("SELECT * FROM places ORDER BY sort, name"),
     q("SELECT * FROM events ORDER BY date"),
     q("SELECT * FROM event_tables ORDER BY n"),
-    q("SELECT id, table_id, event_id, name, points, rating, pos, game_stars, guest, user_id, anon, rating_note, note_status FROM players ORDER BY created_at"),
+    q("SELECT id, table_id, event_id, name, points, rating, pos, game_stars, guest, user_id, anon, rating_note, note_status, private_feedback FROM players ORDER BY created_at"),
     q("SELECT * FROM requests ORDER BY created_at"),
     q("SELECT * FROM reviews ORDER BY created_at"),
     q("SELECT value FROM settings WHERE key = 'portal'"),
@@ -258,7 +258,7 @@ async function state(req, user, prof, adminMode) {
     const optedIn = p.user_id ? !!(U[p.user_id] && U[p.user_id].in_ranking) : !p.anon;
     // Resultados pasados de usuarios con estadísticas privadas: ocultos salvo para ellos y el admin.
     const hidden = !!p.user_id && !optedIn && !mine && !adminMode && evDate[p.event_id] < today;
-    const secret=protectedScopes.get(p.table_id)?.has('');
+    const secret=protectedScopes.get(p.table_id)?.has('') || (p.private_feedback && !mine && !adminMode);
     if(p.rating){
       if(!tableVotes.has(p.table_id))tableVotes.set(p.table_id,[]);
       tableVotes.get(p.table_id).push(secret||hidden||p.anon?{stars:p.rating}:{stars:p.rating,name:p.name});
@@ -294,7 +294,7 @@ async function state(req, user, prof, adminMode) {
       for(const p of voters){
         const r=seatReviews.get(p.id)?.get(id);
         if(r?.event_id!==t.event_id)continue;
-        votes.push(secret||p.anon||p.private?{stars:r.stars}:{stars:r.stars,name:r.author});
+        votes.push(secret||r.private_feedback||p.anon||p.private?{stars:r.stars}:{stars:r.stars,name:r.author});
       }
       return [id,{total:voters.length,votes:votes.sort((a,b)=>b.stars-a.stars)}];
     }));
@@ -337,7 +337,7 @@ async function state(req, user, prof, adminMode) {
       proposalNote: adminMode ? e.proposal_note : "", ownEv: !!(user && (e.creator_user_id === user.id || e.host_user_id === user.id)), myProposal: !!(user && e.proposer_user_id === user.id), createdAt: Number(e.created_at), updatedAt: Number(e.updated_at),
       tables: byEvent[e.id] || [], requests: reqByEvent[e.id] || [], nightRates: adminMode || ctx.mineEv.has(e.id) || (user && e.host_user_id === user.id) ? campRates({ n: NR[e.id] || [] }, "me").n || { n: 0, avg: null, comments: [], mine: null } : null,
     })),
-    reviews: reviews.filter((r) => !shut.has(r.event_id)).map((r) => protectedGames.has(r.event_id+'/'+r.game_id)
+    reviews: reviews.filter((r) => !shut.has(r.event_id)).map((r) => r.private_feedback || protectedGames.has(r.event_id+'/'+r.game_id)
       ? {eventId:r.event_id,gameId:r.game_id,anonymous:true,author:"",text:"",stars:r.stars,createdAt:0}
       : ({
       id: r.id, eventId: r.event_id, gameId: r.game_id, author: r.author, stars: r.stars, text: r.body,
@@ -1381,7 +1381,7 @@ const ME = {
     const now = Date.now();
     return tx(async (x) => {
       if (!prof) {
-        await x("INSERT INTO users (id, nick, nick_key, in_ranking, created_at, updated_at) VALUES ($1,$2,$3,false,$4,$4)", [user.id, nick, key, now]);
+        await x("INSERT INTO users (id, nick, nick_key, created_at, updated_at) VALUES ($1,$2,$3,$4,$4)", [user.id, nick, key, now]);
         // Reclama lo que ya existía con ese apodo como invitado: mesas, valoraciones y juegos.
         await x("UPDATE players SET user_id = $1, guest = false, name = $2 WHERE name_key = $3 AND user_id IS NULL AND NOT anon", [user.id, nick, key]);
         const rv = await x("SELECT id, author FROM reviews WHERE user_id IS NULL AND guest = true");

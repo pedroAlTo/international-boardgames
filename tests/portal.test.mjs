@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { classify, suggestion } from '../netlify/lib/results.mjs';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
 import { PGlite } from '@electric-sql/pglite';
 import api from '../netlify/functions/api.mjs';
 import { coverImage, coverUrls, tableBoxes } from '../public/mesa/portadas.js';
@@ -40,10 +41,74 @@ before(async()=>{
         INSERT INTO event_tables (id,event_id,n,game_id,owner) VALUES ('existing','test-night',1,'test-0','Owner'),('unowned','test-night',2,'test-40','');
       `);
     }
+    if(file.endsWith('default_ranking.sql')){
+      await db.exec(`
+        INSERT INTO users (id,nick,nick_key,in_ranking,created_at,updated_at)
+          VALUES ('rank-old','Luna','luna',false,0,0), ('rank-on','Sol','sol',true,0,0);
+        INSERT INTO events (id,date,organizer,max_tables,created_at,updated_at)
+          VALUES ('rank-night','2022-01-02','Host',2,0,0);
+        INSERT INTO event_tables (id,event_id,n,game_id) VALUES ('rank-table','rank-night',1,'test-39');
+        INSERT INTO players (id,table_id,event_id,name,name_key,user_id,guest,rating,rating_note,note_status,created_at)
+          VALUES ('l','rank-table','rank-night','Luna','luna','rank-old',false,4,'Old note','approved',0),
+                 ('s','rank-table','rank-night','Sol','sol','rank-on',false,3,'Public','approved',1),
+                 ('r','rank-table','rank-night','Reserva','reserva',null,true,5,'','',2);
+        INSERT INTO table_rounds (id,table_id,game_id,game_name,n,scoring)
+          VALUES ('rank-round','rank-table','test-39','Test',1,'rank');
+        INSERT INTO round_entries (round_id,player_id,pos) VALUES ('rank-round','l',1),('rank-round','s',null);
+        INSERT INTO reviews (id,event_id,game_id,player_id,user_id,stars,author,body,created_at)
+          VALUES ('rank-review','rank-night','test-39','l','rank-old',5,'Luna','Private vote',0);
+      `);
+    }
     await db.exec(await readFile(new URL(file,dir),'utf8'));
   }
 });
 after(async()=>{ await db.close(); delete globalThis.__IBG_DB__;delete globalThis.__IBG_TEST_USER__; });
+
+// Ejercitar el mismo cálculo que usa la página y la exportación, sin montar la interfaz.
+const listeners={addEventListener(){}};
+runInNewContext(await readFile(new URL('../public/mesa/resultados.js',import.meta.url),'utf8'),
+  {window:listeners,document:listeners,IntersectionObserver:class {}});
+const {stats}=listeners.createResults({});
+const rankingState=async who=>{
+  const {events,me,reviews}=await call('state',null,who);
+  const night=events.find(e=>e.id==='rank-night');
+  return {me,table:night.tables[0],review:reviews.find(r=>r.eventId===night.id),
+    ranking:stats([night]),personal:stats([night],true)[0]};
+};
+test('El ranking activa las cuentas existentes sin publicar la autoría de votos privados anteriores',async()=>{
+  const {ranking,review,table}=await rankingState();
+  assert.deepEqual(Array.from(ranking,p=>[p.name,p.sessions,p.league]),[['Luna',1,3],['Sol',1,0]]);
+  assert.equal(table.players.find(p=>p.id==='l').note,'');
+  assert.equal(table.players.find(p=>p.id==='s').note,'Public');
+  assert.deepEqual(table.tableVotes.find(v=>v.stars===4),{stars:4});
+  assert.deepEqual(table.gameRatings['test-39'].votes,[{stars:5}]);
+  assert.equal(review.anonymous,true);
+  assert.equal(review.text,'');
+});
+test('La baja se conserva al editar el perfil, mantiene los resultados propios y se puede revertir',async()=>{
+  const id='rank-old';
+  assert.equal((await rankingState(id)).me.inRanking,true);
+  await call('me/settings',{inRanking:false},id);
+  await call('me/nick',{nick:'Luna'},id);
+  const mine=await rankingState(id);
+  assert.equal(mine.me.inRanking,false);
+  assert.equal(mine.personal.league,3);
+  for(const who of [null,id,'admin'])assert.equal((await rankingState(who)).ranking.some(p=>p.name==='Luna'),false);
+  await call('me/settings',{inRanking:true},id);
+  assert.equal((await rankingState()).ranking[0].league,3);
+});
+test('Una cuenta nueva entra por defecto, pero reservar y valorar la mesa no basta para aparecer',async()=>{
+  await call('me/nick',{nick:'Reserva'},'rank-new');
+  const initial=await rankingState('rank-new');
+  assert.equal(initial.me.inRanking,true);
+  assert.equal(initial.personal.sessions,0);
+  assert.equal(initial.ranking.some(p=>p.name==='Reserva'),false);
+  await call('table/round',{eventId:'rank-night',tableId:'rank-table',gameId:'test-39',previous:1,
+    entries:[{playerId:'r'}]},'admin');
+  const played=(await rankingState()).ranking.find(p=>p.name==='Reserva');
+  assert.equal(played.sessions,1);
+  assert.equal(played.league,0);
+});
 
 test('El podio conserva a toda la mesa, incluidos los que no jugaron esa partida',()=>{
   const players=[1,2,3,4,5,null].map((place,id)=>({id,place,won:place===1}));

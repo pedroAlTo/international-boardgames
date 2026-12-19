@@ -632,7 +632,8 @@ function stats(events,onlyMine=false){
       }
     }
   }
-  return [...people.values()].map(r=>({...r,gc:r.games.size,pts:r.league,
+  // Reservar una plaza no es jugar. Sí cuentan las partidas sin puntos ni podio.
+  return [...people.values()].filter(r=>onlyMine||r.sessions>0).map(r=>({...r,gc:r.games.size,pts:r.league,
     avg:r.rates.length?r.rates.reduce((a,b)=>a+b,0)/r.rates.length:null}))
     .sort((a,b)=>b.league-a.league||b.wins-a.wins||b.pod-a.pod)
 }

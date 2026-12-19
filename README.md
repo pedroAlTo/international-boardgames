@@ -6,7 +6,7 @@ Portal para organizar noches de juegos de mesa: eventos, mesas, plazas, peticion
 - **API:** `netlify/functions/api.mjs` (Netlify Functions, ruta `/api/*`).
 - **Base de datos:** Netlify Database (Postgres gestionado). El esquema y los datos del Excel del grupo están en `netlify/database/migrations/`.
 
-Todo el mundo ve los mismos datos. Para apuntarse no hace falta cuenta, solo un apodo. Con una cuenta (email o Google) cada persona reserva su apodo, añade sus juegos y guarda sus estadísticas, privadas salvo que decida salir en el ranking.
+Para apuntarse basta con un apodo. Con una cuenta (email o Google) cada persona reserva su apodo, añade sus juegos y guarda sus estadísticas. El ranking está activado por defecto y muestra a quien haya participado en al menos una partida registrada, incluso si es cooperativa o no tiene puntuación. Reservar plaza no cuenta.
 
 ## 📁 Estructura
 
@@ -46,7 +46,7 @@ Qué puede hacer cada uno:
 | Apuntarse / salirse de una mesa | ✅ (desde su dispositivo) | ✅ (desde cualquiera) | ✅ cualquiera |
 | Apodo reservado | — | ✅ | — |
 | Añadir / editar juegos | — | Solo los suyos | Todos, y asignar dueño |
-| Estadísticas | Públicas en el ranking | Privadas salvo que active el ranking | Ve todo para anotar resultados |
+| Estadísticas | Públicas en el ranking | Puede salir o volver desde «Ranking» o «Mi cuenta» sin perder su historial | Ve todo para anotar resultados |
 | Borrar estadísticas / cuenta | Pidiéndolo al admin | ✅ desde «Mi cuenta» | Puede liberar apodos |
 
 - **Apodo reservado:** al elegir apodo, las partidas, valoraciones y juegos que ya existían con ese nombre como invitado se vinculan a la cuenta. Si alguien reserva el apodo de otra persona, el admin puede liberarlo en **Ajustes → Usuarios registrados**.
